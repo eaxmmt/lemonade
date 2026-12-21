@@ -24,6 +24,7 @@ import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
 import { createUpdater } from './updates.ts'
+import { addZoom, TITLEBAR } from './zoom.ts'
 import createReportWorker from './report.worker.ts?nodeWorker'
 
 /** What the window can ask for. An answer may come at once here, but always takes a moment to reach the window. */
@@ -44,10 +45,11 @@ function openWindow(options: BrowserWindowConstructorOptions, query = ''): Brows
     icon: iconFile,
     backgroundColor: windowColors().color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { ...windowColors(), height: 43 },
+    titleBarOverlay: { ...windowColors(), height: TITLEBAR },
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), sandbox: true },
   })
   opened.once('ready-to-show', () => opened.show())
+  addZoom(opened)
 
   // A window only ever shows Lemonade. Web links open in the browser.
   opened.webContents.on('will-navigate', (event) => event.preventDefault())

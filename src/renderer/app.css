@@ -20,6 +20,8 @@
   --shadow: light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.5));
   --rail: light-dark(#526684, #bfcee6);
   --titlebar: 44px;
+  /* The room the Windows buttons need. It depends on the zoom, and they don't. */
+  --window-buttons: calc(100vw - env(titlebar-area-width, calc(100vw - 142px)) + 8px);
 }
 
 :root[data-palette='citrus'] {
@@ -77,7 +79,7 @@ button:disabled { opacity: 0.42; cursor: default; }
 .titlebar button { -webkit-app-region: no-drag; margin-left: auto; }
 .titlebar button ~ button { margin-left: 0; }
 /* The Windows buttons are over the panel while it's open. */
-.app:not(.panel-open) main > .titlebar { padding-right: 150px; }
+.app:not(.panel-open) main > .titlebar { padding-right: var(--window-buttons); }
 h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The thread's own title keeps more of the room. */
 .title-group { flex: 0 1 auto; max-width: 40%; font-size: 14px; font-weight: 500; letter-spacing: -0.015em; color: var(--text-2); }
@@ -356,7 +358,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 /* Without room for three columns, the panel covers the conversation's edge. */
 @media (max-width: 1080px) {
   .panel { position: fixed; top: var(--titlebar); right: 0; bottom: 0; box-shadow: -12px 0 32px var(--shadow); }
-  .app main > .titlebar { padding-right: 150px; }
+  .app main > .titlebar { padding-right: var(--window-buttons); }
 }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -441,7 +443,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .usage-window { height: 100vh; display: flex; flex-direction: column; }
 /* It only has a close button. */
-.usage-window > .titlebar { padding: 0 56px 0 20px; }
+.usage-window > .titlebar { padding: 0 var(--window-buttons) 0 20px; }
 .thread-usage { margin-bottom: 20px; overflow-wrap: anywhere; }
 .settings { flex: 1; min-height: 0; overflow-y: auto; }
 .settings > div { max-width: 1000px; margin: 0 auto; padding: 16px 20px 40px; container-type: inline-size; }

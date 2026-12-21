@@ -69,6 +69,7 @@ Split the panel to see two of these at once, such as the changes and what's conn
 
 - Install, sign in to and sign out of Claude Code, Codex and Antigravity. When one has a new version, a button at the bottom of the sidebar installs it with the agent's own updater.
 - Hide account emails with streamer mode, which is on by default.
+- Zoom with Ctrl and +, - or 0.
 - Choose light, dark or system colors, with the default or Citrus theme.
 
 
