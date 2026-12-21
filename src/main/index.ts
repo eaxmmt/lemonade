@@ -3,11 +3,6 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { openDb } from './db.ts'
 
-// The original Lemonade already uses %APPDATA%\lemonade.
-if (!app.commandLine.hasSwitch('user-data-dir')) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'lemonade-test'))
-}
-
 let win: BrowserWindow | undefined
 
 function createWindow(): void {
