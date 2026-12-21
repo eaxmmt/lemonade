@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import type { BrowserAgent, State, TurnEvent, UsageReport } from '../shared.ts'
+import type { Api, BrowserAgent, State, TurnEvent, UsageReport } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
 import { createAccounts } from './accounts.ts'
 import { AGENT_NAMES } from './agents.ts'
@@ -17,6 +17,11 @@ import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
 import createReportWorker from './report.worker.ts?nodeWorker'
+
+/** What the window can ask for. An answer may come at once here, but always takes a moment to reach the window. */
+type Calls = {
+  [Name in Exclude<keyof Api, `on${string}`>]: (...args: Parameters<Api[Name]>) => ReturnType<Api[Name]> | Awaited<ReturnType<Api[Name]>>
+}
 
 let win: BrowserWindow | undefined
 // Windows removes the icon if this is garbage collected.
@@ -140,25 +145,50 @@ function start(): void {
     return accounts.signOutAgent(agent)
   }
 
-  const calls = {
-    ...db,
-    ...turns,
-    ...setup,
-    ...accounts,
-    ...installer,
-    ...blenderSetup,
-    ...createTheme(path.join(app.getPath('userData'), 'theme'), () => win),
+  const theme = createTheme(path.join(app.getPath('userData'), 'theme'), () => win)
+
+  // One by one, so nothing else these can do is open to the window.
+  const calls: Calls = {
     getState,
-    getAgentDetails,
-    getUsage,
-    signOut,
-    signOutAgent,
     chooseFolder: () => chooseFolder(root),
     getBranch,
     openFile,
+    createGroup: db.createGroup,
+    renameGroup: db.renameGroup,
+    createThread: db.createThread,
+    setSettled: turns.setSettled,
+    getConversation: turns.getConversation,
+    getChanges: db.getChanges,
+    sendMessage: turns.sendMessage,
+    getImage: db.getImage,
+    stopTurn: turns.stopTurn,
+    answerApproval: turns.answerApproval,
+    getClaude: setup.getClaude,
+    getAgents: accounts.getAgents,
+    getAgentDetails,
+    signInAgent: accounts.signInAgent,
+    openAgentSignInPage: accounts.openAgentSignInPage,
+    cancelAgentSignIn: accounts.cancelAgentSignIn,
+    signOutAgent,
+    getUsage,
+    installAgent: installer.installAgent,
+    cancelInstall: installer.cancelInstall,
+    signIn: setup.signIn,
+    openSignInPage: setup.openSignInPage,
+    sendSignInCode: setup.sendSignInCode,
+    cancelSignIn: setup.cancelSignIn,
+    signOut,
+    getTheme: theme.getTheme,
+    setTheme: theme.setTheme,
+    getBlender: blenderSetup.getBlender,
+    setUpBlender: blenderSetup.setUpBlender,
   }
   for (const [name, call] of Object.entries(calls)) {
-    ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
+    ipcMain.handle(name, (event, ...args) => {
+      // Only Lemonade's own page, not a frame in it.
+      if (!win || event.senderFrame !== win.webContents.mainFrame) throw new Error('Only the window can ask for this.')
+      return (call as (...args: unknown[]) => unknown)(...args)
+    })
   }
   createWindow()
   createTray()

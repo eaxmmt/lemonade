@@ -7,6 +7,7 @@ import { finish, stop, systemProgram } from './processes.ts'
 /** How long Claude Code gets to answer a question about itself. */
 const ANSWER_TIME = 30_000
 const INSTALL_TIME = 15 * 60_000
+const METHODS: SignInMethod[] = ['claudeai', 'console', 'sso']
 
 function startClaude(args: string[], inTerminal = false): ChildProcess | null {
   const claude = findAgent('claude')
@@ -80,6 +81,8 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
 
     /** Resolves once signed in or cancelled, and rejects if it failed. */
     async signIn(method: SignInMethod, inTerminal: boolean): Promise<void> {
+      // It becomes part of a command line.
+      if (!METHODS.includes(method)) throw new Error("That isn't a way to sign in.")
       cancelSignIn()
       const claude = start(['auth', 'login', `--${method}`], inTerminal)
       if (!claude) throw new Error("Claude Code isn't installed.")

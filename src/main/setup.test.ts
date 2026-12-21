@@ -107,6 +107,7 @@ test('signing in passes on the method and the terminal', async () => {
   )
   await setup.signIn('console', true)
   await setup.signIn('sso', false)
+  await assert.rejects(setup.signIn('sso & calc' as 'sso', true), /way to sign in/)
   assert.deepEqual(started, [
     ['auth login --console', true],
     ['auth status --json', undefined],
