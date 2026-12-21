@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Group, State, Thread } from '../shared.ts'
 import { Changes } from './Changes.tsx'
 import { OpenPlaces } from './OpenPlaces.tsx'
+import { ResizeHandle } from './ResizeHandle.tsx'
 import { Usage } from './Usage.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
@@ -29,6 +30,7 @@ export function Panel({ state, thread, group, run }: Props) {
 
   return (
     <aside className="panel" aria-label="Panel">
+      <ResizeHandle side="panel" />
       <header className="titlebar">
         <div className="tabs" role="group" aria-label="Panel">
           {(Object.keys(TABS) as Tab[]).map((name) => (

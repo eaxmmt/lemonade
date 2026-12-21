@@ -4,6 +4,7 @@ import { EditableName } from './EditableName.tsx'
 import { Icon, Lemon, OpenDot, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
+import { ResizeHandle } from './ResizeHandle.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
@@ -68,6 +69,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
 
   return (
     <nav className="sidebar" aria-label="Threads">
+      <ResizeHandle side="sidebar" />
       <header className="titlebar">
         <Lemon />
         <span className="brand">Lemonade</span>
