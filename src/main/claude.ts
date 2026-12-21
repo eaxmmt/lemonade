@@ -2,9 +2,10 @@ import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import type { ModelSettings } from '../shared.ts'
 
 /** One message to an agent, and what to do with what it says back. */
-export interface Turn {
+export interface Turn extends ModelSettings {
   folder: string
   message: string
   /** The session to carry on, or null to start one. */
@@ -28,6 +29,8 @@ export async function runTurn(turn: Turn): Promise<void> {
     options: {
       pathToClaudeCodeExecutable: claude,
       cwd: turn.folder,
+      model: turn.model,
+      effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       systemPrompt: { type: 'preset', preset: 'claude_code' },
       // Whatever needs approval is refused until Lemonade can ask.

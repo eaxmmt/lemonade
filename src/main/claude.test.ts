@@ -13,6 +13,8 @@ async function read(...messages: object[]): Promise<string[][]> {
     folder: '',
     message: '',
     sessionId: null,
+    model: '',
+    effort: 'low',
     onSession: (id) => calls.push(['session', id]),
     onDelta: (text) => calls.push(['delta', text]),
     onText: (text) => calls.push(['text', text]),

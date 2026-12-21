@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import type { TurnEvent } from '../shared.ts'
+import type { ModelSettings, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import { openDb, type Db } from './db.ts'
 import { createTurns } from './turns.ts'
@@ -25,17 +25,19 @@ beforeEach(() => {
 
 afterEach(() => db.close())
 
+const settings: ModelSettings = { model: 'claude-opus-5-5', effort: 'medium' }
 const newThread = () => db.createThread(db.getState().groups[0]!.id)
 const saved = (id: string) => turns.getConversation(id).messages.map(({ role, text }) => [role, text])
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
-test('a reply streams, is saved, and the next message resumes the session', async () => {
+test('a reply streams, is saved, and the next message resumes the session with its own model', async () => {
   const id = newThread()
-  turns.sendMessage(id, ' Build a lobby ')
+  turns.sendMessage(id, ' Build a lobby ', settings)
   const { turn, finish } = started[0]!
   assert.equal(turn.folder, 'D:\\obby')
   assert.equal(turn.message, 'Build a lobby')
   assert.equal(turn.sessionId, null)
+  assert.deepEqual([turn.model, turn.effort], ['claude-opus-5-5', 'medium'])
   assert.equal(turns.getConversation(id).draft, '')
 
   turn.onSession('session-1')
@@ -49,13 +51,15 @@ test('a reply streams, is saved, and the next message resumes the session', asyn
 
   assert.deepEqual(turns.getConversation(id).draft, null)
   assert.deepEqual(saved(id), [['user', 'Build a lobby'], ['assistant', 'Done']])
-  turns.sendMessage(id, 'Now a shop')
-  assert.equal(started[1]!.turn.sessionId, 'session-1')
+  turns.sendMessage(id, 'Now a shop', { model: 'claude-haiku-5-5', effort: 'low' })
+  const next = started[1]!.turn
+  assert.equal(next.sessionId, 'session-1')
+  assert.deepEqual([next.model, next.effort], ['claude-haiku-5-5', 'low'])
 })
 
 test('a failed turn keeps the text it wrote, and the next message clears the error', async () => {
   const id = newThread()
-  turns.sendMessage(id, 'Build a lobby')
+  turns.sendMessage(id, 'Build a lobby', settings)
   started[0]!.turn.onDelta('Starting with')
   started[0]!.fail(new Error('Usage limit reached'))
   await settle()
@@ -63,14 +67,14 @@ test('a failed turn keeps the text it wrote, and the next message clears the err
   assert.deepEqual(saved(id), [['user', 'Build a lobby'], ['assistant', 'Starting with']])
   assert.equal(turns.getConversation(id).error, 'Usage limit reached')
   assert.equal(turns.getConversation(id).draft, null)
-  turns.sendMessage(id, 'Try again')
+  turns.sendMessage(id, 'Try again', settings)
   assert.equal(turns.getConversation(id).error, null)
 })
 
 test('threads work side by side without mixing', async () => {
   const [one, two] = [newThread(), newThread()]
-  turns.sendMessage(one, 'One')
-  turns.sendMessage(two, 'Two')
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
   started[0]!.turn.onDelta('First')
   started[1]!.turn.onText('Second')
   started[1]!.finish()
@@ -82,16 +86,16 @@ test('threads work side by side without mixing', async () => {
 test('sending unsettles the thread', () => {
   const id = newThread()
   db.setSettled(id, true)
-  turns.sendMessage(id, 'Hello')
+  turns.sendMessage(id, 'Hello', settings)
   assert.equal(db.getState().threads[0]?.settledAt, null)
 })
 
 test('a message that cannot be sent is refused and not saved', () => {
   const id = newThread()
-  assert.throws(() => turns.sendMessage(id, '  '))
-  assert.throws(() => turns.sendMessage('missing', 'Hello'))
-  turns.sendMessage(id, 'Hello')
-  assert.throws(() => turns.sendMessage(id, 'Hello again'), /still working/)
+  assert.throws(() => turns.sendMessage(id, '  ', settings))
+  assert.throws(() => turns.sendMessage('missing', 'Hello', settings))
+  turns.sendMessage(id, 'Hello', settings)
+  assert.throws(() => turns.sendMessage(id, 'Hello again', settings), /still working/)
   assert.deepEqual(saved(id), [['user', 'Hello']])
   assert.equal(started.length, 1)
 })

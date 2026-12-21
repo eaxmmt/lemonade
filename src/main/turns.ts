@@ -1,4 +1,4 @@
-import type { Conversation, TurnEvent } from '../shared.ts'
+import type { Conversation, ModelSettings, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import type { Db } from './db.ts'
 
@@ -20,12 +20,13 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     notify({ threadId })
   }
 
-  async function work(threadId: string, folder: string, sessionId: string | null, message: string): Promise<void> {
+  async function work(
+    threadId: string,
+    turn: Pick<Turn, 'folder' | 'message' | 'sessionId' | keyof ModelSettings>,
+  ): Promise<void> {
     try {
       await runTurn({
-        folder,
-        message,
-        sessionId,
+        ...turn,
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
@@ -49,7 +50,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     }),
 
     /** Returns once the message is saved. The reply arrives through `notify`. */
-    sendMessage(threadId: string, text: string): void {
+    sendMessage(threadId: string, text: string, { model, effort }: ModelSettings): void {
       const message = text.trim()
       if (!message) throw new Error('A message is required.')
       if (drafts.has(threadId)) throw new Error('This thread is still working.')
@@ -63,7 +64,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       errors.delete(threadId)
       setDraft(threadId, '')
       notify({ threadId })
-      void work(threadId, group.folder, thread.sessionId, message)
+      void work(threadId, { folder: group.folder, message, sessionId: thread.sessionId, model, effort })
     },
   }
 }

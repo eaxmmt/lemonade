@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import type { ModelSettings } from '../shared.ts'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
@@ -7,7 +8,7 @@ interface Props {
   threadId: string
   folder: string
   working: boolean
-  onSend: (text: string) => Promise<boolean>
+  onSend: (text: string, settings: ModelSettings) => Promise<boolean>
 }
 
 interface Attachment {
@@ -25,7 +26,6 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
   const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
   const filePicker = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
-  // TODO: runTurn doesn't take a model or effort yet, so this only changes what's shown.
   const [choice, setChoice] = useState(loadChoice)
   const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
@@ -85,7 +85,7 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
     event.preventDefault()
     if (!ready) return
     setSending(true)
-    if (await onSend(text)) change('')
+    if (await onSend(text, { model: choice.model.id, effort: choice.effort })) change('')
     setSending(false)
   }
 

@@ -1,4 +1,4 @@
-import type { Thread } from '../shared.ts'
+import type { Effort, Thread } from '../shared.ts'
 
 export type Provider = Thread['cli']
 
@@ -30,8 +30,13 @@ export const MODELS: Model[] = [
   { id: 'gpt-6-sol', name: 'GPT-6 Sol', provider: 'codex', older: true },
 ]
 
-export const EFFORTS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra High', max: 'Max' }
-export type Effort = keyof typeof EFFORTS
+export const EFFORTS: Record<Effort, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra High',
+  max: 'Max',
+}
 
 export interface Choice {
   model: Model

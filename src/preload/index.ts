@@ -11,7 +11,7 @@ const api: Api = {
   renameThread: (id, title) => ipcRenderer.invoke('renameThread', id, title),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
-  sendMessage: (threadId, text) => ipcRenderer.invoke('sendMessage', threadId, text),
+  sendMessage: (threadId, text, settings) => ipcRenderer.invoke('sendMessage', threadId, text, settings),
   onTurn: (listener) => {
     const receive = (_event: IpcRendererEvent, event: TurnEvent) => listener(event)
     ipcRenderer.on('turn', receive)

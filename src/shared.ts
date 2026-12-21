@@ -17,6 +17,15 @@ export interface Thread {
   settledAt: number | null
 }
 
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+/** What answers a message. */
+export interface ModelSettings {
+  /** The model's ID, as its CLI knows it. */
+  model: string
+  effort: Effort
+}
+
 export interface Message {
   id: number
   threadId: string
@@ -57,7 +66,7 @@ export interface Api {
   setSettled(id: string, settled: boolean): Promise<void>
   getConversation(threadId: string): Promise<Conversation>
   /** Resolves once the message is saved. The reply arrives through `onTurn`. */
-  sendMessage(threadId: string, text: string): Promise<void>
+  sendMessage(threadId: string, text: string, settings: ModelSettings): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
 }

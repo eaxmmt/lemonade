@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Conversation as Saved, Group } from '../shared.ts'
+import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
 import { Composer } from './Composer.tsx'
 
 interface Props {
@@ -39,9 +39,9 @@ export function Conversation({ threadId, group, run }: Props) {
     if (atBottom.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
   }, [conversation])
 
-  function send(text: string): Promise<boolean> {
+  function send(text: string, settings: ModelSettings): Promise<boolean> {
     atBottom.current = true
-    return run(() => window.lemonade.sendMessage(threadId, text))
+    return run(() => window.lemonade.sendMessage(threadId, text, settings))
   }
 
   if (!conversation) return null

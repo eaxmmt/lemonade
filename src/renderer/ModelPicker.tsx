@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import type { Effort } from '../shared.ts'
 import { Icon, ProviderIcon } from './icons.tsx'
 import {
   EFFORTS,
@@ -7,7 +8,6 @@ import {
   PROVIDERS,
   saveStarred,
   type Choice,
-  type Effort,
   type Model,
   type Provider,
 } from './models.ts'
