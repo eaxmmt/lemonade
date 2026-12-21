@@ -1,4 +1,5 @@
-import type { Conversation, ModelSettings, TurnEvent } from '../shared.ts'
+import { randomUUID } from 'node:crypto'
+import type { Answer, Approval, Conversation, ModelSettings, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import type { Db } from './db.ts'
 
@@ -8,6 +9,8 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
   const drafts = new Map<string, string>()
   /** Why each thread's last turn failed. */
   const errors = new Map<string, string>()
+  /** What each working thread is waiting for the user to answer. */
+  const approvals = new Map<string, (Approval & { answer: (answer: Answer) => void })[]>()
 
   function setDraft(threadId: string, draft: string): void {
     drafts.set(threadId, draft)
@@ -20,6 +23,22 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     notify({ threadId })
   }
 
+  function ask(threadId: string, request: Omit<Approval, 'id'>, signal: AbortSignal): Promise<Answer> {
+    return new Promise((resolve) => {
+      const id = randomUUID()
+      const answer = (answer: Answer) => {
+        const waiting = approvals.get(threadId) ?? []
+        approvals.set(threadId, waiting.filter((other) => other.id !== id))
+        resolve(answer)
+        notify({ threadId })
+      }
+      if (signal.aborted) return resolve('deny')
+      signal.addEventListener('abort', () => answer('deny'), { once: true })
+      approvals.set(threadId, [...(approvals.get(threadId) ?? []), { ...request, id, answer }])
+      notify({ threadId })
+    })
+  }
+
   async function work(
     threadId: string,
     turn: Pick<Turn, 'folder' | 'message' | 'sessionId' | keyof ModelSettings>,
@@ -30,6 +49,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
+        onApproval: (request, signal) => ask(threadId, request, signal),
       })
     } catch (error) {
       errors.set(threadId, error instanceof Error ? error.message : String(error))
@@ -38,6 +58,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       if (draft) saveReply(threadId, draft)
     } finally {
       drafts.delete(threadId)
+      approvals.delete(threadId)
       notify({ threadId })
     }
   }
@@ -46,8 +67,15 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     getConversation: (threadId: string): Conversation => ({
       messages: db.getMessages(threadId),
       draft: drafts.get(threadId) ?? null,
+      // The window can't be sent functions.
+      approvals: (approvals.get(threadId) ?? []).map(({ answer: _, ...approval }) => approval),
       error: errors.get(threadId) ?? null,
     }),
+
+    /** Does nothing if it was already answered or the turn has ended. */
+    answerApproval(threadId: string, approvalId: string, answer: Answer): void {
+      approvals.get(threadId)?.find((approval) => approval.id === approvalId)?.answer(answer)
+    },
 
     /** Returns once the message is saved. The reply arrives through `notify`. */
     sendMessage(threadId: string, text: string, { model, effort }: ModelSettings): void {

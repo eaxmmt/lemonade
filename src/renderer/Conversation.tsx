@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
+import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
 
 interface Props {
@@ -45,7 +46,8 @@ export function Conversation({ threadId, group, run }: Props) {
   }
 
   if (!conversation) return null
-  const { messages, draft, error } = conversation
+  const { messages, draft, approvals, error } = conversation
+  const approval = approvals[0]
 
   const isNew = messages.length === 0
 
@@ -71,7 +73,7 @@ export function Conversation({ threadId, group, run }: Props) {
             </p>
           ))}
           {draft && <p className="message assistant">{draft}</p>}
-          {draft === '' && (
+          {draft === '' && !approval && (
             <p className="muted" role="status">
               Working…
             </p>
@@ -83,6 +85,14 @@ export function Conversation({ threadId, group, run }: Props) {
           )}
         </div>
       </div>
+      {approval && (
+        <ApprovalCard
+          key={approval.id}
+          approval={approval}
+          waiting={approvals.length - 1}
+          onAnswer={(answer) => run(() => window.lemonade.answerApproval(threadId, approval.id, answer))}
+        />
+      )}
       <Composer threadId={threadId} folder={group.folder} working={draft !== null} onSend={send} />
     </div>
   )

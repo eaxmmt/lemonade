@@ -99,3 +99,26 @@ test('a message that cannot be sent is refused and not saved', () => {
   assert.deepEqual(saved(id), [['user', 'Hello']])
   assert.equal(started.length, 1)
 })
+
+test('approvals wait for their own answer, and stop waiting when they no longer matter', async () => {
+  const id = newThread()
+  turns.sendMessage(id, 'Build a lobby', settings)
+  const { turn, finish } = started[0]!
+  const waiting = () => turns.getConversation(id).approvals
+  const cancel = new AbortController()
+  const first = turn.onApproval({ title: 'Run', detail: 'npm test' }, cancel.signal)
+  const second = turn.onApproval({ title: 'Edit', detail: 'a.lua' }, new AbortController().signal)
+  assert.deepEqual(waiting().map(({ title }) => title), ['Run', 'Edit'])
+  assert.doesNotThrow(() => structuredClone(turns.getConversation(id)))
+
+  turns.answerApproval(id, waiting()[1]!.id, 'allow')
+  assert.equal(await second, 'allow')
+  cancel.abort()
+  assert.equal(await first, 'deny')
+  assert.deepEqual(waiting(), [])
+
+  void turn.onApproval({ title: 'Late', detail: '' }, new AbortController().signal)
+  finish()
+  await settle()
+  assert.deepEqual(waiting(), [])
+})

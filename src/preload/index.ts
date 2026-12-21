@@ -12,6 +12,8 @@ const api: Api = {
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
   sendMessage: (threadId, text, settings) => ipcRenderer.invoke('sendMessage', threadId, text, settings),
+  answerApproval: (threadId, approvalId, answer) =>
+    ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),
   onTurn: (listener) => {
     const receive = (_event: IpcRendererEvent, event: TurnEvent) => listener(event)
     ipcRenderer.on('turn', receive)

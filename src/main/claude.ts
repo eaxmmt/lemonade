@@ -1,8 +1,8 @@
-import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type CanUseTool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import type { ModelSettings } from '../shared.ts'
+import type { Answer, Approval, ModelSettings } from '../shared.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
@@ -15,6 +15,8 @@ export interface Turn extends ModelSettings {
   onDelta: (text: string) => void
   /** A finished piece of text. It repeats what `onDelta` already sent. */
   onText: (text: string) => void
+  /** Asks the user. The signal aborts if the answer stops mattering. */
+  onApproval: (request: Omit<Approval, 'id'>, signal: AbortSignal) => Promise<Answer>
 }
 
 /** Resolves when Claude is done, and rejects if the turn failed. */
@@ -33,12 +35,36 @@ export async function runTurn(turn: Turn): Promise<void> {
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       systemPrompt: { type: 'preset', preset: 'claude_code' },
-      // Whatever needs approval is refused until Lemonade can ask.
       permissionMode: 'default',
+      canUseTool: askUser(turn),
+      // Its questions need answers that Allow and Deny can't give, so Claude asks in its reply instead.
+      disallowedTools: ['AskUserQuestion'],
       includePartialMessages: true,
     },
   })
   await readTurn(messages, turn)
+}
+
+/** Claude Code calls this for whatever its own rules don't already allow or refuse. */
+export function askUser(turn: Pick<Turn, 'onApproval'>): CanUseTool {
+  return async (tool, input, { title, displayName, signal }) => {
+    const answer = await turn.onApproval(
+      { title: title ?? `Claude wants to use ${displayName ?? tool}`, detail: describe(tool, input) },
+      signal,
+    )
+    return answer === 'deny' ? { behavior: 'deny', message: 'The user denied this.' } : { behavior: 'allow' }
+  }
+}
+
+function describe(tool: string, input: Record<string, unknown>): string {
+  const lines = (sign: string, text: unknown) => String(text).replace(/^/gm, sign)
+  if (tool === 'Bash' || tool === 'PowerShell') return String(input['command'])
+  if (tool === 'Write') return `${input['file_path']}\n\n${input['content']}`
+  if (tool === 'Edit') {
+    const every = input['replace_all'] ? ' (every match)' : ''
+    return `${input['file_path']}${every}\n\n${lines('- ', input['old_string'])}\n${lines('+ ', input['new_string'])}`
+  }
+  return JSON.stringify(input, null, 2)
 }
 
 export async function readTurn(messages: AsyncIterable<SDKMessage>, turn: Turn): Promise<void> {

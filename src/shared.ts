@@ -33,10 +33,22 @@ export interface Message {
   text: string
 }
 
+/** Something an agent wants to do, waiting for the user's answer. */
+export interface Approval {
+  id: string
+  title: string
+  /** Exactly what would run or change. */
+  detail: string
+}
+
+export type Answer = 'allow' | 'deny'
+
 export interface Conversation {
   messages: Message[]
   /** The text being written now. Null when the thread isn't working. */
   draft: string | null
+  /** Oldest first. */
+  approvals: Approval[]
   /** Why the last turn failed. */
   error: string | null
 }
@@ -67,6 +79,7 @@ export interface Api {
   getConversation(threadId: string): Promise<Conversation>
   /** Resolves once the message is saved. The reply arrives through `onTurn`. */
   sendMessage(threadId: string, text: string, settings: ModelSettings): Promise<void>
+  answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
 }

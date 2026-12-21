@@ -1,7 +1,8 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readTurn } from './claude.ts'
+import type { Answer } from '../shared.ts'
+import { askUser, readTurn } from './claude.ts'
 
 /** Feeds messages through a turn and returns what it reported, in order. */
 async function read(...messages: object[]): Promise<string[][]> {
@@ -18,6 +19,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     onSession: (id) => calls.push(['session', id]),
     onDelta: (text) => calls.push(['delta', text]),
     onText: (text) => calls.push(['text', text]),
+    onApproval: async () => 'deny',
   })
   return calls
 }
@@ -54,4 +56,20 @@ test('a failed turn rejects with the reason, and saves no error as a reply', asy
   const early = { type: 'result', subtype: 'error_during_execution', errors: ['No conversation found'] }
   await assert.rejects(read(early), /No conversation found/)
   assert.deepEqual(await read({ ...reply('Usage limit reached'), error: 'rate_limit' }), [])
+})
+
+test('approvals show exactly what would happen, and only Allow lets it', async () => {
+  const signal = new AbortController().signal
+  const ask = async (answer: Answer, tool: string, input: Record<string, unknown>) => {
+    let detail = ''
+    const canUseTool = askUser({ onApproval: async (request) => ((detail = request.detail), answer) })
+    const result = await canUseTool(tool, input, { signal, toolUseID: 'tool-1', requestId: 'request-1' })
+    return [result?.behavior, detail]
+  }
+  assert.deepEqual(await ask('allow', 'Bash', { command: 'npm test', description: 'Harmless' }), ['allow', 'npm test'])
+  assert.deepEqual(await ask('deny', 'Edit', { file_path: 'a.lua', old_string: 'one\ntwo', new_string: 'three' }), [
+    'deny',
+    'a.lua\n\n- one\n- two\n+ three',
+  ])
+  assert.deepEqual(await ask('deny', 'mcp__studio__run', { code: 'x' }), ['deny', '{\n  "code": "x"\n}'])
 })

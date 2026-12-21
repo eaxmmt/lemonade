@@ -177,9 +177,9 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
             <span className="truncate">{branch}</span>
           </span>
         )}
-        <span title="Anything that needs approval is refused until Lemonade can ask you.">
+        <span title="Claude can read files here. It asks before editing or running commands, unless your Claude Code settings allow it.">
           <Icon name="shield" />
-          Limited access
+          Asks first
         </span>
       </div>
     </form>
