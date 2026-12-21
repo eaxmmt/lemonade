@@ -96,8 +96,15 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .group-header:hover { color: var(--text); }
 
 .open-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--open); }
-.place { gap: 8px; padding-left: 8px; }
-.place .text-button { margin-left: auto; }
+
+/* A quiet strip under the panel, there only while Studio is open. */
+.places { flex: none; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-2); }
+.places > span, .places button { max-width: 100%; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 11px; background: var(--hover); }
+.places button { border: 1px dashed var(--border-hover); background: none; }
+.places button:hover { background: var(--hover); color: var(--text); }
+.places button .icon { width: 11px; height: 11px; }
+.places summary { cursor: pointer; }
+.places .muted { padding: 4px 0 0; }
 
 .card { height: 54px; margin-bottom: 2px; }
 .card .row-name { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
