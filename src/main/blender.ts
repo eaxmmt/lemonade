@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { BlenderStatus } from '../shared.ts'
 import type { AskBlender } from './blenderLink.ts'
 import type { AppTools } from './claude.ts'
-import type { OwnServer } from './ownServer.ts'
+import type { OwnServer } from './servers.ts'
 import { isPlainFile } from './paths.ts'
 
 /** Not just "blender", which users may have set up themselves. Codex would mix the two. */

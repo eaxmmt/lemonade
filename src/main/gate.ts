@@ -1,13 +1,8 @@
-import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { AppTools } from './claude.ts'
-import { answerOwn, type OwnServer } from './ownServer.ts'
-import { limitedEnv } from './processes.ts'
-import { openRpc } from './rpc.ts'
-
-type Server = Exclude<AppTools['servers'][string], OwnServer>
+import { openServers } from './servers.ts'
 
 interface Options {
   servers: AppTools['servers']
@@ -19,34 +14,17 @@ interface Options {
 
 export type Gate = Awaited<ReturnType<typeof openGate>>
 
-const startServer = ({ command, args, env }: Server): ChildProcess => spawn(command, args, { windowsHide: true, env: limitedEnv(env) })
-
 /**
  * Puts Lemonade between an agent and the MCP servers it uses. Antigravity can let calls through without asking,
  * so asking isn't enough to keep a thread to its own place. Only this PC can reach it, and only with the token.
  */
-export async function openGate({ servers, check, onResult }: Options, start = startServer) {
+export async function openGate({ servers, check, onResult }: Options, start?: Parameters<typeof openServers>[1]) {
   const token = randomBytes(32).toString('hex')
-  const running = new Map<string, ReturnType<typeof openRpc>>()
-
-  function ask(name: string, method: string, params: object): Promise<any> {
-    const server = servers[name]!
-    if ('call' in server) return answerOwn(server, method, params)
-    const open = running.get(name) ?? openRpc(start(server), { name })
-    running.set(name, open)
-    return open.request(method, params)
-  }
+  const { names, ask, notify, close } = openServers(servers, start)
 
   async function answer(name: string, method: string, params: any): Promise<unknown> {
     if (method === 'ping') return {}
-    if (method === 'initialize') {
-      // A second session needs a server of its own.
-      running.get(name)?.close()
-      running.delete(name)
-      // Without capabilities, the server doesn't ask for anything back.
-      return ask(name, 'initialize', { ...params, capabilities: {} })
-    }
-    if (method === 'tools/list') return ask(name, method, params)
+    if (method === 'initialize' || method === 'tools/list') return ask(name, method, params)
     if (method !== 'tools/call') throw new Error("Lemonade doesn't pass this on.")
     const input = params.arguments ?? {}
     // The agent adds this for itself.
@@ -71,7 +49,7 @@ export async function openGate({ servers, check, onResult }: Options, start = st
     }
     const { id, method, params } = message ?? {}
     if (id === undefined) {
-      if (method === 'notifications/initialized') running.get(name)?.notify(method)
+      if (method === 'notifications/initialized') notify(name, method)
       return void response.writeHead(202).end()
     }
     try {
@@ -85,7 +63,7 @@ export async function openGate({ servers, check, onResult }: Options, start = st
 
   return {
     /** How the agent reaches each server. */
-    servers: Object.keys(servers).map((name) => ({
+    servers: names.map((name) => ({
       type: 'http',
       name,
       url: `http://127.0.0.1:${port}/${name}`,
@@ -94,7 +72,7 @@ export async function openGate({ servers, check, onResult }: Options, start = st
     close(): void {
       web.close()
       web.closeAllConnections()
-      for (const server of running.values()) server.close()
+      close()
     },
   }
 }

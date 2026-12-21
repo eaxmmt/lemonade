@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { blenderRefusal, blenderTools, createBlenderSetup, findBlender } from './blender.ts'
 import type { AskBlender } from './blenderLink.ts'
-import type { OwnServer } from './ownServer.ts'
+import type { OwnServer } from './servers.ts'
 
 function tempFolder(t: TestContext): string {
   const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))

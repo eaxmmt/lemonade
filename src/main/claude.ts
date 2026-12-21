@@ -5,8 +5,8 @@ import { blenderRefusal, blenderTools } from './blender.ts'
 import type { AskBlender } from './blenderLink.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
-import { forClaude, type OwnServer } from './ownServer.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
+import { forClaude, openServers, type OwnServer } from './servers.ts'
 import type { Skills } from './skills.ts'
 import { describeCall, describeThought, readOutput, type StepReport } from './steps.ts'
 
@@ -82,6 +82,7 @@ export async function runTurn(turn: Turn): Promise<void> {
 
   const abortController = new AbortController()
   const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder)].filter((tools) => tools !== null)
+  const servers = openServers(Object.assign({}, ...apps.map(({ servers }) => servers)))
   const messages = query({
     prompt: turn.images.length > 0 || turn.history ? inParts(turn) : turn.message,
     options: {
@@ -92,9 +93,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       ...contextOptions(turn.folder, [...apps, ...(turn.skills ? [turn.skills] : [])]),
-      mcpServers: Object.fromEntries(
-        apps.flatMap(({ servers }) => Object.entries(servers)).map(([name, server]) => [name, 'call' in server ? forClaude(name, server) : server]),
-      ),
+      mcpServers: forClaude(servers),
       allowedTools: apps.flatMap(({ reading }) => reading),
       hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },
       ...permissionOptions(turn.permissions, turn.access, turn.skills?.folder),
@@ -130,6 +129,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
+    servers.close()
   }
 }
 
