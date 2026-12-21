@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { OpenPlaces, Place } from '../shared.ts'
-import { isProgramRunning } from './processes.ts'
+import { isProgramRunning, systemProgram } from './processes.ts'
 
 /** Starts Studio's own MCP server. */
 export const SERVER_FILE = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox', 'mcp.bat')
@@ -11,7 +11,7 @@ export const SERVER_FILE = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox'
 /** Studio's own MCP server, or null if Studio isn't installed. It ends when its input does. */
 function startServer(): ChildProcess | null {
   if (!existsSync(SERVER_FILE)) return null
-  return spawn('cmd.exe', ['/d', '/s', '/c', `""${SERVER_FILE}""`], {
+  return spawn(systemProgram('cmd.exe'), ['/d', '/s', '/c', `""${SERVER_FILE}""`], {
     windowsHide: true,
     windowsVerbatimArguments: true,
     stdio: ['pipe', 'pipe', 'ignore'],

@@ -6,6 +6,7 @@ import { describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts
 import { openCodex } from './codexServer.ts'
 import { readInstructions } from './instructions.ts'
 import { price } from './prices.ts'
+import { systemProgram } from './processes.ts'
 import { isReading, readScript } from './reading.ts'
 import { refusal, ROBLOX_SERVER, robloxTools } from './roblox.ts'
 
@@ -154,7 +155,7 @@ export function serverConfig(apps: Pick<AppTools, 'servers'>[]): Record<string, 
         `mcp_servers.${name}`,
         server
           ? { ...server, default_tools_approval_mode: 'prompt', disabled_tools: hidden, startup_timeout_sec: 60, tool_timeout_sec: 600 }
-          : { command: 'cmd.exe', enabled: false },
+          : { command: systemProgram('cmd.exe'), enabled: false },
       ]
     }),
   )

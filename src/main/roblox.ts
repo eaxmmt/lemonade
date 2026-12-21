@@ -1,5 +1,6 @@
 import type { Place } from '../shared.ts'
 import type { AppTools } from './claude.ts'
+import { systemProgram } from './processes.ts'
 import { SERVER_FILE } from './studio.ts'
 
 export const ROBLOX_SERVER = 'Roblox_Studio'
@@ -46,7 +47,14 @@ export function refusal(tool: string, input: unknown, place: Place | null): stri
 export function robloxTools(place: Place | null): AppTools | null {
   if (!place) return null
   return {
-    servers: { [ROBLOX_SERVER]: { command: 'cmd.exe', args: ['/d', '/c', SERVER_FILE] } },
+    servers: {
+      [ROBLOX_SERVER]: {
+        command: systemProgram('cmd.exe'),
+        args: ['/d', '/c', SERVER_FILE],
+        // It runs in the project's folder, and would look there first for programs it starts by name.
+        env: { NoDefaultCurrentDirectoryInExePath: '1' },
+      },
+    },
     reading: READING.map((name) => PREFIX + name),
     about:
       `This conversation is about the Roblox place ${JSON.stringify(place.name)}, which is open in Roblox Studio. ` +

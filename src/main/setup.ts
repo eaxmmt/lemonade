@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
 import type { Agent, ClaudeAccount, SignInMethod } from '../shared.ts'
 import { AGENT_NAMES, findAgent, startAgent } from './agents.ts'
-import { finish, stop } from './processes.ts'
+import { finish, stop, systemProgram } from './processes.ts'
 
 /** How long Claude Code gets to answer a question about itself. */
 const ANSWER_TIME = 30_000
@@ -14,7 +14,7 @@ function startClaude(args: string[], inTerminal = false): ChildProcess | null {
     // Only "start" opens a window. With "/wait", ending cmd.exe's process tree closes it too.
     const command = `"start "Sign in to Claude" /wait "${claude}" ${args.join(' ')}"`
     const options = { windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore' } as const
-    return spawn('cmd.exe', ['/d', '/s', '/c', command], options)
+    return spawn(systemProgram('cmd.exe'), ['/d', '/s', '/c', command], options)
   }
   // To Claude Code, this browser means none: it prints the sign-in page and leaves opening it to Lemonade.
   const env = { ...process.env, BROWSER: 'true' }
@@ -147,7 +147,7 @@ const INSTALLERS: Record<Agent, string> = {
 function startInstaller(agent: Agent): ChildProcess {
   const script = INSTALLERS[agent]
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]
-  return spawn('powershell.exe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  return spawn(systemProgram('WindowsPowerShell', 'v1.0', 'powershell.exe'), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
 export function createInstaller(

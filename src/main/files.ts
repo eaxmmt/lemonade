@@ -1,8 +1,8 @@
 import { app, shell } from 'electron'
 import { spawn } from 'node:child_process'
-import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { inspectFile } from './fileKinds.ts'
+import { systemProgram } from './processes.ts'
 
 /** Editors that open files from links like vscode://file/C:/obby/a.luau:12. */
 const EDITORS = ['vscode', 'cursor', 'windsurf', 'zed']
@@ -20,9 +20,8 @@ export async function openFile(folder: string, file: string, line: number | null
 }
 
 function openNotepad(file: string): Promise<void> {
-  const notepad = path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'notepad.exe')
   return new Promise((resolve, reject) => {
-    const child = spawn(notepad, [file], { detached: true, stdio: 'ignore' })
+    const child = spawn(systemProgram('notepad.exe'), [file], { detached: true, stdio: 'ignore' })
     child.once('error', reject)
     child.once('spawn', () => {
       child.unref()

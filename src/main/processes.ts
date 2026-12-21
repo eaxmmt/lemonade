@@ -1,9 +1,23 @@
 import { execFile, spawnSync, type ChildProcess } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+
+/**
+ * Finds a program on PATH, or in one of the other folders. By its name alone, Windows would first run one from
+ * the working folder, which is a project's.
+ */
+export function findProgram(program: string, ...others: string[]): string | undefined {
+  const folders = (process.env['PATH'] ?? '').split(path.delimiter).filter((folder) => path.isAbsolute(folder))
+  return [...folders, ...others].map((folder) => path.join(folder, program)).find((file) => existsSync(file))
+}
+
+/** One of Windows' own programs, by its full path for the same reason. */
+export const systemProgram = (...file: string[]) => path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', ...file)
 
 /** Whether a program is running, by its file name, such as blender.exe. */
 export function isProgramRunning(name: string): Promise<boolean> {
   return new Promise((resolve) => {
-    execFile('tasklist.exe', ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { windowsHide: true }, (_error, stdout) =>
+    execFile(systemProgram('tasklist.exe'), ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { windowsHide: true }, (_error, stdout) =>
       resolve(stdout.includes(name)),
     )
   })
@@ -12,7 +26,7 @@ export function isProgramRunning(name: string): Promise<boolean> {
 /** Ends a process and everything it started. */
 export function stop(child: ChildProcess): void {
   if (child.pid === undefined || child.exitCode !== null) return
-  spawnSync('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
+  spawnSync(systemProgram('taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
 }
 
 interface Finished {

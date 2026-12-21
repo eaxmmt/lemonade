@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Agent } from '../shared.ts'
+import { findProgram } from './processes.ts'
 
 export const AGENT_NAMES: Record<Agent, string> = { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity' }
 
@@ -16,9 +16,7 @@ const PROGRAMS: Record<Agent, () => [program: string, folder: string]> = {
 }
 
 export function findAgent(agent: Agent): string | undefined {
-  const [program, folder] = PROGRAMS[agent]()
-  const folders = (process.env['PATH'] ?? '').split(path.delimiter).filter(Boolean)
-  return [...folders, folder].map((folder) => path.join(folder, program)).find((file) => existsSync(file))
+  return findProgram(...PROGRAMS[agent]())
 }
 
 /** Null if it isn't installed. */
