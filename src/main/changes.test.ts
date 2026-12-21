@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readChange } from './changes.ts'
+import { readChange, readPatch } from './changes.ts'
 
 test('reads what file edits and Studio script edits changed', () => {
   const file = 'D:\\obby\\a.lua'
@@ -17,6 +17,16 @@ test('reads what file edits and Studio script edits changed', () => {
     file: 'game.Jump', inStudio: true, added: 1, removed: 2, lines: ['+x', '@@ every match', '-a', '-b'],
   })
   assert.equal(readChange('Bash', { command: 'dir' }, {}), null)
+})
+
+test('reads what a Codex patch changed', () => {
+  const diff = '@@ -1,2 +4,2 @@ local x\n one\n-two\n+TWO\n\\ No newline at end of file\n'
+  assert.deepEqual(readPatch({ path: 'a.lua', kind: { type: 'update', move_path: null }, diff }), {
+    file: 'a.lua', inStudio: false, added: 1, removed: 1, lines: ['@@ line 4', ' one', '-two', '+TWO'],
+  })
+  assert.equal(readPatch({ path: 'a.lua', kind: { type: 'update', move_path: 'b.lua' }, diff }).file, 'b.lua')
+  assert.deepEqual(readPatch({ path: 'a.lua', kind: { type: 'add' }, diff: '-- hi\n\nx\n' }).lines, ['+-- hi', '+', '+x'])
+  assert.deepEqual(readPatch({ path: 'a.lua', kind: { type: 'delete' }, diff: 'x\n' }).lines, ['-x'])
 })
 
 test('a huge change is cut, but still counted in full', () => {

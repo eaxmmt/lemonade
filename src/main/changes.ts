@@ -39,7 +39,20 @@ export function readChange(tool: string, input: unknown, response: unknown): Omi
         : structuredPatch.map(({ newStart, lines }) => [`@@ line ${newStart}`, ...lines])
   } else return null
 
-  const lines = hunks.flat()
+  return toChange(file, inStudio, hunks.flat())
+}
+
+/** One file of a patch that Codex applied. A new or deleted file's diff is just its content. */
+export function readPatch({ path, kind, diff }: { path: string; kind: { type: string; move_path?: string | null }; diff: string }): Omit<Change, 'id'> {
+  if (kind.type !== 'update') return toChange(path, false, signed(kind.type === 'add' ? '+' : '-', diff))
+  const lines = signed('', diff)
+    // Notes about a missing newline at the end.
+    .filter((line) => !line.startsWith('\\'))
+    .map((line) => line.replace(/^@@ -\S+ \+(\d+).*/, '@@ line $1'))
+  return toChange(kind.move_path ?? path, false, lines)
+}
+
+function toChange(file: string, inStudio: boolean, lines: string[]): Omit<Change, 'id'> {
   const count = (sign: string) => lines.filter((line) => line.startsWith(sign)).length
   return {
     file,
