@@ -17,6 +17,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     model: '',
     effort: 'low',
     permissions: [],
+    stop: new AbortController().signal,
     onSession: (id) => calls.push(['session', id]),
     onDelta: (text) => calls.push(['delta', text]),
     onText: (text) => calls.push(['text', text]),

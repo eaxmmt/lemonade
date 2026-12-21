@@ -9,6 +9,8 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
   const drafts = new Map<string, string>()
   /** Why each thread's last turn failed. */
   const errors = new Map<string, string>()
+  /** Stops each working thread's turn. */
+  const stops = new Map<string, AbortController>()
   /** What each working thread is waiting for the user to answer. */
   const approvals = new Map<string, (Approval & { answer: (answer: Answer) => void })[]>()
 
@@ -43,21 +45,26 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     threadId: string,
     turn: Pick<Turn, 'folder' | 'message' | 'sessionId' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
+    const stop = new AbortController()
+    stops.set(threadId, stop)
     try {
       await runTurn({
         ...turn,
+        stop: stop.signal,
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
-        onApproval: (request, signal) => ask(threadId, request, signal),
+        onApproval: (request, signal) => ask(threadId, request, AbortSignal.any([signal, stop.signal])),
         onPermission: (permission) => db.addPermission(threadId, permission),
       })
     } catch (error) {
-      errors.set(threadId, error instanceof Error ? error.message : String(error))
-      // Keep what was written before it failed.
+      // CLIs report being stopped as a failure.
+      if (!stop.signal.aborted) errors.set(threadId, error instanceof Error ? error.message : String(error))
+    } finally {
+      // Keep what was written before it failed or was stopped.
       const draft = drafts.get(threadId)
       if (draft) saveReply(threadId, draft)
-    } finally {
+      stops.delete(threadId)
       drafts.delete(threadId)
       approvals.delete(threadId)
       notify({ threadId })
@@ -72,6 +79,9 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       approvals: (approvals.get(threadId) ?? []).map(({ answer: _, ...approval }) => approval),
       error: errors.get(threadId) ?? null,
     }),
+
+    /** Does nothing if the thread isn't working. */
+    stopTurn: (threadId: string): void => stops.get(threadId)?.abort(),
 
     /** Does nothing if it was already answered or the turn has ended. */
     answerApproval(threadId: string, approvalId: string, answer: Answer): void {

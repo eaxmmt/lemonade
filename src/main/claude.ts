@@ -12,6 +12,8 @@ export interface Turn extends ModelSettings {
   sessionId: string | null
   /** Everything `onPermission` was given in this thread. */
   permissions: string[]
+  /** Aborts when the user stops the turn. It may still say a little more before it ends. */
+  stop: AbortSignal
   onSession: (sessionId: string) => void
   /** A piece of text that's still being written. */
   onDelta: (text: string) => void
@@ -30,11 +32,13 @@ export async function runTurn(turn: Turn): Promise<void> {
   // Windows blames claude.exe when it's really the folder that's missing.
   mkdirSync(turn.folder, { recursive: true })
 
+  const abortController = new AbortController()
   const messages = query({
     prompt: turn.message,
     options: {
       pathToClaudeCodeExecutable: claude,
       cwd: turn.folder,
+      abortController,
       model: turn.model,
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
@@ -48,7 +52,19 @@ export async function runTurn(turn: Turn): Promise<void> {
       includePartialMessages: true,
     },
   })
-  await readTurn(messages, turn)
+  // Asking lets Claude save the session properly. Ending its process is for when it doesn't answer.
+  let deadline: NodeJS.Timeout | undefined
+  const stop = () => {
+    deadline = setTimeout(() => abortController.abort(), 5000)
+    messages.interrupt().catch(() => abortController.abort())
+  }
+  turn.stop.addEventListener('abort', stop, { once: true })
+  try {
+    await readTurn(messages, turn)
+  } finally {
+    clearTimeout(deadline)
+    turn.stop.removeEventListener('abort', stop)
+  }
 }
 
 /** Sessions don't remember what was allowed, so each turn says it again. */

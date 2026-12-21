@@ -137,3 +137,26 @@ test('what is always allowed stays with its own thread', () => {
     assert.deepEqual(started[2]!.turn.permissions, ['edits'])
   })
 })
+
+test('stopping ends only that turn, keeps its text and is not an error', async () => {
+  const [one, two] = [newThread(), newThread()]
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
+  const { turn, fail } = started[0]!
+  turn.onDelta('Half a')
+  const approval = turn.onApproval({ title: 'Run', detail: 'npm test', always: null }, new AbortController().signal)
+
+  turns.stopTurn(one)
+  assert.equal(turn.stop.aborted, true)
+  assert.equal(started[1]!.turn.stop.aborted, false)
+  assert.equal(await approval, 'deny')
+  fail(new Error('Interrupted'))
+  await settle()
+  assert.deepEqual(saved(one), [['user', 'One'], ['assistant', 'Half a']])
+  assert.deepEqual([turns.getConversation(one).draft, turns.getConversation(one).error], [null, null])
+  assert.equal(turns.getConversation(two).draft, '')
+
+  turns.stopTurn(one)
+  turns.sendMessage(one, 'Again', settings)
+  assert.equal(started[2]!.turn.stop.aborted, false)
+})

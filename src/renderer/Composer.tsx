@@ -9,6 +9,7 @@ interface Props {
   folder: string
   working: boolean
   onSend: (text: string, settings: ModelSettings) => Promise<boolean>
+  onStop: () => void
 }
 
 interface Attachment {
@@ -21,7 +22,7 @@ interface Attachment {
 const unsent = new Map<string, string>()
 const unsentImages = new Map<string, Attachment[]>()
 
-export function Composer({ threadId, folder, working, onSend }: Props) {
+export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
   const [text, setText] = useState(unsent.get(threadId) ?? '')
   const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
   const filePicker = useRef<HTMLInputElement>(null)
@@ -161,9 +162,15 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
           >
             <Icon name="mic" />
           </button>
-          <button className="primary send" title="Send" aria-label="Send" disabled={!ready}>
-            <Icon name="send" />
-          </button>
+          {working ? (
+            <button key="stop" type="button" className="primary send" title="Stop" aria-label="Stop" onClick={onStop}>
+              <Icon name="stop" />
+            </button>
+          ) : (
+            <button key="send" className="primary send" title="Send" aria-label="Send" disabled={!ready}>
+              <Icon name="send" />
+            </button>
+          )}
         </div>
       </div>
       <div className="composer-info">

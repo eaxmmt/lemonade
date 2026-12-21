@@ -81,6 +81,8 @@ export interface Api {
   getConversation(threadId: string): Promise<Conversation>
   /** Resolves once the message is saved. The reply arrives through `onTurn`. */
   sendMessage(threadId: string, text: string, settings: ModelSettings): Promise<void>
+  /** Ends a working thread's turn, keeping what was written so far. */
+  stopTurn(threadId: string): Promise<void>
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void

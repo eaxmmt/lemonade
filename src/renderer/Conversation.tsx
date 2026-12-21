@@ -93,7 +93,7 @@ export function Conversation({ threadId, group, run }: Props) {
           onAnswer={(answer) => run(() => window.lemonade.answerApproval(threadId, approval.id, answer))}
         />
       )}
-      <Composer threadId={threadId} folder={group.folder} working={draft !== null} onSend={send} />
+      <Composer threadId={threadId} folder={group.folder} working={draft !== null} onSend={send} onStop={() => run(() => window.lemonade.stopTurn(threadId))} />
     </div>
   )
 }
