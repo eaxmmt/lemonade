@@ -1,0 +1,27 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'electron-vite'
+
+export default defineConfig({
+  main: { build: { rollupOptions: { input: 'src/main/index.ts' } } },
+  preload: {
+    build: {
+      rollupOptions: {
+        input: 'src/preload/index.ts',
+        // Sandboxed preload scripts have to be CommonJS.
+        output: { format: 'cjs', entryFileNames: '[name].cjs' },
+      },
+    },
+  },
+  renderer: {
+    plugins: [
+      react(),
+      {
+        // Hot reload needs an inline script and a websocket. Only the dev server gets them.
+        name: 'dev-csp',
+        apply: 'serve',
+        transformIndexHtml: (html) =>
+          html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'; connect-src 'self' ws:"),
+      },
+    ],
+  },
+})
