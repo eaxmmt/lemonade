@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
-import { readReply, summarize } from './history.ts'
+import { readLog, readReply, summarize } from './history.ts'
 
 const now = new Date(2026, 11, 20, 21, 30).getTime()
 
@@ -36,6 +39,15 @@ test('ignores what is not a reply, and says when a price is unknown', () => {
   assert.equal(readReply(line('a', { model: '<synthetic>' })), null)
   assert.equal(readReply(line('a', { model: 'claude-new-9' }))?.cost, null)
   assert.equal(readReply(line('a', { model: 'claude-haiku-4-5-20251001' }))?.model, 'claude-haiku-4-5')
+})
+
+test('reads every reply in a log, however its pieces fall', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const file = path.join(dir, 'log.jsonl')
+  // Pieces can end inside a character, and the last line may have no end yet.
+  writeFileSync(file, [line('é1'), '{"type":"user"}', line('é2'), line('é3')].join('\n'))
+  for (const size of [1, 7, 100_000]) assert.deepEqual((await readLog(file, size)).map(({ id }) => id), ['é1', 'é2', 'é3'])
 })
 
 test('counts each reply once, in its hour, for the last 24 hours only', () => {

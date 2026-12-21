@@ -1,4 +1,5 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { TOKEN_KINDS, type ByKind, type History } from '../shared.ts'
@@ -109,6 +110,23 @@ export function summarize(replies: Iterable<Reply>, now: number): History {
   return { sessions: sessions.size, models: [...models.values()], hours, saved }
 }
 
+/** Reads a log a piece at a time, because they can be many megabytes. */
+export async function readLog(file: string, pieceSize = 256 * 1024): Promise<Reply[]> {
+  const replies: Reply[] = []
+  const read = (line: string) => {
+    const reply = readReply(line)
+    if (reply) replies.push(reply)
+  }
+  let rest = ''
+  for await (const piece of createReadStream(file, { encoding: 'utf8', highWaterMark: pieceSize })) {
+    const lines = (rest + piece).split('\n')
+    rest = lines.pop()!
+    lines.forEach(read)
+  }
+  read(rest)
+  return replies
+}
+
 /** Reads the logs Claude Code keeps of its own sessions. */
 export function createHistory(root = path.join(process.env['CLAUDE_CONFIG_DIR'] ?? path.join(homedir(), '.claude'), 'projects')) {
   /** The replies in each log, until it changes. */
@@ -125,10 +143,7 @@ export function createHistory(root = path.join(process.env['CLAUDE_CONFIG_DIR'] 
         if (changed < now - 24 * HOUR) continue
         const known = logs.get(file)
         if (known?.changed === changed) next.set(file, known)
-        else {
-          const lines = (await readFile(path.join(root, file), 'utf8')).split('\n')
-          next.set(file, { changed, replies: lines.map(readReply).filter((reply) => reply !== null) })
-        }
+        else next.set(file, { changed, replies: await readLog(path.join(root, file)) })
       } catch {
         // Claude Code deletes old logs.
       }
