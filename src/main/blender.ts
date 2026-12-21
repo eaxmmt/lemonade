@@ -47,7 +47,7 @@ const TOOLS: OwnServer['tools'] = [
     name: 'run_script',
     description:
       'Runs a Python script in Blender, and returns what it prints. It can import bpy, bmesh, mathutils, math, random, colorsys, itertools, functools, collections and json. ' +
-      'It can change the scene, but not reach files, settings or other programs, and has no getattr, open or str.format.',
+      'It can change the scene, but not reach files, settings or other programs, and has no getattr, open or str.format. Loops are stopped after 2 minutes.',
     inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] },
   },
   {

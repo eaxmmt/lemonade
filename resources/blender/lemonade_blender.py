@@ -20,6 +20,7 @@ import secrets
 import socket
 import struct
 import threading
+import time
 import traceback
 import types
 import zlib
@@ -32,6 +33,8 @@ RETRY = 3
 IMAGE_SIZE = 768
 MAX_OUTPUT = 20_000
 MAX_OBJECTS = 200
+# In seconds. Blender is frozen while a script runs.
+MAX_TIME = 120
 
 
 # The connection. It has a thread of its own, but only Blender's main thread may touch the scene.
@@ -144,6 +147,10 @@ class Refused(Exception):
     pass
 
 
+class TooSlow(BaseException):
+    """Not an Exception, so scripts that catch those don't keep going."""
+
+
 def check(name, line=None):
     if name and BLOCKED.match(name):
         where = f"Line {line}: " if line else ""
@@ -169,8 +176,16 @@ def check_script(tree):
             check(node.id, line)
 
 
-class GuardNew(ast.NodeTransformer):
-    """Has every `nodes.new` go through `guard_new`."""
+class Guard(ast.NodeTransformer):
+    """Has every `nodes.new` go through `guard_new`, and every loop check the time. Nothing else can stop an endless one."""
+
+    def visit_loop(self, node):
+        self.generic_visit(node)
+        in_time = ast.Expr(ast.Call(ast.Name("__check_time__", ast.Load()), [], []))
+        node.body.insert(0, ast.fix_missing_locations(ast.copy_location(in_time, node)))
+        return node
+
+    visit_For = visit_While = visit_loop
 
     def visit_Attribute(self, node):
         self.generic_visit(node)
@@ -218,6 +233,16 @@ class Operators:
         return run
 
 
+def make_time_check():
+    end = time.monotonic() + MAX_TIME
+
+    def check_time():
+        if time.monotonic() > end:
+            raise TooSlow(f"stopped after {MAX_TIME} seconds. What it already changed is still there. Do less in each script.")
+
+    return check_time
+
+
 def make_scope(output):
     modules = {name: open_part(__import__(name), parts) for name, parts in MODULES.items()}
     for name, some in SOME_OF.items():
@@ -243,7 +268,7 @@ def make_scope(output):
     errors = {name: value for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, Exception)}
     offered = {name: getattr(builtins, name) for name in BUILTINS}
     show = lambda *values, sep=" ", end="\n": print(*values, sep=sep, end=end, file=output)
-    own = {"__import__": find, "__guard_new__": guard_new, "print": show}
+    own = {"__import__": find, "__guard_new__": guard_new, "__check_time__": make_time_check(), "print": show}
     return {"__builtins__": {**errors, **offered, **own}, "__name__": "__main__", "bpy": modules["bpy"]}
 
 
@@ -265,7 +290,7 @@ def in_view():
 def run_script(code):
     tree = ast.parse(code, "script")
     check_script(tree)
-    tree = GuardNew().visit(tree)
+    tree = Guard().visit(tree)
     output = io.StringIO()
     failure = None
     with in_view():
