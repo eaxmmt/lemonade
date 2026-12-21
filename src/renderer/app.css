@@ -192,9 +192,15 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .panel-body { flex: 1; min-height: 0; padding: 8px 6px 16px; overflow-y: auto; }
 .panel .muted { padding: 2px 8px; }
 .panel > .titlebar { padding: 0 8px; }
-.tabs { display: flex; gap: 2px; }
+.vault { overflow-wrap: anywhere; font-size: 13px; }
+.vault .markdown { padding: 8px; line-height: 1.55; user-select: text; }
+.vault-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; }
+.vault-tools > :first-child { margin-right: auto; }
+.vault-tools strong { flex: 1; }
+.note-chip { max-width: 100%; }
+.tabs { flex-wrap: wrap; display: flex; gap: 2px; }
 /* Without room next to the Windows buttons, the tabs go below them. In small windows the whole panel already is. */
-@media (min-width: 1081px) { @container (max-width: 370px) { .panel > .titlebar { height: auto; padding: var(--titlebar) 8px 8px; } } }
+@media (min-width: 1081px) { @container (max-width: 440px) { .panel > .titlebar { height: auto; padding: var(--titlebar) 8px 8px; } } }
 .tabs button { height: 26px; margin: 0; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .tabs button:hover { color: var(--text); }
 .tabs [aria-pressed='true'] { background: var(--selected); color: var(--text); }

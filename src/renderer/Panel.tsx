@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Group, State, Thread } from '../shared.ts'
 import { useAgentData } from './agentData.ts'
+import { Vault } from './Vault.tsx'
 import { Changes } from './Changes.tsx'
 import { Integrations } from './Integrations.tsx'
 import { OpenPlaces } from './OpenPlaces.tsx'
@@ -21,14 +22,14 @@ interface Props {
 }
 
 const TAB_KEY = 'panelTab'
-const TABS = { changes: 'Changes', usage: 'Usage', integrations: 'Integrations' }
+const TABS = { changes: 'Changes', vault: 'Vault', usage: 'Usage', integrations: 'Integrations' }
 type Tab = keyof typeof TABS
 
 /** The right side of the window, for what's going on around the threads. */
 export function Panel({ state, thread, group, run, onSelect, onNewThread }: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     const saved = localStorage.getItem(TAB_KEY)
-    return saved === 'usage' || saved === 'integrations' ? saved : 'changes'
+    return saved === 'vault' || saved === 'usage' || saved === 'integrations' ? saved : 'changes'
   })
 
   function show(tab: Tab): void {
@@ -49,6 +50,7 @@ export function Panel({ state, thread, group, run, onSelect, onNewThread }: Prop
         </div>
       </header>
       <div className="panel-body">
+        {tab === 'vault' && <Vault threadId={thread?.id} run={run} />}
         {tab === 'usage' && <PanelUsage thread={thread} working={Object.keys(state.working).join()} />}
         {tab === 'changes' &&
           (thread && group ? (

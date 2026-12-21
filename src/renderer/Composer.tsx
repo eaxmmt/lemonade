@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import { notesFor, removeNotes, subscribeNotes, withNotes } from './notes.ts'
+import { useSyncExternalStore, useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import type { Access, ModelSettings, Thread } from '../shared.ts'
 import { AccessPicker } from './AccessPicker.tsx'
 import { Icon } from './icons.tsx'
@@ -26,6 +27,7 @@ const unsentImages = new Map<string, Attachment[]>()
 
 export function Composer({ thread, folder, working, onSend, onStop, onAccess }: Props) {
   const threadId = thread.id
+  const notes = useSyncExternalStore(subscribeNotes, () => notesFor(threadId))
   const only = thread.sessionId === null ? null : thread.cli
   const [text, setText] = useState(unsent.get(threadId) ?? '')
   const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
@@ -37,7 +39,7 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
 
-  const ready = !working && !sending && (text.trim() !== '' || images.length > 0)
+  const ready = !working && !sending && (text.trim() !== '' || images.length > 0 || notes.length > 0)
 
   // Agents and other apps can switch branches, so look again after each turn and on coming back.
   useEffect(() => {
@@ -87,7 +89,8 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
     if (!ready) return
     setSending(true)
     const files = images.map((image) => image.file)
-    if (await onSend(text, { cli: choice.model.provider, model: choice.model.id, effort: choice.effort }, files)) {
+    if (await onSend(withNotes(text, notes), { cli: choice.model.provider, model: choice.model.id, effort: choice.effort }, files)) {
+      removeNotes(threadId, notes)
       change('')
       for (const image of images) URL.revokeObjectURL(image.url)
       changeImages([])
@@ -104,6 +107,12 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   return (
     <form className="composer" onSubmit={submit}>
       <div className="composer-box">
+        {notes.map(note => (
+          <button key={JSON.stringify([note.root, note.file])} className="text-button note-chip" type="button"
+            disabled={sending} title={'Remove ' + note.file} onClick={() => removeNotes(threadId, [note])}>
+            <Icon name="file" /><span className="truncate">{note.file}</span><Icon name="close" />
+          </button>
+        ))}
         {images.length > 0 && (
           <div className="attachments">
             {images.map((image) => (
