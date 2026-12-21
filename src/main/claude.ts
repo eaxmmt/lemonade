@@ -201,7 +201,7 @@ export function askUser(turn: Pick<Turn, 'getPlace' | 'onApproval' | 'onPermissi
       { title: title ?? `Claude wants to use ${displayName ?? tool}`, detail: describe(tool, input), always },
       signal,
     )
-    if (answer === 'deny') return { behavior: 'deny', message: 'The user denied this.' }
+    if (answer !== 'allow' && answer !== 'always') return { behavior: 'deny', message: 'The user denied this.' }
     // Another place may have opened while the user was deciding.
     const refused = refusal(tool, input, turn.getPlace())
     if (refused !== null) return { behavior: 'deny', message: refused }

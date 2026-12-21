@@ -175,6 +175,7 @@ export function createTurns(
 
     /** Does nothing if it was already answered or the turn has ended. */
     answerApproval(threadId: string, approvalId: string, answer: Answer): void {
+      if (!['allow', 'always', 'deny'].includes(answer)) throw new Error("That isn't an answer.")
       approvals.get(threadId)?.find((approval) => approval.id === approvalId)?.answer(answer)
     },
 

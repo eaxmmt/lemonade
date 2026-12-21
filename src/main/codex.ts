@@ -195,7 +195,7 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBle
       allowed.add(key)
       turn.onPermission(key)
     }
-    return answer !== 'deny'
+    return answer === 'allow' || answer === 'always'
   }
 
   function mayRun({ kind, command, cwd, reason, additionalPermissions, networkApprovalContext }: any, signal: AbortSignal): Promise<boolean> | boolean {

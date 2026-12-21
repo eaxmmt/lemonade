@@ -106,6 +106,12 @@ test('the block still holds for tools that are always allowed, and while the use
   assert.deepEqual(await reply('mcpServer/elicitation/request', params, signal, [], () => {}), { action: 'decline', content: null, _meta: null })
 })
 
+test('anything but a clear yes is a no', async () => {
+  const { run, asked } = thread('yes' as Answer)
+  assert.equal(await run(powershell('npm test')), 'decline')
+  assert.equal(asked.length, 1)
+})
+
 test('Blender is refused while another thread has it, and unknown questions get no', async () => {
   const { use, decide, told } = thread('allow', { blender: false })
   assert.equal(await use('blender', 'look', {}), 'decline')

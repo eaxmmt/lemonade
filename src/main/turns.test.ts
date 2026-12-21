@@ -289,6 +289,15 @@ test('approvals wait for their own answer, and stop waiting when they no longer 
   assert.deepEqual(waiting(), [])
 })
 
+test('only a known answer counts', () => {
+  const id = newThread()
+  turns.sendMessage(id, 'Hello', settings)
+  void started[0]!.turn.onApproval({ title: 'Run?', detail: 'x', always: null }, new AbortController().signal)
+  const [approval] = turns.getConversation(id).approvals
+  assert.throws(() => turns.answerApproval(id, approval!.id, undefined as unknown as Answer), /answer/)
+  assert.equal(turns.getConversation(id).approvals.length, 1)
+})
+
 test('the state says which threads need an answer, until the last one is given', async () => {
   const [one, two] = [newThread(), newThread()]
   turns.sendMessage(one, 'One', settings)
