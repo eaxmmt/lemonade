@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { test } from 'node:test'
 import type { Answer, Approval, Change, Place } from '../shared.ts'
 import type { Turn } from './claude.ts'
-import { answerRequests, runCodexTurn, serverConfig } from './codex.ts'
+import { answerRequests, distrust, runCodexTurn, serverConfig } from './codex.ts'
 import type { openCodex } from './codexServer.ts'
 import { robloxTools } from './roblox.ts'
 
@@ -118,6 +118,11 @@ test("every call to Studio and Blender asks, whatever Codex's own settings say",
   assert.equal((serverConfig([]) as Record<string, any>)['mcp_servers.Roblox_Studio'].enabled, false)
 })
 
+test("a project's own rules can't allow commands, wherever Codex saved that it's trusted", () => {
+  const folders = Object.keys(distrust('C:\\Obby\\Src').projects)
+  assert.deepEqual(folders, ['C:\\', 'c:\\', 'C:\\Obby', 'c:\\obby', 'C:\\Obby\\Src', 'c:\\obby\\src'])
+})
+
 /** Runs a turn against a Codex that says `notices` once the turn starts. */
 async function play(notices: [method: string, params: object][], more: Partial<Turn> = {}, account: object | null = {}) {
   const calls: [string, any][] = []
@@ -175,6 +180,7 @@ test('a turn streams, reports its edits and usage, and leaves out subagents', as
   assert(cost > 1 && cost < 1.1, String(cost))
   assert.equal(calls['thread/resume'].threadId, 't')
   assert.equal(calls['turn/start'].effort, 'low')
+  assert.deepEqual(calls['thread/resume'].config.projects, distrust(folder).projects)
 })
 
 test('images go along, without empty text', async () => {

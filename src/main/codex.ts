@@ -4,6 +4,7 @@ import { BLENDER_SERVER, blenderRefusal, blenderTools, HIDDEN } from './blender.
 import { readChange, readPatch } from './changes.ts'
 import { describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
+import { readInstructions } from './instructions.ts'
 import { price } from './prices.ts'
 import { isReading, readScript } from './reading.ts'
 import { refusal, ROBLOX_SERVER, robloxTools } from './roblox.ts'
@@ -69,7 +70,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
       sandbox: 'danger-full-access',
-      config: serverConfig(apps),
+      config: { ...serverConfig(apps), ...distrust(turn.folder) },
     }
     const { thread, serviceTier } = turn.sessionId
       ? await codex.request('thread/resume', { ...settings, threadId: turn.sessionId, excludeTurns: true })
@@ -77,6 +78,8 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     threadId = thread.id
     usage.fast = ['fast', 'priority'].includes(serviceTier)
     turn.onSession(threadId)
+    // Only once, because the thread keeps it.
+    const instructions = turn.sessionId ? null : readInstructions('codex', turn.folder)
     await codex.request('turn/start', {
       threadId,
       model: turn.model,
@@ -86,7 +89,10 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
         ...(turn.message ? [{ type: 'text', text: turn.message, text_elements: [] }] : []),
       ],
       // Not the thread's instructions, which stay as they were when it's resumed. Studio's ID doesn't.
-      additionalContext: { lemonade: { kind: 'application', value: [LINKS, ...apps.map(({ about }) => about)].join('\n\n') } },
+      additionalContext: {
+        lemonade: { kind: 'application', value: [LINKS, ...apps.map(({ about }) => about)].join('\n\n') },
+        ...(instructions && { project: { kind: 'application', value: instructions } }),
+      },
     })
     const { status, error } = await Promise.race([finished, codex.failed])
     if (status === 'failed') throw new Error(error?.message ?? 'Codex stopped early.')
@@ -152,6 +158,16 @@ export function serverConfig(apps: Pick<AppTools, 'servers'>[]): Record<string, 
       ]
     }),
   )
+}
+
+/**
+ * Codex trusts a folder by itself once a thread starts there, and then a project's own rules could allow commands
+ * without asking Lemonade. A trusted folder above counts too. It saves folders in lowercase, and this has to win over those.
+ */
+export function distrust(folder: string): { projects: Record<string, object> } {
+  const folders = [folder]
+  while (path.dirname(folders[0]!) !== folders[0]) folders.unshift(path.dirname(folders[0]!))
+  return { projects: Object.fromEntries(folders.flatMap((name) => [name, name.toLowerCase()]).map((name) => [name, { trust_level: 'untrusted' }])) }
 }
 
 /** Codex asks before each command, edit and tool call. This refuses, allows or asks the user. */
