@@ -390,19 +390,22 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .handoff .provider { width: 13px; height: 13px; }
 
 /* What an agent did between messages. */
-.steps { color: var(--text-3); font-size: 13px; line-height: 1.5; }
-.step { width: 100%; min-height: 26px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; }
-.step:hover { color: var(--text-2); }
+.step { width: 100%; min-height: 30px; display: flex; align-items: center; gap: 9px; border-radius: 6px; color: var(--text-3); font-size: 14px; line-height: 1.5; text-align: left; }
+.step .icon { width: 16px; height: 16px; }
 .step-subject { color: var(--text-2); }
-.step.running .icon { animation: pulse 1.6s ease-in-out infinite; }
-.step .icon-chevron { width: 14px; }
+button.step:hover, button.step:hover .step-subject { color: var(--text); }
+/* A light passes over what's happening right now. */
+.step.running { width: fit-content; max-width: 100%; color: var(--text); mask: linear-gradient(100deg, rgb(0 0 0 / 60%) 40%, #000 50%, rgb(0 0 0 / 60%) 60%) 100% 0 / 300% 100%; animation: shine 2.2s steps(40) infinite; }
+.step.running .step-subject { color: inherit; }
+@keyframes shine { to { mask-position: 0 0; } }
+.steps + .step.running { margin-top: -20px; }
 .step-state { flex: none; font-size: 12px; }
 .step.failed .step-state { color: var(--error); }
-.step-list { padding-left: 22px; }
-.step-details { margin: 2px 0 8px 22px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.step-list { padding-left: 25px; }
+.step-details { margin: 2px 0 8px 25px; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .step-details pre { max-height: 280px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--surface); color: var(--text-2); font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; tab-size: 4; user-select: text; }
 .step-details.thought { padding-left: 12px; border-left: 2px solid var(--border); user-select: text; }
-@media (prefers-reduced-motion: reduce) { .step.running .icon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .step.running { animation: none; mask: none; } }
 
 /* Sizes and spacing follow T3 Code's chat. */
 .markdown :is(p, ul, ol, blockquote, pre, .table) { margin: 10.4px 0; }

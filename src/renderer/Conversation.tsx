@@ -9,7 +9,7 @@ import type { FileLink } from './fileLinks.ts'
 import { readImage } from './images.ts'
 import { MessageText, OpenFile } from './MessageText.tsx'
 import { SavedImage } from './SavedImage.tsx'
-import { Steps } from './Steps.tsx'
+import { Steps, Thinking } from './Steps.tsx'
 
 interface Props {
   thread: Thread
@@ -100,7 +100,7 @@ export function Conversation({ thread, group, continues, onSelect, run, load, on
     if (last) return last !== cli && <Handoff from={last} to={cli} onSelect={onSelect} />
     return continues && <Handoff from={continues.cli} to={cli} thread={continues} onSelect={onSelect} />
   }
-  const isBusy = conversation.steps.at(-1)?.state === 'running'
+  const isBusy = conversation.steps.some(({ state }) => state === 'running')
 
   return (
     <div className={`chat${isNew ? ' new' : ''}`}>
@@ -159,11 +159,7 @@ export function Conversation({ thread, group, continues, onSelect, run, load, on
               </div>
             )}
           </OpenFile>
-          {draft === '' && !approval && !isBusy && (
-            <p className="muted" role="status">
-              Working…
-            </p>
-          )}
+          {draft === '' && !approval && !isBusy && <Thinking />}
           {error && (
             <p className="error" role="alert">
               {error}

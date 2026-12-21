@@ -5,9 +5,6 @@ import { Icon, type IconName } from './icons.tsx'
 import { MessageText } from './MessageText.tsx'
 import { sumUp, verb } from './stepText.ts'
 
-/** How many of the latest steps to show while the agent is still adding to them. */
-const LATEST = 5
-
 const ICONS: Record<StepKind, IconName> = { thinking: 'thought', command: 'terminal', read: 'file', search: 'search', edit: 'pencil', web: 'globe', agent: 'agent', tool: 'tool' }
 
 interface Props {
@@ -16,32 +13,50 @@ interface Props {
   live: boolean
 }
 
-/** What an agent did between two messages: the latest steps while it works, then one line that opens to all of them. */
+/** What an agent did between two messages: one line that opens to every step, then what it's doing right now. */
 export const Steps = memo(function Steps({ steps, live }: Props) {
   const [open, setOpen] = useState(false)
-  const alone = steps.length === 1
-  const shown = open || alone ? steps : live ? steps.slice(-LATEST) : []
-  const failed = steps.filter(({ state }) => state === 'failed').length
+  const running = live ? steps.filter(({ state }) => state === 'running') : []
+  const over = steps.filter((step) => !running.includes(step))
+  const alone = over.length === 1
+  const last = steps.at(-1)!
+  const shown = open || alone ? over : live && last.kind === 'thinking' ? [last] : []
+  const failed = over.filter(({ state }) => state === 'failed').length
+  const kinds = new Set(over.map(({ kind }) => kind).filter((kind) => kind !== 'thinking'))
+  const [kind = 'thinking'] = kinds
 
   return (
     <div className="steps">
-      {!alone && (
+      {over.length > 1 && (
         <button className="step" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name="chevron" />
-          <span className="truncate">{sumUp(steps)}</span>
+          <Icon name={kinds.size > 1 ? 'hammer' : ICONS[kind]} />
+          <span className="truncate step-subject">{sumUp(over)}</span>
           {failed > 0 && <span className="step-state">{failed} failed</span>}
         </button>
       )}
       {shown.length > 0 && (
-        <div className={alone ? undefined : 'step-list'}>
+        <div className={open && !alone ? 'step-list' : undefined}>
           {shown.map((step) => (
             <StepRow key={step.id} step={step} />
           ))}
         </div>
       )}
+      {running.map((step) => (
+        <StepRow key={step.id} step={step} />
+      ))}
     </div>
   )
 })
+
+/** Shown while the agent works out what to do next. */
+export function Thinking() {
+  return (
+    <p className="step running" role="status">
+      <Icon name="thought" />
+      Thinking
+    </p>
+  )
+}
 
 const StepRow = memo(function StepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false)
