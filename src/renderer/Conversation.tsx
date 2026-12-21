@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
+import type { FileLink } from './fileLinks.ts'
 import { readImage } from './images.ts'
-import { MessageText } from './MessageText.tsx'
+import { MessageText, OpenFile } from './MessageText.tsx'
 import { SavedImage } from './SavedImage.tsx'
 
 interface Props {
@@ -57,6 +58,11 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
     )
   }
 
+  const openFile = useCallback(
+    ({ file, line }: FileLink) => void run(() => window.lemonade.openFile(group.folder, file, line)),
+    [run, group.folder],
+  )
+
   if (!conversation) return null
   const { messages, draft, approvals, error } = conversation
   const approval = approvals[0]
@@ -79,29 +85,31 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
         }}
       >
         <div className="messages">
-          {messages.map((message) =>
-            message.role === 'assistant' ? (
-              <div key={message.id} className="message">
-                <MessageText text={message.text} />
+          <OpenFile value={openFile}>
+            {messages.map((message) =>
+              message.role === 'assistant' ? (
+                <div key={message.id} className="message">
+                  <MessageText text={message.text} />
+                </div>
+              ) : (
+                <div key={message.id} className="message user">
+                  {message.images.length > 0 && (
+                    <div className="message-images">
+                      {message.images.map((id) => (
+                        <SavedImage key={id} id={id} />
+                      ))}
+                    </div>
+                  )}
+                  {message.text && <MessageText text={message.text} />}
+                </div>
+              ),
+            )}
+            {draft && (
+              <div className="message">
+                <MessageText text={draft} streaming />
               </div>
-            ) : (
-              <div key={message.id} className="message user">
-                {message.images.length > 0 && (
-                  <div className="message-images">
-                    {message.images.map((id) => (
-                      <SavedImage key={id} id={id} />
-                    ))}
-                  </div>
-                )}
-                {message.text && <MessageText text={message.text} />}
-              </div>
-            ),
-          )}
-          {draft && (
-            <div className="message">
-              <MessageText text={draft} streaming />
-            </div>
-          )}
+            )}
+          </OpenFile>
           {draft === '' && !approval && (
             <p className="muted" role="status">
               Working…

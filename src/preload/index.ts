@@ -5,6 +5,7 @@ const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
   chooseFolder: () => ipcRenderer.invoke('chooseFolder'),
   getBranch: (folder) => ipcRenderer.invoke('getBranch', folder),
+  openFile: (folder, file, line) => ipcRenderer.invoke('openFile', folder, file, line),
   createGroup: (name, folder, placeId) => ipcRenderer.invoke('createGroup', name, folder, placeId),
   renameGroup: (id, name) => ipcRenderer.invoke('renameGroup', id, name),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),

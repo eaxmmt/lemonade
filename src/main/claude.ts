@@ -51,6 +51,10 @@ export interface AppTools {
   about: string
 }
 
+/** Without this, Claude mentions files as plain text. */
+const LINKS =
+  'Your replies are shown as Markdown, and clicking a link to a file opens it. Link the files you mention by their full path with forward slashes, adding the line if one matters, as in [setup.ts:42](C:/obby/src/setup.ts:42). Put < > around a path with spaces.'
+
 /** Resolves when Claude is done, and rejects if the turn failed. */
 export async function runTurn(turn: Turn): Promise<void> {
   const claude = findClaude()
@@ -71,7 +75,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       model: turn.model,
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
-      systemPrompt: { type: 'preset', preset: 'claude_code', append: apps.map(({ about }) => about).join('\n\n') },
+      systemPrompt: { type: 'preset', preset: 'claude_code', append: [LINKS, ...apps.map(({ about }) => about)].join('\n\n') },
       mcpServers: Object.assign({}, ...apps.map(({ servers }) => servers)),
       allowedTools: apps.flatMap(({ reading }) => reading),
       hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },

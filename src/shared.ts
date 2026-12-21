@@ -168,6 +168,8 @@ export interface Api {
   chooseFolder(): Promise<string | null>
   /** The branch checked out in a folder, if it's a Git checkout. */
   getBranch(folder: string): Promise<string | null>
+  /** Opens a file an agent linked to, from `folder` unless it's a full path. */
+  openFile(folder: string, file: string, line: number | null): Promise<void>
   /** Without a folder, the group gets its own inside the Lemonade folder in the user's home folder. */
   createGroup(name: string, folder: string | null, placeId?: string | null): Promise<void>
   renameGroup(id: string, name: string): Promise<void>

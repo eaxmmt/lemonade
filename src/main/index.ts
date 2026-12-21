@@ -6,6 +6,7 @@ import iconFile from '../../resources/icon.png?asset'
 import { createBlenderSetup, watchBlender } from './blender.ts'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
+import { openFile } from './files.ts'
 import { getBranch } from './git.ts'
 import { createHistory } from './history.ts'
 import { createInstaller, createSetup } from './setup.ts'
@@ -128,6 +129,7 @@ function start(): void {
     signOut,
     chooseFolder: () => chooseFolder(root),
     getBranch,
+    openFile,
   }
   for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
