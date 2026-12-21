@@ -77,19 +77,19 @@ function alertNeedsYou({ threads, needsYou }: Pick<State, 'threads' | 'needsYou'
   }
 }
 
-async function chooseFolder(): Promise<string | null> {
+/** Starts in `defaultPath`. Windows would start in Documents, which is often in OneDrive. */
+async function chooseFolder(defaultPath: string): Promise<string | null> {
   if (!win) return null
-  const { filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
+  mkdirSync(defaultPath, { recursive: true })
+  const { filePaths } = await dialog.showOpenDialog(win, { defaultPath, properties: ['openDirectory'] })
   return filePaths[0] ?? null
 }
 
 function start(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
   // Not Documents: OneDrive often syncs it, and can lock files while agents work.
-  const db = openDb(
-    path.join(app.getPath('userData'), 'lemonade.db'),
-    path.join(app.getPath('home'), 'Lemonade'),
-  )
+  const root = path.join(app.getPath('home'), 'Lemonade')
+  const db = openDb(path.join(app.getPath('userData'), 'lemonade.db'), root)
   app.on('will-quit', db.close)
   const setup = createSetup((url) => shell.openExternal(url))
   app.on('will-quit', setup.cancelSignIn)
@@ -110,7 +110,18 @@ function start(): void {
     return setup.signOut()
   }
 
-  const calls = { ...db, ...turns, ...setup, ...installer, getState, getLimits, getHistory: createHistory(), signOut, chooseFolder, getBranch }
+  const calls = {
+    ...db,
+    ...turns,
+    ...setup,
+    ...installer,
+    getState,
+    getLimits,
+    getHistory: createHistory(),
+    signOut,
+    chooseFolder: () => chooseFolder(root),
+    getBranch,
+  }
   for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }
