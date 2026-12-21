@@ -127,11 +127,11 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
     },
   }
 
-  const row = (thread: Thread, showGroup: boolean) => (
+  const row = (thread: Thread) => (
     <ThreadRow
       key={thread.id}
       thread={thread}
-      group={showGroup ? groups.get(thread.groupId) : undefined}
+      group={groups.get(thread.groupId)}
       workingSince={state.working[thread.id]}
       usedStudio={state.usingStudio.includes(thread.id)}
       needsYou={state.needsYou.includes(thread.id)}
@@ -179,7 +179,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
       <div className="threads">
         {needsYou.length > 0 && (
           <Section name="Needs you" count={needsYou.length}>
-            {needsYou.map((thread) => row(thread, true))}
+            {needsYou.map(row)}
           </Section>
         )}
         {shownGroups.map((group) => (
@@ -193,19 +193,19 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
             dropTarget={dropInGroup(group)}
             run={run}
           >
-            {active.filter((thread) => thread.groupId === group.id).map((thread) => row(thread, false))}
+            {active.filter((thread) => thread.groupId === group.id).map(row)}
           </GroupSection>
         ))}
         {nothingFound && <p className="muted no-matches">No matches</p>}
         <div className="bottom-sections">
           {working.length > 0 && (
             <Section name="Working" count={working.length}>
-              {working.map((thread) => row(thread, true))}
+              {working.map(row)}
             </Section>
           )}
           {(settled.length > 0 || dragged?.settledAt === null) && (
             <Section name="Settled" count={settled.length} dropping={drop === 'settled'} dropTarget={dropInSettled}>
-              {settled.slice(0, settledShown).map((thread) => row(thread, true))}
+              {settled.slice(0, settledShown).map(row)}
               {settled.length > settledShown && (
                 <button className="show-more-threads" onClick={() => setSettledShown(settledShown + 25)}>
                   <Icon name="chevron" />
@@ -331,7 +331,6 @@ function RobloxMark() {
 
 interface RowProps {
   thread: Thread
-  /** Set outside the group's own section, to say where the thread belongs. */
   group: Group | undefined
   workingSince: number | undefined
   /** Whether it's waiting for an approval. */
@@ -350,7 +349,9 @@ interface RowProps {
 function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
   const settled = thread.settledAt !== null
   const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
-  const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
+  const folder = group?.folder.split(/[\\/]/).filter(Boolean).at(-1)
+  const badge = <span className="project-badge" title={group?.name}>{group?.name.slice(0, 2)}</span>
+  const time = <span className="time">{age(thread.settledAt ?? workingSince ?? thread.activeAt)}</span>
 
   return (
     <div
@@ -372,31 +373,26 @@ function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected
       >
         {settled ? (
           <>
+            {badge}
             {title}
             {time}
           </>
         ) : (
           <>
-            <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
-              <ProviderIcon provider={thread.cli} />
+            <span className="card-heading">
+              {badge}
+              <span className="truncate">{group?.name}</span>
+              {needsYou ? <span className="time needs-you">Approval</span> : time}
             </span>
-            <span className="card-copy">
-              {title}
-              {group && (
-                <span className={usedStudio ? 'card-group studio' : 'card-group'}>
-                  {usedStudio && <RobloxMark />}
-                  <span className="truncate">{group.name}</span>
-                  {usedStudio && <span>&middot; Used Studio</span>}
-                </span>
-              )}
+            {title}
+            <span className={usedStudio ? 'card-group studio' : 'card-group'} title={group?.folder}>
+              {usedStudio ? <RobloxMark /> : <Icon name="folder" />}
+              <span className="truncate">{folder ?? group?.name}</span>
+              {usedStudio && <span className="studio-used">&middot; Used Studio</span>}
+              <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
+                <ProviderIcon provider={thread.cli} />
+              </span>
             </span>
-            {needsYou ? (
-              <span className="time needs-you">Approval</span>
-            ) : workingSince === undefined ? (
-              time
-            ) : (
-              <span className="time">{age(workingSince)}</span>
-            )}
           </>
         )}
       </button>
