@@ -1,0 +1,220 @@
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { BLENDER_SERVER, blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
+import { readChange, readPatch } from './changes.ts'
+import { describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
+import { openCodex } from './codexServer.ts'
+import { price } from './prices.ts'
+import { isReading, readScript } from './reading.ts'
+import { refusal, ROBLOX_SERVER, robloxTools } from './roblox.ts'
+
+const STOP_TIME = 5000
+
+/** Resolves when Codex is done, and rejects if the turn failed. */
+export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> {
+  // Windows blames codex.exe when it's really the folder that's missing.
+  mkdirSync(turn.folder, { recursive: true })
+  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
+  const answer = answerRequests(turn, apps.flatMap(({ reading }) => reading))
+  const usage = countUsage(turn)
+  /** Edits by ID, because Codex doesn't repeat them when it asks. */
+  const edits = new Map<string, Patch[]>()
+  let threadId = ''
+  let turnId = ''
+  let finish!: (turn: any) => void
+  const finished = new Promise<any>((resolve) => (finish = resolve))
+
+  function onNotice(method: string, params: any): void {
+    const item = params?.item
+    if (method === 'item/started' && item.type === 'fileChange') edits.set(item.id, item.changes)
+    if (method === 'item/completed') for (const change of readItem(item)) if (change.lines.length > 0) turn.onChange(change)
+    // The rest is only about this thread. Subagents have their own.
+    if (!threadId || params?.threadId !== threadId) return
+    if (method === 'turn/started') {
+      turnId = params.turn.id
+      if (turn.stop.aborted) interrupt()
+    } else if (method === 'item/agentMessage/delta') turn.onDelta(params.delta)
+    else if (method === 'item/completed' && item.type === 'agentMessage' && item.text) turn.onText(item.text)
+    // Codex repeats the last turn's usage when it resumes a thread.
+    else if (method === 'thread/tokenUsage/updated' && params.turnId === turnId) usage.add(params.tokenUsage)
+    else if (method === 'turn/completed') finish(params.turn)
+  }
+
+  const codex = open({
+    cwd: turn.folder,
+    onNotice,
+    onRequest: (method, params, signal) =>
+      answer(method, params, signal, edits.get(params.itemId) ?? [], (text) => {
+        const input = [{ type: 'text', text, text_elements: [] }]
+        codex.request('turn/steer', { threadId: params.threadId, expectedTurnId: params.turnId, input }).catch(() => {})
+      }),
+  })
+  const giveUp = () => codex.stop(new Error("Codex didn't stop by itself."))
+  const interrupt = () => void codex.request('turn/interrupt', { threadId, turnId }).catch(giveUp)
+  // Asking lets Codex save the session properly. Ending its process is for when it doesn't answer.
+  let deadline: NodeJS.Timeout | undefined
+  const stop = () => {
+    deadline = setTimeout(giveUp, STOP_TIME)
+    if (turnId) interrupt()
+  }
+  turn.stop.addEventListener('abort', stop, { once: true })
+  try {
+    const { account, requiresOpenaiAuth } = await codex.request('account/read')
+    if (!account && requiresOpenaiAuth) throw new Error('Codex is signed out. Sign in from Settings, under Providers.')
+    const settings = {
+      cwd: turn.folder,
+      model: turn.model,
+      // Every command and edit asks Lemonade, which knows what the user allowed. A sandbox would still hold back
+      // what they allow, and Codex's simple one for Windows lets programs reach the network without asking.
+      approvalPolicy: 'untrusted',
+      approvalsReviewer: 'user',
+      sandbox: 'danger-full-access',
+      config: serverConfig(apps),
+    }
+    const { thread, serviceTier } = turn.sessionId
+      ? await codex.request('thread/resume', { ...settings, threadId: turn.sessionId, excludeTurns: true })
+      : await codex.request('thread/start', settings)
+    threadId = thread.id
+    usage.fast = ['fast', 'priority'].includes(serviceTier)
+    turn.onSession(threadId)
+    await codex.request('turn/start', {
+      threadId,
+      model: turn.model,
+      effort: turn.effort,
+      input: [
+        ...turn.images.map(({ type, data }) => ({ type: 'image', url: `data:${type};base64,${Buffer.from(data).toString('base64')}` })),
+        ...(turn.message ? [{ type: 'text', text: turn.message, text_elements: [] }] : []),
+      ],
+      // Not the thread's instructions, which stay as they were when it's resumed. Studio's ID doesn't.
+      additionalContext: { lemonade: { kind: 'application', value: [LINKS, ...apps.map(({ about }) => about)].join('\n\n') } },
+    })
+    const { status, error } = await Promise.race([finished, codex.failed])
+    if (status === 'failed') throw new Error(error?.message ?? 'Codex stopped early.')
+  } finally {
+    clearTimeout(deadline)
+    turn.stop.removeEventListener('abort', stop)
+    usage.report()
+    codex.close()
+  }
+}
+
+type Patch = Parameters<typeof readPatch>[0]
+
+/** The files or Studio scripts that a finished step changed. */
+function readItem(item: any) {
+  if (item.status !== 'completed') return []
+  if (item.type === 'fileChange') return (item.changes as Patch[]).map(readPatch)
+  if (item.type !== 'mcpToolCall' || item.result?.isError) return []
+  return [readChange(toolName(item.server, item.tool), item.arguments, item.result)].filter((change) => change !== null)
+}
+
+/** What Claude Code would call it, which is what the rest of Lemonade goes by. */
+const toolName = (server: string, tool: string) => `mcp__${server}__${tool}`
+
+/** Prices each request by itself, because long ones can cost more per token. Leaves out subagents. */
+function countUsage({ model, cost: before, onUsage }: Pick<Turn, 'model' | 'cost' | 'onUsage'>) {
+  let cost: number | null = null
+  let context: number | null = null
+  let total = 0
+  return {
+    fast: false,
+    add({ total: { totalTokens }, last, modelContextWindow }: any): void {
+      // The same request can be reported twice.
+      if (totalTokens === total) return
+      total = totalTokens
+      if (modelContextWindow) context = Math.min(100, Math.round((last.totalTokens / modelContextWindow) * 100))
+      const cacheRead = last.cachedInputTokens
+      const cacheWrite = last.cacheWriteInputTokens ?? 0
+      const input = Math.max(0, last.inputTokens - cacheRead - cacheWrite)
+      const priced = price({ model, tokens: { input, cacheRead, cacheWrite, output: last.outputTokens }, hourLong: 0, fast: this.fast })
+      if (priced) cost = Object.values(priced.cost).reduce((sum, part) => sum + part, cost ?? before ?? 0)
+    },
+    report: () => onUsage(cost, context),
+  }
+}
+
+/**
+ * Replaces whatever the user's own settings say about these servers, so that every call asks Lemonade,
+ * even in threads that can't use them. Tools that were always allowed in Codex would skip the wrong-place block.
+ */
+export function serverConfig(apps: Pick<AppTools, 'servers'>[]): Record<string, object> {
+  const servers = Object.assign({}, ...apps.map(({ servers }) => servers)) as AppTools['servers']
+  return Object.fromEntries(
+    [ROBLOX_SERVER, BLENDER_SERVER].map((name) => {
+      const prefix = toolName(name, '')
+      const hidden = HIDDEN.filter((tool) => tool.startsWith(prefix)).map((tool) => tool.slice(prefix.length))
+      const server = servers[name]
+      return [
+        `mcp_servers.${name}`,
+        server
+          ? { ...server, default_tools_approval_mode: 'prompt', disabled_tools: hidden, startup_timeout_sec: 60, tool_timeout_sec: 600 }
+          : { command: 'cmd.exe', enabled: false },
+      ]
+    }),
+  )
+}
+
+/** Codex asks before each command, edit and tool call. This refuses, allows or asks the user. */
+export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBlender' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[]) {
+  /** Codex forgets what was allowed when it ends, so Lemonade keeps it. */
+  const allowed = new Set(turn.permissions)
+
+  /** `always` is what "Always allow" would cover, saved as `permission`. */
+  async function ask(title: string, detail: string, signal: AbortSignal, always: string | null, permission: object): Promise<boolean> {
+    const key = JSON.stringify(permission)
+    if (always !== null && allowed.has(key)) return true
+    const answer = await turn.onApproval({ title, detail, always }, signal)
+    if (answer === 'always' && always !== null) {
+      allowed.add(key)
+      turn.onPermission(key)
+    }
+    return answer !== 'deny'
+  }
+
+  function mayRun({ kind, command, cwd, reason, additionalPermissions, networkApprovalContext }: any, signal: AbortSignal): Promise<boolean> | boolean {
+    // Anything but a plain command, such as typing into one that's running.
+    const plain = kind === 'command' && Boolean(command) && !additionalPermissions && !networkApprovalContext
+    if (plain && isReading(command)) return true
+    const detail = [command && (readScript(command) ?? command), reason, !plain && JSON.stringify({ kind, additionalPermissions, networkApprovalContext }, null, 2)]
+    return ask('Codex wants to run a command', detail.filter(Boolean).join('\n\n'), signal, plain ? 'exactly this command' : null, { command, cwd })
+  }
+
+  function mayEdit({ reason, grantRoot }: any, patches: Patch[], signal: AbortSignal): Promise<boolean> {
+    const inFolder = (file: string) => {
+      const relative = path.relative(turn.folder, path.resolve(turn.folder, file))
+      return !path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..'
+    }
+    const files = patches.flatMap(({ path, kind }) => [path, kind.move_path ?? []].flat())
+    const always = files.length > 0 && files.every(inFolder) && !grantRoot ? `all file changes in ${turn.folder}` : null
+    const parts = patches.map(({ path, kind, diff }) => `${kind.type} ${path}${kind.move_path ? ` → ${kind.move_path}` : ''}\n\n${diff}`)
+    const detail = [reason, grantRoot && `Wants to change anything in ${grantRoot}`, ...parts].filter(Boolean).join('\n\n')
+    return ask('Codex wants to change files', detail || 'It didn’t say which.', signal, always, { edits: true })
+  }
+
+  /** Returns why it was refused, or whether the user allowed it. */
+  async function mayUse(tool: string, input: Record<string, unknown>, signal: AbortSignal): Promise<string | boolean> {
+    const refused = refusal(tool, input, turn.getPlace()) ?? blenderRefusal(tool, turn.takeBlender)
+    if (refused !== null) return refused
+    if (reading.includes(tool)) return true
+    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }))) return false
+    // Another place may have opened while the user was deciding.
+    return refusal(tool, input, turn.getPlace()) ?? true
+  }
+
+  /** `tell` gives Codex a message, because it can't be given a reason with the answer. */
+  return async (method: string, params: any, signal: AbortSignal, patches: Patch[], tell: (text: string) => void): Promise<object> => {
+    if (method === 'item/commandExecution/requestApproval') return { decision: (await mayRun(params, signal)) ? 'accept' : 'decline' }
+    if (method === 'item/fileChange/requestApproval') return { decision: (await mayEdit(params, patches, signal)) ? 'accept' : 'decline' }
+    if (method === 'mcpServer/elicitation/request') {
+      const { serverName, _meta: meta } = params
+      // Servers can also ask the user questions, which Lemonade can't show.
+      if (meta?.codex_approval_kind !== 'mcp_tool_call' || !meta.tool_name) return { action: 'decline', content: null, _meta: null }
+      const answer = await mayUse(toolName(serverName, meta.tool_name), meta.tool_params ?? {}, signal)
+      if (typeof answer === 'string') tell(`Lemonade refused the ${meta.tool_name} call, not the user. ${answer}`)
+      return answer === true ? { action: 'accept', content: {}, _meta: null } : { action: 'decline', content: null, _meta: null }
+    }
+    if (method === 'item/permissions/requestApproval') return { permissions: {}, scope: 'turn' }
+    if (method === 'item/tool/requestUserInput') return { answers: {} }
+    throw new Error("Lemonade can't answer this.")
+  }
+}

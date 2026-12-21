@@ -77,7 +77,7 @@ export function createTurns(
 
   async function work(
     threadId: string,
-    turn: Pick<Turn, 'folder' | 'getPlace' | 'message' | 'images' | 'sessionId' | 'permissions' | keyof ModelSettings>,
+    turn: Pick<Turn, 'folder' | 'getPlace' | 'message' | 'images' | 'sessionId' | 'cost' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
     stops.set(threadId, stop)
@@ -176,6 +176,7 @@ export function createTurns(
         message,
         images,
         sessionId: thread.sessionId,
+        cost: thread.cost,
         permissions,
         model,
         effort,

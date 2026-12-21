@@ -1,4 +1,4 @@
-import type { CanUseTool, HookCallback, McpServerConfig, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { mkdirSync } from 'node:fs'
 import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
 import { findAgent } from './agents.ts'
@@ -20,6 +20,8 @@ export interface Turn extends ModelSettings {
   images: Image[]
   /** The session to carry on, or null to start one. */
   sessionId: string | null
+  /** What the session cost before this turn, in dollars, if that's known. */
+  cost: number | null
   /** Everything `onPermission` was given in this thread. */
   permissions: string[]
   /** Aborts when the user stops the turn. It may still say a little more before it ends. */
@@ -43,15 +45,15 @@ export interface Turn extends ModelSettings {
 
 /** What an app that's open lets an agent do. */
 export interface AppTools {
-  servers: Record<string, McpServerConfig>
+  servers: Record<string, { command: string; args: string[]; env?: Record<string, string> }>
   /** The tools that don't ask first. */
   reading: string[]
   /** What to tell the agent. */
   about: string
 }
 
-/** Without this, Claude mentions files as plain text. */
-const LINKS =
+/** Without this, agents mention files as plain text. */
+export const LINKS =
   'Your replies are shown as Markdown, and clicking a link to a file opens it. Link the files you mention by their full path with forward slashes, adding the line if one matters, as in [setup.ts:42](C:/obby/src/setup.ts:42). Put < > around a path with spaces.'
 
 /** Resolves when Claude is done, and rejects if the turn failed. */
@@ -171,10 +173,12 @@ export function permissionOptions(permissions: string[]) {
   return { permissionMode, additionalDirectories, settings: { permissions: { allow } } } satisfies Options
 }
 
+export const nameTool = (tool: string) => tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's ")
+
 /** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
 function covers(update: PermissionUpdate): string | null {
   if (update.type === 'addRules' && update.behavior === 'allow') {
-    return update.rules.map((rule) => [rule.toolName.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's "), rule.ruleContent].filter(Boolean).join(': ')).join(', ')
+    return update.rules.map((rule) => [nameTool(rule.toolName), rule.ruleContent].filter(Boolean).join(': ')).join(', ')
   }
   if (update.type === 'addDirectories') return `access to ${update.directories.join(', ')}`
   if (update.type === 'setMode' && update.mode === 'acceptEdits') return "all file changes in this thread's folders"
@@ -202,7 +206,7 @@ export function askUser(turn: Pick<Turn, 'getPlace' | 'onApproval' | 'onPermissi
   }
 }
 
-function describe(tool: string, input: Record<string, unknown>): string {
+export function describe(tool: string, input: Record<string, unknown>): string {
   const lines = (sign: string, text: unknown) => String(text).replace(/^/gm, sign)
   const change = (edit: Record<string, unknown>) =>
     `${edit['replace_all'] ? '(every match)\n' : ''}${lines('- ', edit['old_string'])}\n${lines('+ ', edit['new_string'])}`

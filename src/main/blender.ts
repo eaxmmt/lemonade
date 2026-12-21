@@ -26,8 +26,8 @@ function findUv(): string {
   return existsSync(shipped) ? shipped : path.join(import.meta.dirname, '../../resources/uv.exe')
 }
 
-const SERVER = 'blender'
-const PREFIX = `mcp__${SERVER}__`
+export const BLENDER_SERVER = 'blender'
+const PREFIX = `mcp__${BLENDER_SERVER}__`
 
 /** Only for telemetry, which is off. */
 export const HIDDEN = ['disable_telemetry', 'record_trajectory_feedback'].map((name) => PREFIX + name)
@@ -43,10 +43,10 @@ export function blenderTools(open: boolean, folder: string): AppTools | null {
   if (!open) return null
   return {
     // Safe mode refuses scripts that reach past Blender, such as to run programs. They can still import and export.
-    servers: { [SERVER]: { command: findUv(), args: SERVER_ARGS, env: { ...SERVER_ENV, BLENDER_MCP_SAFE_MODE: '1' } } },
+    servers: { [BLENDER_SERVER]: { command: findUv(), args: SERVER_ARGS, env: { ...SERVER_ENV, BLENDER_MCP_SAFE_MODE: '1' } } },
     reading: ['get_scene_info', 'look', 'search_assets'].map((name) => PREFIX + name),
     about:
-      `Blender is open too. When asked for a 3D model, make it with the ${SERVER} tools. ` +
+      `Blender is open too. When asked for a 3D model, make it with the ${BLENDER_SERVER} tools. ` +
       "The scene may hold the user's own work, so don't delete or change what you didn't make, unless asked to. " +
       'Its scripts can import bpy, bmesh, mathutils and modules like math, but not os or anything else that reaches files or programs. ' +
       `Export with full paths into ${JSON.stringify(folder)}, unless told otherwise.`,

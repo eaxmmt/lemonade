@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { test } from 'node:test'
+import type { Answer, Approval, Change, Place } from '../shared.ts'
+import type { Turn } from './claude.ts'
+import { answerRequests, runCodexTurn, serverConfig } from './codex.ts'
+import type { openCodex } from './codexServer.ts'
+import { robloxTools } from './roblox.ts'
+
+const folder = tmpdir()
+const obby: Place = { placeId: '1', name: 'Obby', studioId: 'mine' }
+const signal = new AbortController().signal
+const powershell = (script: string) => String.raw`"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '${script}'`
+
+/** Answers requests as a thread would, with the user always giving `answer`. */
+function thread(answer: Answer, { place = obby as Place | null, permissions = [] as string[], blender = true } = {}) {
+  const asked: Omit<Approval, 'id'>[] = []
+  const saved: string[] = []
+  const told: string[] = []
+  const state = { place }
+  const reply = answerRequests(
+    {
+      folder: 'C:\\obby',
+      getPlace: () => state.place,
+      takeBlender: () => blender,
+      permissions,
+      onApproval: async (request) => (asked.push(request), answer),
+      onPermission: (permission) => saved.push(permission),
+    },
+    robloxTools(obby)!.reading,
+  )
+  const decide = async (method: string, params: object, patches: any[] = []) => {
+    const result: any = await reply(method, params, signal, patches, (text) => told.push(text))
+    return result.decision ?? result.action
+  }
+  return {
+    asked, saved, told, state,
+    run: (command: string, more = {}) => decide('item/commandExecution/requestApproval', { kind: 'command', command, cwd: 'C:\\obby', ...more }),
+    edit: (...files: string[]) => decide('item/fileChange/requestApproval', {}, files.map((path) => ({ path, kind: { type: 'add' }, diff: 'x\n' }))),
+    use: (serverName: string, tool_name: string, tool_params?: object) =>
+      decide('mcpServer/elicitation/request', { serverName, _meta: { codex_approval_kind: 'mcp_tool_call', tool_name, tool_params } }),
+    decide,
+  }
+}
+
+test('commands ask, except plain reads and exactly what is always allowed', async () => {
+  const first = thread('always')
+  assert.equal(await first.run(powershell('ls')), 'accept')
+  assert.equal(first.asked.length, 0)
+  assert.equal(await first.run(powershell('npm test')), 'accept')
+  assert.deepEqual(first.asked.map(({ detail }) => detail), ['npm test'])
+
+  const next = thread('deny', { permissions: first.saved })
+  assert.equal(await next.run(powershell('npm test')), 'accept')
+  assert.equal(await next.run(powershell('npm test; rm a')), 'decline')
+  assert.equal(await next.run(powershell('npm test'), { cwd: 'C:\\other' }), 'decline')
+  // Even a read asks if it wants more than usual.
+  assert.equal(await next.run(powershell('ls'), { kind: 'writeStdin' }), 'decline')
+  assert.equal(await next.run(powershell('ls'), { additionalPermissions: {} }), 'decline')
+  assert.equal(next.asked.at(-1)?.always, null)
+})
+
+test("always allowing edits covers the thread's folder and nothing else", async () => {
+  const first = thread('always')
+  assert.equal(await first.edit('C:\\obby\\src\\a.lua'), 'accept')
+  assert.match(first.asked[0]!.detail, /a\.lua/)
+  const next = thread('deny', { permissions: first.saved })
+  assert.equal(await next.edit('C:\\obby\\b.lua', '..c.lua'), 'accept')
+  for (const files of [['C:\\obby\\b.lua', 'C:\\other\\b.lua'], ['C:\\obby\\..\\b.lua'], ['D:\\b.lua'], ['C:\\obby2\\b.lua'], []]) {
+    assert.equal(await next.edit(...files), 'decline', files.join())
+  }
+  assert.equal(next.asked.at(-1)?.always, null)
+})
+
+test("a thread can only touch its own place, and is told why", async () => {
+  const { use, asked, told, state } = thread('allow')
+  assert.equal(await use('Roblox_Studio', 'script_read', { studio_id: 'mine' }), 'accept')
+  assert.equal(asked.length, 0)
+  assert.equal(await use('Roblox_Studio', 'execute_luau', { studio_id: 'mine', code: 'x' }), 'accept')
+  assert.equal(asked[0]?.title, "Codex wants to use Studio's execute_luau")
+  for (const tool of ['script_read', 'execute_luau']) assert.equal(await use('Roblox_Studio', tool, { studio_id: 'other' }), 'decline')
+  assert.equal(await use('Roblox_Studio', 'execute_luau'), 'decline')
+  assert.equal(await use('Roblox_Studio', 'close_place', { studio_id: 'mine' }), 'decline')
+  assert.match(told[0]!, /studio_id is mine/)
+  assert.equal(asked.length, 1)
+  state.place = null
+  assert.equal(await use('Roblox_Studio', 'script_read', { studio_id: 'mine' }), 'decline')
+})
+
+test('the block still holds for tools that are always allowed, and while the user decides', async () => {
+  const first = thread('always')
+  await first.use('Roblox_Studio', 'execute_luau', { studio_id: 'mine' })
+  const next = thread('deny', { permissions: first.saved })
+  assert.equal(await next.use('Roblox_Studio', 'execute_luau', { studio_id: 'mine' }), 'accept')
+  assert.equal(await next.use('Roblox_Studio', 'execute_luau', { studio_id: 'other' }), 'decline')
+
+  let place = obby
+  const reply = answerRequests(
+    { folder, getPlace: () => place, takeBlender: () => true, permissions: [], onPermission: () => {}, onApproval: async () => ((place = { ...obby, studioId: 'reopened' }), 'allow') },
+    [],
+  )
+  const params = { serverName: 'Roblox_Studio', _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: 'execute_luau', tool_params: { studio_id: 'mine' } } }
+  assert.deepEqual(await reply('mcpServer/elicitation/request', params, signal, [], () => {}), { action: 'decline', content: null, _meta: null })
+})
+
+test('Blender is refused while another thread has it, and unknown questions get no', async () => {
+  const { use, decide, told } = thread('allow', { blender: false })
+  assert.equal(await use('blender', 'look', {}), 'decline')
+  assert.match(told[0]!, /Another thread/)
+  assert.equal(await decide('mcpServer/elicitation/request', { serverName: 'x', mode: 'url', _meta: null }), 'decline')
+  await assert.rejects(decide('attestation/generate', {}))
+})
+
+test("every call to Studio and Blender asks, whatever Codex's own settings say", () => {
+  const config = serverConfig([robloxTools(obby)!]) as Record<string, any>
+  assert.equal(config['mcp_servers.Roblox_Studio'].default_tools_approval_mode, 'prompt')
+  assert.equal(config['mcp_servers.blender'].enabled, false)
+  assert.equal((serverConfig([]) as Record<string, any>)['mcp_servers.Roblox_Studio'].enabled, false)
+})
+
+/** Runs a turn against a Codex that says `notices` once the turn starts. */
+async function play(notices: [method: string, params: object][], more: Partial<Turn> = {}, account: object | null = {}) {
+  const calls: [string, any][] = []
+  const said = { sessions: [] as string[], deltas: '', texts: [] as string[], changes: [] as Omit<Change, 'id'>[], usage: [] as unknown[] }
+  let closed = false
+  const open = (({ onNotice }: Parameters<typeof openCodex>[0]) => ({
+    failed: new Promise<never>(() => {}),
+    stop: () => {},
+    close: () => (closed = true),
+    async request(method: string, params: any) {
+      calls.push([method, params])
+      if (method === 'account/read') return { account, requiresOpenaiAuth: true }
+      if (method === 'thread/start' || method === 'thread/resume') return { thread: { id: 't' }, serviceTier: null }
+      if (method === 'turn/interrupt') onNotice!('turn/completed', { threadId: 't', turn: { status: 'interrupted' } })
+      if (method === 'turn/start') for (const [method, params] of notices) onNotice!(method, { threadId: 't', turnId: 'u', ...params })
+      return {}
+    },
+  })) as unknown as typeof openCodex
+  const turn: Turn = {
+    folder, message: 'Hi', images: [], sessionId: null, cost: null, model: 'gpt-6-luna', effort: 'low', permissions: [], stop: signal,
+    getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true,
+    onSession: (id) => said.sessions.push(id), onDelta: (text) => (said.deltas += text), onText: (text) => said.texts.push(text),
+    onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),
+    onPermission: () => {}, onTitle: () => {}, ...more,
+  }
+  await runCodexTurn(turn, open).finally(() => assert(closed))
+  return { calls: Object.fromEntries(calls), said }
+}
+
+const begun: [string, object] = ['turn/started', { turn: { id: 'u' } }]
+const done: [string, object] = ['turn/completed', { turn: { status: 'completed' } }]
+
+test('a turn streams, reports its edits and usage, and leaves out subagents', async () => {
+  const usage = (totalTokens: number, more = {}) => ({
+    tokenUsage: { total: { totalTokens }, last: { totalTokens: 1000, inputTokens: 900, cachedInputTokens: 0, outputTokens: 100 }, modelContextWindow: 10_000 }, ...more,
+  })
+  const reply = (text: string) => ({ item: { type: 'agentMessage', text } })
+  const edit = { type: 'fileChange', id: 'e', status: 'completed', changes: [{ path: 'a.lua', kind: { type: 'add' }, diff: 'x\n' }] }
+  const { calls, said } = await play([
+    ['thread/tokenUsage/updated', usage(500, { turnId: 'earlier' })],
+    begun,
+    ['item/agentMessage/delta', { delta: 'Do' }],
+    ['item/agentMessage/delta', { delta: 'No', threadId: 'subagent' }],
+    ['item/completed', { ...reply('No'), threadId: 'subagent' }],
+    ['item/completed', { item: edit }],
+    ['item/completed', { item: { ...edit, status: 'declined' } }],
+    ['thread/tokenUsage/updated', usage(1500)],
+    ['thread/tokenUsage/updated', usage(1500)],
+    ['item/completed', reply('Done')],
+    done,
+  ], { sessionId: 't', cost: 1 })
+  assert.deepEqual([said.sessions, said.deltas, said.texts, said.changes.length], [['t'], 'Do', ['Done'], 1])
+  const [[cost, context]] = said.usage as [[number, number]]
+  assert.equal(context, 10)
+  assert(cost > 1 && cost < 1.1, String(cost))
+  assert.equal(calls['thread/resume'].threadId, 't')
+  assert.equal(calls['turn/start'].effort, 'low')
+})
+
+test('images go along, without empty text', async () => {
+  const { calls } = await play([begun, done], { message: '', images: [{ type: 'image/png', data: new Uint8Array([1]) }] })
+  assert.deepEqual(calls['turn/start'].input, [{ type: 'image', url: 'data:image/png;base64,AQ==' }])
+})
+
+test('a turn that fails or is signed out says why, and one that is stopped ends', async () => {
+  await assert.rejects(play([begun, ['turn/completed', { turn: { status: 'failed', error: { message: 'Limit reached' } } }]]), /Limit reached/)
+  await assert.rejects(play([], {}, null), /signed out/)
+  const stop = new AbortController()
+  const { calls } = await play([begun, ['item/agentMessage/delta', { delta: 'x' }]], { stop: stop.signal, onDelta: () => stop.abort() })
+  assert.deepEqual(calls['turn/interrupt'], { threadId: 't', turnId: 'u' })
+  // Before Codex said which turn it is.
+  const early = new AbortController()
+  await play([begun], { stop: early.signal, onSession: () => early.abort() })
+})

@@ -2,8 +2,8 @@ import type { Place } from '../shared.ts'
 import type { AppTools } from './claude.ts'
 import { SERVER_FILE } from './studio.ts'
 
-const SERVER = 'Roblox_Studio'
-const PREFIX = `mcp__${SERVER}__`
+export const ROBLOX_SERVER = 'Roblox_Studio'
+const PREFIX = `mcp__${ROBLOX_SERVER}__`
 
 /** The tools that only look, so they don't ask first. Not `http_get`, which could send what it read anywhere. */
 const READING = [
@@ -46,10 +46,10 @@ export function refusal(tool: string, input: unknown, place: Place | null): stri
 export function robloxTools(place: Place | null): AppTools | null {
   if (!place) return null
   return {
-    servers: { [SERVER]: { command: 'cmd.exe', args: ['/d', '/c', SERVER_FILE] } },
+    servers: { [ROBLOX_SERVER]: { command: 'cmd.exe', args: ['/d', '/c', SERVER_FILE] } },
     reading: READING.map((name) => PREFIX + name),
     about:
       `This conversation is about the Roblox place ${JSON.stringify(place.name)}, which is open in Roblox Studio. ` +
-      `Work on it with the ${SERVER} tools, with studio_id ${place.studioId}. They refuse any other Studio.`,
+      `Work on it with the ${ROBLOX_SERVER} tools, with studio_id ${place.studioId}. They refuse any other Studio.`,
   }
 }

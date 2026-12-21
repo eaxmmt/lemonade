@@ -16,7 +16,7 @@ const READERS = new Set(
  * that, but calls it a guess. This would rather ask too often.
  */
 export function isReading(command: string): boolean {
-  const script = unquote(SHELL.exec(command)?.[1] ?? '')
+  const script = readScript(command)
   if (script === null || !PLAIN.test(script)) return false
   const bare = script.replace(/['"]/g, '')
   // Other computers, and drives that aren't disks, such as env: with its keys.
@@ -26,8 +26,9 @@ export function isReading(command: string): boolean {
   return script.split('|').every((part) => READERS.has(part.trim().split(' ')[0]!.toLowerCase()))
 }
 
-/** Codex wraps the script in quotes. Null if it's in some way not seen before. */
-function unquote(text: string): string | null {
+/** What a command has PowerShell run. Null if that isn't clear. */
+export function readScript(command: string): string | null {
+  const text = SHELL.exec(command)?.[1] ?? ''
   const single = /^'([^']*)'$/.exec(text)?.[1]
   if (single !== undefined) return single
   return /^"((?:[^"\\]|\\.)*)"$/.exec(text)?.[1]?.replace(/\\(.)/g, '$1') ?? (/^[\w-]+$/.test(text) ? text : null)

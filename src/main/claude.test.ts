@@ -21,6 +21,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     message: '',
     images: [],
     sessionId: null,
+  cost: null,
     model: '',
     effort: 'low',
     permissions: [],
