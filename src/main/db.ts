@@ -34,7 +34,8 @@ const SCHEMA = `
     threadId TEXT NOT NULL REFERENCES threads(id),
     role TEXT NOT NULL,
     text TEXT NOT NULL,
-    worked INTEGER
+    worked INTEGER,
+    cli TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS images (
     id INTEGER PRIMARY KEY,
@@ -81,7 +82,7 @@ export function openDb(file: string, defaultRoot: string) {
   for (const [table, added] of [
     ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0']],
     ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0']],
-    ['messages', ['worked INTEGER']],
+    ['messages', ['worked INTEGER', 'cli TEXT']],
   ] as const) {
     const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
     for (const column of added) {
@@ -90,6 +91,8 @@ export function openDb(file: string, defaultRoot: string) {
       sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
       // Folders that Lemonade made are all in its own one.
       if (name === 'picked') sql.prepare('UPDATE groups SET picked = 1 WHERE placeId IS NULL AND lower(substr(folder, 1, ?)) <> lower(?)').run(defaultRoot.length + 1, defaultRoot + path.sep)
+      // Which CLIs a thread had before isn't known, only its last.
+      if (table === 'messages' && name === 'cli') sql.exec("UPDATE messages SET cli = (SELECT cli FROM threads WHERE id = threadId) WHERE role = 'user'")
     }
   }
 
@@ -290,12 +293,13 @@ export function openDb(file: string, defaultRoot: string) {
       return image as unknown as Image
     },
 
-    addMessage(threadId: string, role: Message['role'], text: string, images: Image[] = []): void {
+    /** `cli` is the one a user's message is sent to. */
+    addMessage(threadId: string, role: Message['role'], text: string, images: Image[] = [], cli: Cli | null = null): void {
       sql.exec('BEGIN')
       try {
         const { lastInsertRowid } = sql
-          .prepare('INSERT INTO messages (threadId, role, text) VALUES (?, ?, ?)')
-          .run(threadId, role, text)
+          .prepare('INSERT INTO messages (threadId, role, text, cli) VALUES (?, ?, ?, ?)')
+          .run(threadId, role, text, cli)
         const insert = sql.prepare('INSERT INTO images (messageId, type, data) VALUES (?, ?, ?)')
         for (const { type, data } of images) insert.run(lastInsertRowid, type, data)
         sql.exec('COMMIT')

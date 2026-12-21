@@ -154,6 +154,7 @@ test('another CLI can take over a thread, knowing what was said but not what was
 
   // Codex's own session has it now.
   turns.sendMessage(id, 'Now a boss', codex)
+  assert.deepEqual(turns.getConversation(id).messages.map(({ cli }) => cli), ['claude', null, 'codex', null, 'codex'])
   const last = started[2]!.turn
   assert.deepEqual([last.sessionId, last.history, last.cost], ['codex-1', null, 1])
 })

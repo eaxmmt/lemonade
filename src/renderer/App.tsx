@@ -167,7 +167,7 @@ export function App() {
           />
         )}
         {thread && group && (
-          <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} run={run} load={load} onFailed={checkClaude} />
+          <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} onSelect={select} run={run} load={load} onFailed={checkClaude} />
         )}
         {state && !page && !thread && (
           <p className="empty">

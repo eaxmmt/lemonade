@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { isBigNews, type Conversation as Saved, type Group, type ModelSettings, type Step, type Thread } from '../shared.ts'
+import { isBigNews, type Conversation as Saved, type Group, type Message, type ModelSettings, type Step, type Thread } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
+import { Handoff } from './Handoff.tsx'
 import { duration } from './duration.ts'
 import { MissingFolder } from './MissingFolder.tsx'
 import type { FileLink } from './fileLinks.ts'
@@ -15,6 +16,7 @@ interface Props {
   group: Group
   /** The thread it was handed off from. */
   continues: Thread | undefined
+  onSelect: (threadId: string) => void
   run: (change: () => Promise<unknown>) => Promise<boolean>
   /** Loads what changed by itself, and leaves an error that's shown alone. */
   load: (read: () => Promise<unknown>) => void
@@ -29,7 +31,7 @@ function withStep(steps: Step[], step: Step): Step[] {
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ thread, group, continues, run, load, onFailed }: Props) {
+export function Conversation({ thread, group, continues, onSelect, run, load, onFailed }: Props) {
   const threadId = thread.id
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
@@ -91,6 +93,13 @@ export function Conversation({ thread, group, continues, run, load, onFailed }: 
     const after = steps.get(id)
     return after && <Steps steps={after} live={draft === '' && id === messages.at(-1)?.id} />
   }
+  /** Goes before a message whose agent had to be told what was said, by this thread or the one it continues. */
+  const handoffBefore = ({ cli }: Message, index: number) => {
+    if (!cli) return null
+    const last = messages.slice(0, index).findLast((message) => message.cli)?.cli
+    if (last) return last !== cli && <Handoff from={last} to={cli} onSelect={onSelect} />
+    return continues && <Handoff from={continues.cli} to={cli} thread={continues} onSelect={onSelect} />
+  }
   const isBusy = conversation.steps.at(-1)?.state === 'running'
 
   return (
@@ -118,7 +127,7 @@ export function Conversation({ thread, group, continues, run, load, onFailed }: 
       >
         <div className="messages">
           <OpenFile value={openFile}>
-            {messages.map((message) =>
+            {messages.map((message, index) =>
               message.role === 'assistant' ? (
                 <Fragment key={message.id}>
                   {message.worked !== null && <p className="worked muted">Worked for {duration(message.worked)}</p>}
@@ -129,6 +138,7 @@ export function Conversation({ thread, group, continues, run, load, onFailed }: 
                 </Fragment>
               ) : (
                 <Fragment key={message.id}>
+                  {handoffBefore(message, index)}
                   <div className="message user">
                     {message.images.length > 0 && (
                       <div className="message-images">

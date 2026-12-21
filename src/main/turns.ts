@@ -287,7 +287,7 @@ export function createTurns(
       const sessionId = switching ? null : thread.sessionId
       const history = sessionId === null ? getHistory(threadId) : null
 
-      db.addMessage(threadId, 'user', message, images)
+      db.addMessage(threadId, 'user', message, images, cli)
       if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
       if (thread.settledAt !== null) db.setSettled(threadId, false)
       errors.delete(threadId)

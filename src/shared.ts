@@ -96,6 +96,8 @@ export interface Message {
   images: number[]
   /** How long the turn took, in milliseconds, on its last reply. Null on other messages. */
   worked: number | null
+  /** The CLI it was sent to. Null on replies. */
+  cli: Cli | null
 }
 
 /** The CLIs whose accounts and usage Lemonade shows. */

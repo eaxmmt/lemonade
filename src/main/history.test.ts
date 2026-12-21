@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { Message } from '../shared.ts'
 import { describeHistory } from './history.ts'
 
-const say = (role: Message['role'], text: string, images: number[] = []): Message => ({ id: 1, threadId: 'a', role, text, images, worked: null })
+const say = (role: Message['role'], text: string, images: number[] = []): Message => ({ id: 1, threadId: 'a', role, text, images, worked: null, cli: null })
 
 test('history has who said what, and each edited file once', () => {
   assert.equal(describeHistory([], []), null)
