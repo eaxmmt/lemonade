@@ -65,8 +65,8 @@ test("always allowing edits covers the thread's folder and nothing else", async 
   assert.equal(await first.edit('C:\\obby\\src\\a.lua'), 'accept')
   assert.match(first.asked[0]!.detail, /a\.lua/)
   const next = thread('deny', { permissions: first.saved })
-  assert.equal(await next.edit('C:\\obby\\b.lua', '..c.lua'), 'accept')
-  for (const files of [['C:\\obby\\b.lua', 'C:\\other\\b.lua'], ['C:\\obby\\..\\b.lua'], ['D:\\b.lua'], ['C:\\obby2\\b.lua'], []]) {
+  assert.equal(await next.edit('C:\\obby\\b.lua', '..c.lua', '.gitignore'), 'accept')
+  for (const files of [['C:\\obby\\b.lua', 'C:\\other\\b.lua'], ['C:\\obby\\..\\b.lua'], ['D:\\b.lua'], ['C:\\obby2\\b.lua'], ['.git\\hooks\\pre-commit'], ['C:/obby/sub/.Codex/rules/a.rules'], []]) {
     assert.equal(await next.edit(...files), 'decline', files.join())
   }
   assert.equal(next.asked.at(-1)?.always, null)
