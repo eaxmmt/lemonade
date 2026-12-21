@@ -1,16 +1,16 @@
 import Markdown from 'markdown-to-jsx/react'
 import { memo, type ReactNode } from 'react'
 
-/** What an agent wrote, formatted. Finished replies don't render again while the next one streams. */
-export const Reply = memo(function Reply({ text, streaming = false }: { text: string; streaming?: boolean }) {
+/** A message's text, formatted. Finished ones don't render again while the next one streams. */
+export const MessageText = memo(function MessageText({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
     <Markdown
-      className="message assistant"
+      className="markdown"
       options={{
         wrapper: 'div',
         forceWrapper: true,
         forceBlock: true,
-        // Tags are shown as they were written, so nothing an agent quotes can change the page.
+        // Tags are shown as they were written, so nothing a message quotes can change the page.
         disableParsingRawHTML: true,
         disableFrontmatter: true,
         optimizeForStreaming: streaming,
