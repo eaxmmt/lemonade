@@ -23,7 +23,12 @@ const WORDS = /(?:'[^']*'|"[^"]*"|[^\s,|'"])+/g
  */
 export function isReading(command: string, cwd: string, folder: string): boolean {
   const script = readScript(command)
-  if (script === null || !PLAIN.test(script) || !path.isAbsolute(cwd) || !isInside(folder, cwd)) return false
+  return script !== null && isReadingScript(script, cwd, folder)
+}
+
+/** The same for what PowerShell itself is given. */
+export function isReadingScript(script: string, cwd: string, folder: string): boolean {
+  if (!PLAIN.test(script) || !path.isAbsolute(cwd) || !isInside(folder, cwd)) return false
   const bare = script.replace(/['"]/g, '')
   // Other computers, and drives that aren't disks, such as env: with its keys.
   if (/(^|[ =,:])[\\/]{2}/.test(bare) || /\w{2,}:/.test(bare)) return false
