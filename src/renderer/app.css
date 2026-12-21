@@ -162,11 +162,23 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .card .row-action { position: absolute; right: 4px; top: 5px; height: 24px; }
 .card:has(.row-action):is(:hover, :has(:focus-visible)) .card-heading { margin-right: 68px; }
 .card:has(.row-action):is(:hover, :has(:focus-visible)) .time { display: none; }
-/* Where a dragged thread would go. */
-.drop-before::before, .drop-last::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
-.drop-before::before { top: -2px; }
-.drop-last::after { bottom: 0; }
+/* Keep each row's offset relative to its section while the list scrolls. */
+.threads section { position: relative; }
+.row[data-thread] .row-name { touch-action: none; }
+.threads:has([data-lifted]) { overflow-anchor: none; }
+.threads:has([data-lifted]) .row-action,
+.threads:has([data-lifted]) [data-lifted] .time { display: none; }
+.sidebar .threads .card[data-lifted] .card-heading { margin-right: 0; }
+.sidebar .row[data-lifted] {
+  z-index: 2; background: color-mix(in srgb, var(--text) 7%, var(--sidebar));
+  box-shadow: 0 4px 14px var(--shadow);
+}
+.row[data-lifted] .row-name { cursor: grabbing; }
+.row[data-restore] .row-name::after { content: 'Unsettle'; color: var(--accent); margin-left: auto; font-size: 12px; }
 .dropping { border-radius: 8px; background: var(--selected); }
+@media (prefers-reduced-motion: no-preference) {
+  .threads:has([data-lifted]) .row[data-thread]:not([data-lifted]) { transition: translate 150ms ease; }
+}
 .card-provider { margin-left: auto; display: inline-flex; flex: none; color: var(--text-2); }
 .edit-count { float: right; margin-left: 6px; font-size: 11px; color: var(--text-2); }
 .card.selected .thread-title { font-weight: 600; }
@@ -180,7 +192,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .settled .row-action { margin-right: 2px; }
 .settled:is(:hover, :has(:focus-visible)) .time { display: none; }
 .card:hover, .settled:hover { background: var(--hover); }
-.sidebar .row.selected { background: color-mix(in srgb, var(--rail) 9%, transparent); }
+.sidebar .row.selected:not([data-lifted]) { background: color-mix(in srgb, var(--rail) 9%, transparent); }
 
 .section-toggle, .show-more-threads { width: 100%; height: 32px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 12px; color: var(--text-2); }
 .section-toggle { margin: 8px 0 4px; font-weight: 600; font-size: 13px; gap: 6px; }

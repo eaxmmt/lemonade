@@ -1,9 +1,10 @@
-import { useEffect, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
 import { Icon, Lemon, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
+import { startThreadDrag } from './threadDrag.ts'
 import { ResizeHandle } from './ResizeHandle.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
@@ -19,16 +20,12 @@ interface Props {
   run: Run
 }
 
-/** Where a dragged thread would go: before the thread with this ID, last in its group, or settled. */
-type Drop = string | 'last' | 'settled'
-
 /** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
 export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, onNewThread, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
   const [dragged, setDragged] = useState<Thread | null>(null)
-  const [drop, setDrop] = useState<Drop | null>(null)
   useMinuteTicks()
 
   const query = search.trim().toLowerCase()
@@ -60,71 +57,16 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
     return created
   }
 
-  function endDrag(): void {
-    setDragged(null)
-    setDrop(null)
-  }
-
-  /** Puts a thread before another in its group, or last. */
-  function moveDragged(thread: Thread, beforeId: string | null): void {
-    endDrag()
-    void run(async () => {
-      if (thread.settledAt !== null) await window.lemonade.setSettled(thread.id, false)
-      await window.lemonade.moveThread(thread.id, beforeId)
+  function beginDrag(event: PointerEvent<HTMLButtonElement>, thread: Thread) {
+    startThreadDrag(event, thread, () => setDragged(thread), (destination) => {
+      setDragged(null)
+      if (!destination) return
+      void run(async () => {
+        if (destination.settle) return window.lemonade.setSettled(thread.id, true)
+        if (thread.settledAt !== null) await window.lemonade.setSettled(thread.id, false)
+        await window.lemonade.moveThread(thread.id, destination.beforeId)
+      })
     })
-  }
-
-  /** Threads stay in their group, because their sessions only carry on in its folder. */
-  const dropInGroup = (group: Group): DropTarget =>
-    dragged?.groupId !== group.id
-      ? {}
-      : {
-          onDragOver: (event) => {
-            event.preventDefault()
-            setDrop(threadBelow(event) ?? 'last')
-          },
-          onDrop: (event) => {
-            event.preventDefault()
-            // The sidebar would take it too.
-            event.stopPropagation()
-            moveDragged(dragged, threadBelow(event))
-          },
-        }
-
-  const dropInSettled: DropTarget =
-    dragged?.settledAt !== null
-      ? {
-          // A settled thread stays settled here.
-          onDragOver: (event) => {
-            event.stopPropagation()
-            setDrop(null)
-          },
-        }
-      : {
-          onDragOver: (event) => {
-            event.preventDefault()
-            setDrop('settled')
-          },
-          onDrop: (event) => {
-            event.preventDefault()
-            endDrag()
-            void run(() => window.lemonade.setSettled(dragged.id, true))
-          },
-        }
-
-  /** A settled thread goes back to its group from anywhere outside Settled, as the group may be out of sight. */
-  const dropInSidebar: DropTarget = {
-    onDragOver: (event) => {
-      if (event.defaultPrevented) return
-      if (!dragged || dragged.settledAt === null) return setDrop(null)
-      event.preventDefault()
-      setDrop('last')
-    },
-    onDrop: (event) => {
-      if (!dragged || dragged.settledAt === null) return
-      event.preventDefault()
-      moveDragged(dragged, null)
-    },
   }
 
   const row = (thread: Thread) => (
@@ -137,21 +79,13 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
       needsYou={state.needsYou.includes(thread.id)}
       selected={thread.id === selectedId}
       onSelect={() => onSelect(thread.id)}
-      dropBefore={drop === thread.id}
-      // Chromium cancels a drag if the page changes while it starts.
-      onDragStart={() => setTimeout(() => setDragged(thread))}
-      onDragEnd={() => setTimeout(endDrag)}
+      onPointerDown={(event) => beginDrag(event, thread)}
       run={run}
     />
   )
 
   return (
-    <nav
-      className="sidebar"
-      aria-label="Threads"
-      {...dropInSidebar}
-      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDrop(null)}
-    >
+    <nav className="sidebar" aria-label="Threads">
       <ResizeHandle side="sidebar" />
       <header className="titlebar">
         <Lemon />
@@ -189,8 +123,6 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
             open={state.open.places.some((place) => isFor(group, place))}
             searching={query !== ''}
             onNewThread={() => newThread(() => group.id)}
-            dropLast={drop === 'last' && dragged?.groupId === group.id}
-            dropTarget={dropInGroup(group)}
             run={run}
           >
             {active.filter((thread) => thread.groupId === group.id).map(row)}
@@ -204,7 +136,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
             </Section>
           )}
           {(settled.length > 0 || dragged?.settledAt === null) && (
-            <Section name="Settled" count={settled.length} dropping={drop === 'settled'} dropTarget={dropInSettled}>
+            <Section name="Settled" count={settled.length}>
               {settled.slice(0, settledShown).map(row)}
               {settled.length > settledShown && (
                 <button className="show-more-threads" onClick={() => setSettledShown(settledShown + 25)}>
@@ -220,18 +152,6 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
   )
 }
 
-type DropTarget = Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'>
-
-/** The first thread in a group whose middle is below the pointer. */
-function threadBelow({ currentTarget, clientY }: DragEvent<HTMLElement>): string | null {
-  const rows = [...currentTarget.querySelectorAll<HTMLElement>('[data-thread]')]
-  const below = rows.find((row) => {
-    const { top, height } = row.getBoundingClientRect()
-    return clientY < top + height / 2
-  })
-  return below?.dataset['thread'] ?? null
-}
-
 interface GroupProps {
   group: Group
   /** Whether its place is open in Studio. */
@@ -239,19 +159,16 @@ interface GroupProps {
   /** Shows what was found even if the group is closed. */
   searching: boolean
   onNewThread: () => Promise<boolean>
-  /** Whether a dragged thread would go last. */
-  dropLast: boolean
-  dropTarget: DropTarget
   run: Run
   children: ReactNode
 }
 
-function GroupSection({ group, open, searching, onNewThread, dropLast, dropTarget, run, children }: GroupProps) {
+function GroupSection({ group, open, searching, onNewThread, run, children }: GroupProps) {
   const [shown, setShown] = useState(true)
   const expanded = shown || searching
 
   return (
-    <section className={`group${dropLast ? ' drop-last' : ''}`} aria-label={group.name} {...dropTarget}>
+    <section className="group" data-group={group.id} aria-label={group.name}>
       <EditableName
         className="group-header"
         name={group.name}
@@ -301,16 +218,13 @@ function GroupSection({ group, open, searching, onNewThread, dropLast, dropTarge
 interface SectionProps {
   name: 'Needs you' | 'Working' | 'Settled'
   count: number
-  /** Whether a dragged thread would go here. */
-  dropping?: boolean
-  dropTarget?: DropTarget
   children: ReactNode
 }
 
-function Section({ name, count, dropping = false, dropTarget, children }: SectionProps) {
+function Section({ name, count, children }: SectionProps) {
   const [open, setOpen] = useState(true)
   return (
-    <section className={dropping ? 'dropping' : undefined} aria-label={name} {...dropTarget}>
+    <section aria-label={name} data-settled={name === 'Settled' || undefined}>
       <button className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="chevron" />
         <Icon name={name === 'Working' ? 'working' : name === 'Settled' ? 'check' : 'attention'} />
@@ -338,15 +252,12 @@ interface RowProps {
   needsYou: boolean
   selected: boolean
   onSelect: () => void
-  /** Whether a dragged thread would go right above it. */
-  dropBefore: boolean
-  onDragStart: () => void
-  onDragEnd: () => void
+  onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
   run: Run
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
+function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, onPointerDown, run }: RowProps) {
   const settled = thread.settledAt !== null
   const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
   const folder = group?.folder.split(/[\\/]/).filter(Boolean).at(-1)
@@ -355,20 +266,14 @@ function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected
 
   return (
     <div
-      className={`row ${settled ? 'settled' : 'card'}${selected ? ' selected' : ''}${dropBefore ? ' drop-before' : ''}`}
+      className={`row ${settled ? 'settled' : 'card'}${selected ? ' selected' : ''}`}
       data-thread={thread.id}
-      // Working threads are only in the list of what's working, which has its own order.
-      draggable={workingSince === undefined}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = 'move'
-        onDragStart()
-      }}
-      onDragEnd={onDragEnd}
     >
       <button
         className="row-name"
         title={group ? `${thread.title}\n${group.name}` : thread.title}
         aria-current={selected}
+        onPointerDown={workingSince === undefined ? onPointerDown : undefined}
         onClick={onSelect}
       >
         {settled ? (
