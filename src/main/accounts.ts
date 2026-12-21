@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import type { Agent, AgentStatus, BrowserAgent, ClaudeAccount } from '../shared.ts'
-import { AGENT_NAMES, findAgent, startAgent } from './agents.ts'
+import { AGENT_NAMES, findAgent, getVersion, startAgent } from './agents.ts'
 import { finish, stop } from './processes.ts'
 
 const ANSWER_TIME = 30_000
@@ -60,11 +60,11 @@ export function createAccounts(getClaude: () => Promise<ClaudeAccount>, openUrl:
     return { state: status === 'ready' ? 'signedIn' : status, account: email, plan }
   }
 
-  async function getStatus(agent: Agent): Promise<Omit<AgentStatus, 'updateError'>> {
+  async function getStatus(agent: Agent): Promise<AgentStatus> {
     const file = findAgent(agent) ?? null
     if (!file) return { agent, path: null, version: null, ...UNKNOWN, state: 'missing' }
-    const [version, login] = await Promise.all([ask(agent, ['--version']), getLogin(agent)])
-    return { agent, path: file, version: /\d+\.\d+\.\d+\S*/.exec(version?.output ?? '')?.[0] ?? null, ...login }
+    const [version, login] = await Promise.all([getVersion(agent, start), getLogin(agent)])
+    return { agent, path: file, version, ...login }
   }
 
   return {

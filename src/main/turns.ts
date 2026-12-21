@@ -195,7 +195,7 @@ export function createTurns(
 
   return {
     /** Replaces the database's own, which doesn't know what's working. */
-    getState: (): Omit<State, 'open' | 'blenderOpen'> => ({
+    getState: (): Omit<State, 'open' | 'blenderOpen' | 'updates'> => ({
       ...db.getState(),
       working: Object.fromEntries(started),
       needsYou: [...approvals].filter(([, waiting]) => waiting.length > 0).map(([threadId]) => threadId),

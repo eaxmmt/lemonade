@@ -190,7 +190,7 @@ function start(): void {
   const updater = createUpdater((agent) => {
     const { threads, working } = turns.getState()
     return threads.some(({ id, cli }) => cli === agent && id in working)
-  })
+  }, onApps)
   app.on('will-quit', updater.stop)
   async function run(turn: Turn): Promise<void> {
     await updater.whenReady(turn.cli, turn.stop)
@@ -198,7 +198,7 @@ function start(): void {
     return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli](turn)
   }
   const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
-  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen() })
+  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen(), updates: updater.getUpdates() })
   const countWorking = () => Object.keys(turns.getState().working).length
   function checkIdle(): void {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
@@ -239,7 +239,8 @@ function start(): void {
     stopTurn: turns.stopTurn,
     answerApproval: turns.answerApproval,
     getClaude: setup.getClaude,
-    getAgents: async () => (await accounts.getAgents()).map((status) => ({ ...status, updateError: updater.getError(status.agent) })),
+    getAgents: accounts.getAgents,
+    updateAgents: updater.updateAgents,
     getAgentDetails,
     signInAgent: accounts.signInAgent,
     openAgentSignInPage: accounts.openAgentSignInPage,

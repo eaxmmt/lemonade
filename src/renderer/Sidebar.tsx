@@ -6,6 +6,7 @@ import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
 import { ResizeHandle } from './ResizeHandle.tsx'
+import { UpdateButton } from './UpdateButton.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
@@ -152,6 +153,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
         <button className="icon-button" title="Usage" aria-label="Usage" onClick={() => run(window.lemonade.openUsage)}>
           <Icon name="chart" />
         </button>
+        <UpdateButton state={state} run={run} />
       </footer>
     </nav>
   )

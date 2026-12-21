@@ -148,6 +148,7 @@ export function App() {
           <Settings
             working={Object.keys(state.working).join()}
             blenderOpen={state.blenderOpen}
+            updates={state.updates}
             run={run}
             checkClaude={checkClaude}
             onClose={toggleSettings}

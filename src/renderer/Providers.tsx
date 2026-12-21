@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Agent, AgentStatus, BrowserAgent, ClaudeStatus } from '../shared.ts'
+import type { Agent, AgentStatus, AgentUpdate, BrowserAgent, ClaudeStatus } from '../shared.ts'
 import { refreshAgents, type AgentData } from './agentData.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { ProviderIcon } from './icons.tsx'
@@ -11,6 +11,7 @@ type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
 interface Props {
   data: AgentData
+  updates: AgentUpdate[]
   /** Whether emails are blurred. */
   streamer: boolean
   /** Whether any thread is working. */
@@ -66,7 +67,8 @@ function Summary({ status, plan }: { status: AgentStatus | undefined; plan: stri
 }
 
 function Details({ status, data, ...props }: Props & { status: AgentStatus }) {
-  const { agent, state, path, version, updateError } = status
+  const { agent, state, path, version } = status
+  const update = props.updates.find((update) => update.agent === agent)
   const { report } = data
   const details = data.details[agent]
   const rows = report?.rows.filter((row) => row.agent === agent) ?? []
@@ -114,7 +116,8 @@ function Details({ status, data, ...props }: Props & { status: AgentStatus }) {
         <Block title="Installation">
           {version && <p>Version {version}</p>}
           <p className="quiet small path">{path}</p>
-          {updateError ? <p className="failure">The last update failed. {updateError}</p> : <p className="quiet small">Updates by itself while no thread is using it.</p>}
+          {update && <p className="quiet small">{update.updating ? `Installing version ${update.version}…` : `Version ${update.version} is out. Install it from the bottom of the sidebar.`}</p>}
+          {update?.error && <p className="failure">The last update failed. {update.error}</p>}
         </Block>
       )}
     </>

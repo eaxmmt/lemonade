@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Agent } from '../shared.ts'
-import { findProgram } from './processes.ts'
+import { findProgram, finish } from './processes.ts'
 
 export const AGENT_NAMES: Record<Agent, string> = { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity' }
 
@@ -25,8 +25,17 @@ export function findAgent(agent: Agent): string | undefined {
   return findProgram(...PROGRAMS[agent]())
 }
 
+const ANSWER_TIME = 30_000
+
 /** Null if it isn't installed. */
 export function startAgent(agent: Agent, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): ChildProcess | null {
   const program = findAgent(agent)
   return program ? spawn(program, args, { windowsHide: true, ...options }) : null
+}
+
+/** Null if it isn't installed, or didn't say. */
+export async function getVersion(agent: Agent, start = startAgent): Promise<string | null> {
+  const process = start(agent, ['--version'])
+  const answer = process && (await finish(process, ANSWER_TIME).catch(() => null))
+  return /\d+\.\d+\.\d+\S*/.exec(answer?.output ?? '')?.[0] ?? null
 }

@@ -114,8 +114,16 @@ export interface AgentStatus {
   account: string | null
   /** What pays for it, such as "Claude Pro". */
   plan: string | null
-  /** Why it couldn't be updated last time, or null if it could. */
-  updateError: string | null
+}
+
+/** A version of an agent that's newer than the installed one. */
+export interface AgentUpdate {
+  agent: Agent
+  version: string
+  /** It's being installed. */
+  updating: boolean
+  /** Why it couldn't be installed last time. */
+  error: string | null
 }
 
 /** What only a signed-in agent can say. */
@@ -247,6 +255,7 @@ export interface State {
   usingStudio: string[]
   /** ID of the working thread that has Blender. */
   usingBlender: string | null
+  updates: AgentUpdate[]
 }
 
 /** Whether Claude Code is installed and signed in. */
@@ -308,6 +317,8 @@ export interface Api {
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
   getClaude(): Promise<ClaudeAccount>
   getAgents(): Promise<AgentStatus[]>
+  /** Installs the updates in the state, except for agents that are working. Resolves once done, even if some failed. */
+  updateAgents(): Promise<void>
   getAgentDetails(agent: Agent): Promise<AgentDetails>
   /** Resolves once signed in or cancelled. */
   signInAgent(agent: BrowserAgent): Promise<void>

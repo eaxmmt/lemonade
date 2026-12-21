@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ClaudeStatus } from '../shared.ts'
+import type { AgentUpdate, ClaudeStatus } from '../shared.ts'
 import { refreshAgents, useAgentData } from './agentData.ts'
 import { BlenderSetup } from './BlenderSetup.tsx'
 import { Icon } from './icons.tsx'
@@ -12,6 +12,7 @@ interface Props {
   /** The IDs of the working threads, joined. */
   working: string
   blenderOpen: boolean
+  updates: AgentUpdate[]
   run: (change: () => Promise<unknown>) => Promise<boolean>
   /** Looks at Claude Code again, for the rest of the window. */
   checkClaude: () => Promise<ClaudeStatus>
@@ -19,8 +20,8 @@ interface Props {
 }
 
 /** The agents' accounts, with the other settings below. */
-export function Settings({ working, blenderOpen, run, checkClaude, onClose }: Props) {
-  const data = useAgentData(working)
+export function Settings({ working, blenderOpen, updates, run, checkClaude, onClose }: Props) {
+  const data = useAgentData(`${working} ${updates.map(({ agent }) => agent).join()}`)
   // On until it's turned off, so an email never shows by surprise.
   const [streamer, setStreamer] = useState(() => localStorage.getItem(STREAMER_KEY) !== 'off')
 
@@ -44,7 +45,7 @@ export function Settings({ working, blenderOpen, run, checkClaude, onClose }: Pr
             <Icon name="close" />
           </button>
         </header>
-        <Providers data={data} streamer={streamer} working={working !== ''} run={run} checkClaude={checkClaude} />
+        <Providers data={data} updates={updates} streamer={streamer} working={working !== ''} run={run} checkClaude={checkClaude} />
         <h2>Tools</h2>
         <BlenderSetup open={blenderOpen} run={run} />
         <h2>Appearance</h2>
