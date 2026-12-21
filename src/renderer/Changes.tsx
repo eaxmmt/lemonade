@@ -31,15 +31,14 @@ export function Changes({ threadId, group, run }: Props) {
 
   const files = Map.groupBy(changes, ({ file }) => file)
   return (
-    <section aria-label="Changes">
-      <h2>Changes</h2>
+    <>
       {[...files].map(([file, edits]) => (
         <File key={file} file={file} edits={edits} folder={group.folder} />
       ))}
       <p className="muted">
         {files.size === 0 && 'No edits in this thread yet. '}Changes made by commands or Luau aren't listed.
       </p>
-    </section>
+    </>
   )
 }
 
