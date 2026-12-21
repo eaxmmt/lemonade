@@ -1,5 +1,5 @@
-import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type { Place } from '../shared.ts'
+import type { AppTools } from './claude.ts'
 import { SERVER_FILE } from './studio.ts'
 
 const SERVER = 'Roblox_Studio'
@@ -42,40 +42,14 @@ export function refusal(tool: string, input: unknown, place: Place | null): stri
   return null
 }
 
-/** Studio's tools for a thread whose place is open, and nothing for the others. */
-export function robloxOptions(getPlace: () => Place | null) {
-  const place = getPlace()
-  if (!place) return {}
+/** Studio's tools for a thread whose place is open, or null for the others. */
+export function robloxTools(place: Place | null): AppTools | null {
+  if (!place) return null
   return {
-    mcpServers: { [SERVER]: { command: 'cmd.exe', args: ['/d', '/c', SERVER_FILE] } },
-    allowedTools: READING.map((name) => PREFIX + name),
-    // Runs before every call, even ones that are always allowed or come from a subagent.
-    hooks: {
-      PreToolUse: [
-        {
-          hooks: [
-            async (event) => {
-              if (event.hook_event_name !== 'PreToolUse') return {}
-              const reason = refusal(event.tool_name, event.tool_input, getPlace())
-              if (reason === null) return {}
-              return {
-                hookSpecificOutput: {
-                  hookEventName: 'PreToolUse',
-                  permissionDecision: 'deny',
-                  permissionDecisionReason: reason,
-                },
-              }
-            },
-          ],
-        },
-      ],
-    },
-    systemPrompt: {
-      type: 'preset',
-      preset: 'claude_code',
-      append:
-        `This conversation is about the Roblox place ${JSON.stringify(place.name)}, which is open in Roblox Studio. ` +
-        `Work on it with the ${SERVER} tools, with studio_id ${place.studioId}. They refuse any other Studio.`,
-    },
-  } satisfies Options
+    servers: { [SERVER]: { command: 'cmd.exe', args: ['/d', '/c', SERVER_FILE] } },
+    reading: READING.map((name) => PREFIX + name),
+    about:
+      `This conversation is about the Roblox place ${JSON.stringify(place.name)}, which is open in Roblox Studio. ` +
+      `Work on it with the ${SERVER} tools, with studio_id ${place.studioId}. They refuse any other Studio.`,
+  }
 }

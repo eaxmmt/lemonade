@@ -1,10 +1,10 @@
-import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { CanUseTool, HookCallback, McpServerConfig, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
 import { readChange } from './changes.ts'
-import { refusal, robloxOptions } from './roblox.ts'
+import { refusal, robloxTools } from './roblox.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
@@ -37,6 +37,15 @@ export interface Turn extends ModelSettings {
   onTitle: (title: string) => void
 }
 
+/** What an app that's open lets an agent do. */
+export interface AppTools {
+  servers: Record<string, McpServerConfig>
+  /** The tools that don't ask first. */
+  reading: string[]
+  /** What to tell the agent. */
+  about: string
+}
+
 /** Resolves when Claude is done, and rejects if the turn failed. */
 export async function runTurn(turn: Turn): Promise<void> {
   const claude = findClaude()
@@ -47,7 +56,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   const { getSessionInfo, query } = await import('@anthropic-ai/claude-agent-sdk')
 
   const abortController = new AbortController()
-  const roblox = robloxOptions(turn.getPlace)
+  const apps = [robloxTools(turn.getPlace())].filter((tools) => tools !== null)
   const messages = query({
     prompt: turn.images.length > 0 ? withImages(turn) : turn.message,
     options: {
@@ -57,9 +66,10 @@ export async function runTurn(turn: Turn): Promise<void> {
       model: turn.model,
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
-      systemPrompt: { type: 'preset', preset: 'claude_code' },
-      ...roblox,
-      hooks: { ...roblox.hooks, PostToolUse: [{ hooks: [reportChange(turn)] }] },
+      systemPrompt: { type: 'preset', preset: 'claude_code', append: apps.map(({ about }) => about).join('\n\n') },
+      mcpServers: Object.assign({}, ...apps.map(({ servers }) => servers)),
+      allowedTools: apps.flatMap(({ reading }) => reading),
+      hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },
       ...permissionOptions(turn.permissions),
       // Keeps allowed commands off the command line, where other users of the PC could read them.
       settingsDelivery: 'initialize',
@@ -89,6 +99,18 @@ export async function runTurn(turn: Turn): Promise<void> {
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
+  }
+}
+
+/** Runs before every call, even ones that are always allowed or come from a subagent. */
+export function refuse(turn: Pick<Turn, 'getPlace'>): HookCallback {
+  return async (event) => {
+    if (event.hook_event_name !== 'PreToolUse') return {}
+    const reason = refusal(event.tool_name, event.tool_input, turn.getPlace())
+    if (reason === null) return {}
+    return {
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+    }
   }
 }
 
