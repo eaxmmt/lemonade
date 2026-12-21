@@ -29,7 +29,9 @@ export function Composer({ thread, folder, working, onSend, onStop }: Props) {
   const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
   const filePicker = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
-  const [choice, setChoice] = useState(() => loadChoice(only))
+  const [picked, setChoice] = useState(() => loadChoice(only))
+  // The thread may have been tied to its provider after another was picked.
+  const choice = only === null || picked.model.provider === only ? picked : loadChoice(only)
   const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
 
