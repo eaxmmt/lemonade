@@ -18,6 +18,7 @@ const PATHS = {
   folder: 'M2 4.5h4l1.5 1.5H14v6.5H2z',
   newGroup: 'M14 8V6H7.5L6 4.5H2v8h6.5M12 10v5M9.5 12.5h5',
   working: 'M8 2.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11z',
+  panel: 'M2.5 3.5h11v9h-11zM10 3.5v9',
   gear: 'M8 10a2 2 0 100-4 2 2 0 000 4zM6.84 3.45L6.97 1.99L9.03 1.99L9.16 3.45L10.4 3.96L11.52 3.02L12.98 4.48L12.04 5.6L12.55 6.84L14.01 6.97L14.01 9.03L12.55 9.16L12.04 10.4L12.98 11.52L11.52 12.98L10.4 12.04L9.16 12.55L9.03 14.01L6.97 14.01L6.84 12.55L5.6 12.04L4.48 12.98L3.02 11.52L3.96 10.4L3.45 9.16L1.99 9.03L1.99 6.97L3.45 6.84L3.96 5.6L3.02 4.48L4.48 3.02L5.6 3.96z',
 }
 
@@ -43,6 +44,10 @@ export function Icon({ name }: { name: keyof typeof PATHS }) {
       <path d={PATHS[name]} />
     </svg>
   )
+}
+
+export function OpenDot() {
+  return <span className="open-dot" role="img" aria-label="Open in Studio" title="Open in Studio" />
 }
 
 export function Lemon() {

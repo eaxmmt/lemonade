@@ -35,7 +35,7 @@ button:disabled { opacity: 0.42; cursor: default; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
 
-.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); height: 100vh; }
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr) auto; height: 100vh; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muted { color: var(--text-3); font-size: 12px; }
 
@@ -53,7 +53,9 @@ button:disabled { opacity: 0.42; cursor: default; }
   border-bottom: 1px solid var(--border); -webkit-app-region: drag;
 }
 .titlebar button { -webkit-app-region: no-drag; margin-left: auto; }
-main > .titlebar { padding-right: 150px; }
+.titlebar button ~ button { margin-left: 0; }
+/* The Windows buttons are over the panel while it's open. */
+.app:not(.panel-open) main > .titlebar { padding-right: 150px; }
 h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; }
 
@@ -94,10 +96,8 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .group-header:hover { color: var(--text); }
 
 .open-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--open); }
-.place { gap: 8px; padding: 0 2px 0 13px; }
+.place { gap: 8px; padding-left: 8px; }
 .place .text-button { margin-left: auto; }
-.place:last-child { margin-bottom: 10px; }
-.studio-hint { padding: 6px 8px 10px; }
 
 .card { height: 54px; margin-bottom: 2px; }
 .card .row-name { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
@@ -135,6 +135,17 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .folder-button { height: 28px; padding: 0 8px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-3); }
 .folder-button:hover { border-color: var(--border-hover); color: var(--text); }
 .form-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+.panel { width: 272px; min-height: 0; overflow-y: auto; background: var(--sidebar); border-left: 1px solid var(--border); }
+.panel section { padding: 6px; }
+.panel h2 { padding: 7px 8px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.panel .muted { padding: 2px 8px; }
+/* Without room for three columns, the panel covers the conversation's edge. */
+@media (max-width: 1000px) {
+  .panel { position: fixed; top: var(--titlebar); right: 0; bottom: 0; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.4); }
+  .panel > .titlebar { display: none; }
+  .app main > .titlebar { padding-right: 150px; }
+}
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .empty { margin: auto; color: var(--text-3); }

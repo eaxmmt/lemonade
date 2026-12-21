@@ -3,16 +3,19 @@ import type { ClaudeAccount, ClaudeStatus, State } from '../shared.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { Icon } from './icons.tsx'
+import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
 const SELECTED_KEY = 'selectedThread'
+const PANEL_KEY = 'panel'
 
 export function App() {
   const [state, setState] = useState<State>()
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(SELECTED_KEY))
   const [claude, setClaude] = useState<ClaudeAccount>()
   const [inSettings, setInSettings] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
   const [error, setError] = useState<string>()
 
   /** Runs one change, then shows what was saved. Resolves to false if it failed. */
@@ -60,12 +63,17 @@ export function App() {
     if (!inSettings) void run(checkClaude)
   }
 
+  function togglePanel(): void {
+    localStorage.setItem(PANEL_KEY, panelOpen ? 'closed' : 'open')
+    setPanelOpen(!panelOpen)
+  }
+
   const shownId = inSettings ? null : selectedId
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
   return (
-    <div className="app">
+    <div className={`app${panelOpen ? ' panel-open' : ''}`}>
       {state && (
         <Sidebar
           state={state}
@@ -94,6 +102,15 @@ export function App() {
               </button>
             </>
           )}
+          <button
+            className="icon-button"
+            title={panelOpen ? 'Hide panel' : 'Show panel'}
+            aria-label="Panel"
+            aria-pressed={panelOpen}
+            onClick={togglePanel}
+          >
+            <Icon name="panel" />
+          </button>
         </header>
         {error && (
           <p className="error" role="alert">
@@ -120,6 +137,7 @@ export function App() {
           </p>
         )}
       </main>
+      {state && panelOpen && <Panel state={state} run={run} />}
     </div>
   )
 }
