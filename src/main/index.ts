@@ -158,6 +158,7 @@ function start(): void {
     setPinned: db.setPinned,
     createThread: db.createThread,
     setSettled: turns.setSettled,
+    moveThread: db.moveThread,
     getConversation: turns.getConversation,
     getChanges: db.getChanges,
     sendMessage: turns.sendMessage,

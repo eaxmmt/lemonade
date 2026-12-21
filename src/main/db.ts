@@ -20,7 +20,8 @@ const SCHEMA = `
     settledAt INTEGER,
     activeAt INTEGER,
     cost REAL,
-    context INTEGER
+    context INTEGER,
+    position INTEGER
   ) STRICT;
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY,
@@ -62,7 +63,7 @@ export function openDb(file: string, defaultRoot: string) {
   // Databases made before these columns existed.
   for (const [table, added] of [
     ['groups', ['pinned INTEGER NOT NULL DEFAULT 0']],
-    ['threads', ['activeAt INTEGER', 'cost REAL', 'context INTEGER']],
+    ['threads', ['activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER']],
     ['messages', ['worked INTEGER']],
   ] as const) {
     const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
@@ -76,6 +77,10 @@ export function openDb(file: string, defaultRoot: string) {
       .prepare('SELECT * FROM groups ORDER BY rowid')
       .all()
       .map((group) => ({ ...group, pinned: group['pinned'] === 1 }) as unknown as Group)
+
+  /** Newest first, except where they were moved. A new thread's rowid puts it above every position. */
+  const threads = () =>
+    sql.prepare('SELECT * FROM threads ORDER BY coalesce(position, rowid) DESC').all() as unknown as Thread[]
 
   /** Two groups called "Obby" must not end up working in the same folder. */
   function defaultFolder(name: string): string {
@@ -95,7 +100,7 @@ export function openDb(file: string, defaultRoot: string) {
 
     getState: (): Pick<State, 'groups' | 'threads'> => ({
       groups: groups(),
-      threads: sql.prepare('SELECT * FROM threads ORDER BY rowid DESC').all() as unknown as Thread[],
+      threads: threads(),
     }),
 
     createGroup(name: string, folder: string | null, placeId: string | null = null): string {
@@ -125,6 +130,28 @@ export function openDb(file: string, defaultRoot: string) {
 
     setSettled: (id: string, settled: boolean) =>
       update('UPDATE threads SET settledAt = ? WHERE id = ?', settled ? Date.now() : null, id),
+
+    /** Puts a thread right before another in its group, or last. The group's threads trade positions, so other groups' stay put. */
+    moveThread(id: string, beforeId: string | null): void {
+      if (id === beforeId) return
+      const all = threads()
+      const groupId = all.find((thread) => thread.id === id)?.groupId
+      const order = all.filter((thread) => thread.groupId === groupId && thread.id !== id).map((thread) => thread.id)
+      const index = beforeId === null ? order.length : order.indexOf(beforeId)
+      if (groupId === undefined || index === -1) throw new Error('That item no longer exists.')
+      order.splice(index, 0, id)
+      const positions = sql
+        .prepare('SELECT coalesce(position, rowid) AS position FROM threads WHERE groupId = ? ORDER BY position DESC')
+        .all(groupId)
+      sql.exec('BEGIN')
+      try {
+        order.forEach((id, i) => update('UPDATE threads SET position = ? WHERE id = ?', Number(positions[i]!['position']), id))
+        sql.exec('COMMIT')
+      } catch (error) {
+        sql.exec('ROLLBACK')
+        throw error
+      }
+    },
 
     setCli: (id: string, cli: Cli) => update('UPDATE threads SET cli = ? WHERE id = ?', cli, id),
 

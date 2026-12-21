@@ -233,6 +233,8 @@ export interface Api {
   setPinned(groupId: string, pinned: boolean): Promise<void>
   createThread(groupId: string): Promise<string>
   setSettled(id: string, settled: boolean): Promise<void>
+  /** Puts a thread right before another in its group, or last. */
+  moveThread(id: string, beforeId: string | null): Promise<void>
   getConversation(threadId: string): Promise<Conversation>
   /** Oldest first. */
   getChanges(threadId: string): Promise<Change[]>
