@@ -90,9 +90,6 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
       <header className="titlebar">
         <Lemon />
         <span className="brand">Lemonade</span>
-        <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={inSettings} onClick={onSettings}>
-          <Icon name="gear" />
-        </button>
       </header>
       <div className="search">
         <label>
@@ -148,6 +145,11 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
           )}
         </div>
       </div>
+      <footer className="sidebar-footer">
+        <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={inSettings} onClick={onSettings}>
+          <Icon name="gear" />
+        </button>
+      </footer>
     </nav>
   )
 }

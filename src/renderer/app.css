@@ -89,7 +89,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
   height: 28px; padding: 0 9px; flex: none; border-radius: 6px;
   display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2);
 }
-.titlebar [aria-pressed='true'] { background: var(--selected); color: var(--text); }
+:is(.titlebar, .sidebar-footer) [aria-pressed='true'] { background: var(--selected); color: var(--text); }
 .icon-button:hover, .text-button:hover { background: var(--hover); color: var(--text); }
 .primary { height: 28px; padding: 0 10px; border-radius: 6px; background: var(--text); color: var(--canvas); font-size: 12px; font-weight: 500; }
 
@@ -108,6 +108,9 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 /* Working and settled threads stay at the bottom until the groups need the room. */
 .bottom-sections { margin-top: auto; }
 .no-matches { padding: 8px; }
+.sidebar-footer { flex: none; padding: 4px 8px 8px; display: flex; gap: 6px; }
+.sidebar-footer .icon-button { width: 30px; height: 30px; }
+.sidebar-footer .icon { width: 16px; height: 16px; }
 
 .row { position: relative; display: flex; align-items: center; height: 32px; border-radius: 8px; font-size: 13px; }
 .row-name { flex: 1; min-width: 0; height: 100%; padding: 0 8px; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 8px; }
