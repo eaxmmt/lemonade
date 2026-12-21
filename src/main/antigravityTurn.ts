@@ -13,6 +13,7 @@ import { price } from './prices.ts'
 import { isReadingScript } from './reading.ts'
 import { refusal, robloxTools } from './roblox.ts'
 import { openRpc } from './rpc.ts'
+import { describeCall, describeThought, readOutput, shortPath, type StepReport } from './steps.ts'
 
 const STOP_TIME = 5000
 
@@ -76,6 +77,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
   })
   const usage = countUsage(turn)
   const reply = readReply(turn)
+  const thought = readThoughts(turn)
   const edited = new Set<string>()
   let sessionId = ''
   const answer = answerPermissions(turn, apps, refused, () => path.join(home, 'antigravity-cli', 'brain', sessionId))
@@ -83,11 +85,14 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
   function onNotice(method: string, params: any): void {
     if (method !== 'session/update' || !sessionId || params?.sessionId !== sessionId) return
     const { update } = params
+    if (update.sessionUpdate === 'agent_thought_chunk') return thought.add(update.content?.text)
+    if (['agent_message_chunk', 'tool_call'].includes(update.sessionUpdate)) thought.finish()
     if (update.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text') reply.add(update.messageId, update.content.text)
     else if (update.sessionUpdate === 'usage_update') usage.add(update)
     else if (update.sessionUpdate === 'session_info_update' && update.title) turn.onTitle(update.title)
     else if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
       reply.finish()
+      turn.onStep(update.toolCallId, describeUpdate(update, turn.folder))
       if (update.status !== 'completed' || edited.has(update.toolCallId)) return
       edited.add(update.toolCallId)
       for (const change of readEdits(update, home)) if (change.lines.length > 0) turn.onChange(change)
@@ -143,6 +148,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
         ...(turn.message ? [{ type: 'text', text: turn.message }] : []),
       ],
     })
+    thought.finish()
     reply.finish()
     if (reply.error) throw new Error(reply.error)
     if (stopReason !== 'end_turn' && stopReason !== 'cancelled') throw new Error(`Antigravity stopped early (${stopReason}).`)
@@ -224,6 +230,41 @@ function readReply({ onDelta, onText }: Pick<Turn, 'onDelta' | 'onText'>) {
       if (text) onText(text)
       text = ''
     },
+  }
+}
+
+/** Puts together the pieces of each thought. */
+function readThoughts({ onStep }: Pick<Turn, 'onStep'>) {
+  let text = ''
+  let count = 0
+  return {
+    add: (piece: unknown): void => void (text += typeof piece === 'string' ? piece : ''),
+    finish(): void {
+      if (text.trim()) onStep(`thought ${count++}`, describeThought(text))
+      text = ''
+    },
+  }
+}
+
+const KINDS: Record<string, StepReport['kind']> = { execute: 'command', read: 'read', edit: 'edit', delete: 'edit', move: 'edit', search: 'search', fetch: 'web' }
+
+/** A tool call as a step. Later updates leave out what didn't change, so this does too. */
+export function describeUpdate({ name, kind, title, status, rawInput, content }: any, folder: string): StepReport {
+  const text = readOutput((content ?? []).map((part: any) => part?.content))
+  const step: StepReport = {
+    state: status === 'completed' ? 'done' : status === 'failed' ? 'failed' : status && 'running',
+    // Before it ends, this can be what it's about to do.
+    ...(text && (status === 'completed' || status === 'failed') && { output: text }),
+  }
+  const [, server, tool] = /^mcp_(Roblox_Studio|blender)_(.+)$/.exec(name ?? title ?? '') ?? []
+  if (server && tool) return rawInput ? { ...step, ...describeCall(toolName(server, tool), rawInput, folder) } : step
+  const { CommandLine: command, Path: file } = rawInput ?? {}
+  const subject = typeof command === 'string' ? command : typeof file === 'string' ? shortPath(folder, toPath(file)) : title
+  return {
+    ...step,
+    ...(kind && { kind: KINDS[kind] ?? 'tool' }),
+    ...(subject && { subject }),
+    ...(rawInput && { detail: typeof command === 'string' ? command : JSON.stringify(rawInput, null, 2) }),
   }
 }
 

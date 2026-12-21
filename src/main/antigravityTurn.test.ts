@@ -131,6 +131,33 @@ test('a turn picks the model and closest effort, and saves replies, edits and us
   assert.equal(usage[1], 50)
 })
 
+test('thoughts and tools are steps, put together from their updates', async () => {
+  const think = (text: string) => ({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text } })
+  const call = (toolCallId: string, more: object) => ({ sessionUpdate: 'tool_call', toolCallId, status: 'in_progress', ...more })
+  const end = (toolCallId: string, status: string, text: string) => ({ sessionUpdate: 'tool_call_update', toolCallId, status, content: [{ type: 'content', content: { type: 'text', text } }] })
+  const { steps, texts } = await run([
+    think('**Plan'),
+    think('ning**\nMore'),
+    text('1', 'Looking'),
+    call('c', { kind: 'execute', title: 'Tests', rawInput: { CommandLine: 'npm test' } }),
+    end('c', 'failed', 'No tests'),
+    call('r', { kind: 'read', title: 'Read', rawInput: { Path: path.join(root, 'plain', 'a.lua') } }),
+    call('s', { kind: 'other', title: 'mcp_Roblox_Studio_script_read', rawInput: { studio_id: 'a' } }),
+    { ...end('s', 'completed', 'print(1)'), title: 'mcp_Roblox_Studio_script_read' },
+    think('Done now'),
+  ])
+  assert.deepEqual(texts, ['Looking'])
+  assert.deepEqual(steps.map(([key, { kind, subject, state, output }]) => [key, kind, subject, state, output]), [
+    ['thought 0', 'thinking', 'Planning', 'done', undefined],
+    ['c', 'command', 'npm test', 'running', undefined],
+    ['c', undefined, undefined, 'failed', 'No tests'],
+    ['r', 'read', 'a.lua', 'running', undefined],
+    ['s', 'tool', "Studio's script_read", 'running', undefined],
+    ['s', undefined, undefined, 'done', 'print(1)'],
+    ['thought 1', 'thinking', 'Done now', 'done', undefined],
+  ])
+})
+
 test('failures that look like replies, and being signed out, fail the turn', async () => {
   await assert.rejects(run([text('1', '\n⚠ agent executor error: generating: Error 429, Message: Out of quota, Status: X, Details: []\n')]), /^Error: Out of quota$/)
   await assert.rejects(run([], {}, 'Authentication required'), /signed out/)
