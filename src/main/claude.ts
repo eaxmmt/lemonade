@@ -1,4 +1,4 @@
-import { query, type CanUseTool, type HookCallback, type Options, type PermissionUpdate, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { getSessionInfo, query, type CanUseTool, type HookCallback, type Options, type PermissionUpdate, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -33,6 +33,8 @@ export interface Turn extends ModelSettings {
   onUsage: (cost: number | null, context: number | null) => void
   /** Something to always allow in this thread from now on. */
   onPermission: (permission: string) => void
+  /** What the CLI calls the session. */
+  onTitle: (title: string) => void
 }
 
 /** Resolves when Claude is done, and rejects if the turn failed. */
@@ -72,8 +74,16 @@ export async function runTurn(turn: Turn): Promise<void> {
     messages.interrupt().catch(() => abortController.abort())
   }
   turn.stop.addEventListener('abort', stop, { once: true })
+  let session = turn.sessionId
+  const onSession = (id: string) => {
+    session = id
+    turn.onSession(id)
+  }
   try {
-    await readTurn(messages, turn, async () => (await messages.getContextUsage()).percentage)
+    await readTurn(messages, { ...turn, onSession }, async () => (await messages.getContextUsage()).percentage)
+    // Claude Code names sessions by itself, but not those that only say something like "test".
+    const info = session === null ? undefined : await getSessionInfo(session, { dir: turn.folder }).catch(() => undefined)
+    if (info?.customTitle) turn.onTitle(info.customTitle)
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)

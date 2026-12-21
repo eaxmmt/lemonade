@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { isFor, type Answer, type Approval, type Conversation, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
-import type { Db } from './db.ts'
+import { NEW_THREAD, type Db } from './db.ts'
+
+const TITLE_LENGTH = 60
+
+/** A title for a thread that starts with this message, cut after a whole word. */
+export function titleFrom(message: string): string {
+  const text = message.trim().replace(/\s+/g, ' ')
+  if (text.length <= TITLE_LENGTH) return text || NEW_THREAD
+  return `${text.slice(0, TITLE_LENGTH).replace(/ \S*$/, '')}…`
+}
 
 /** Keeps track of which threads are working, and saves what their agents say. */
 export function createTurns(
@@ -26,6 +35,12 @@ export function createTurns(
   function setDraft(threadId: string, draft: string): void {
     drafts.set(threadId, draft)
     notify({ threadId, draft })
+  }
+
+  /** Uses the CLI's title, unless the user has renamed the thread. */
+  function improveTitle(threadId: string, title: string): void {
+    const current = db.getState().threads.find((thread) => thread.id === threadId)?.title
+    if (current === titleFrom(db.getMessages(threadId)[0]?.text ?? '')) db.renameThread(threadId, title)
   }
 
   function saveReply(threadId: string, text: string): void {
@@ -70,6 +85,7 @@ export function createTurns(
         },
         onUsage: (cost, context) => db.setUsage(threadId, cost, context),
         onPermission: (permission) => db.addPermission(threadId, permission),
+        onTitle: (title) => improveTitle(threadId, title),
       })
     } catch (error) {
       // CLIs report being stopped as a failure.
@@ -133,6 +149,7 @@ export function createTurns(
       if (!thread || !group) throw new Error('That thread no longer exists.')
 
       db.addMessage(threadId, 'user', message, images)
+      if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
       if (thread.settledAt !== null) db.setSettled(threadId, false)
       errors.delete(threadId)
       started.set(threadId, Date.now())

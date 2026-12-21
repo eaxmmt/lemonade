@@ -30,6 +30,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     onChange: () => {},
     onUsage: (cost, context) => calls.push(['usage', `${cost} ${context}`]),
     onPermission: () => {},
+    onTitle: () => {},
   }, getContext)
   return calls
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import type { ModelSettings, Place, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import { openDb, type Db } from './db.ts'
-import { createTurns } from './turns.ts'
+import { createTurns, titleFrom } from './turns.ts'
 
 let db: Db
 let events: TurnEvent[]
@@ -58,6 +58,26 @@ test('a reply streams, is saved, and the next message resumes the session with i
   const next = started[1]!.turn
   assert.equal(next.sessionId, 'session-1')
   assert.deepEqual([next.model, next.effort], ['claude-haiku-5-5', 'low'])
+})
+
+test('a thread is named after its first message, then by its CLI, but never over a rename', () => {
+  const title = (id: string) => db.getState().threads.find((thread) => thread.id === id)?.title
+  const [kept, renamed] = [newThread(), newThread()]
+  turns.sendMessage(kept, 'Build a\n lobby', settings)
+  assert.equal(title(kept), 'Build a lobby')
+  started[0]!.turn.onTitle('Lobby building')
+  assert.equal(title(kept), 'Lobby building')
+
+  turns.sendMessage(renamed, 'Build a shop', settings)
+  db.renameThread(renamed, 'Shop')
+  started[1]!.turn.onTitle('Shop building')
+  assert.equal(title(renamed), 'Shop')
+})
+
+test('a long first message is cut after a whole word', () => {
+  assert.equal(titleFrom('Make the lobby bigger and add twelve spawn points around the fountain'), 'Make the lobby bigger and add twelve spawn points around…')
+  assert.equal(titleFrom('x'.repeat(70)), `${'x'.repeat(60)}…`)
+  assert.equal(titleFrom(' '), 'New thread')
 })
 
 test("a turn knows its own place's current Studio, and no other", () => {

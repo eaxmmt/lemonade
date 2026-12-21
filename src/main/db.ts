@@ -48,6 +48,9 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS imagesByMessage ON images(messageId);
 `
 
+/** What a thread is called until its first message. */
+export const NEW_THREAD = 'New thread'
+
 export type Db = ReturnType<typeof openDb>
 
 /** `defaultRoot` is where groups without a chosen folder get one. */
@@ -95,8 +98,8 @@ export function openDb(file: string, defaultRoot: string) {
     createThread(groupId: string): string {
       const id = randomUUID()
       sql
-        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt) VALUES (?, ?, 'New thread', 'claude', ?)")
-        .run(id, groupId, Date.now())
+        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt) VALUES (?, ?, ?, 'claude', ?)")
+        .run(id, groupId, NEW_THREAD, Date.now())
       return id
     },
 
