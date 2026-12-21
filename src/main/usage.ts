@@ -1,4 +1,4 @@
-import { query, type SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk'
+import type { SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk'
 import { homedir } from 'node:os'
 import type { Limit } from '../shared.ts'
 import { findClaude } from './claude.ts'
@@ -7,6 +7,8 @@ import { findClaude } from './claude.ts'
 export async function getLimits(): Promise<Limit[] | null> {
   const claude = findClaude()
   if (!claude) return null
+  // Loaded only once it's needed, because it takes about 20 MB.
+  const { query } = await import('@anthropic-ai/claude-agent-sdk')
   const stop = AbortSignal.timeout(20_000)
   const abortController = new AbortController()
   const ended = new Promise<void>((resolve) => abortController.signal.addEventListener('abort', () => resolve()))

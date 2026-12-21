@@ -1,4 +1,4 @@
-import { getSessionInfo, query, type CanUseTool, type HookCallback, type Options, type PermissionUpdate, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -43,6 +43,8 @@ export async function runTurn(turn: Turn): Promise<void> {
   if (!claude) throw new Error("Claude Code isn't installed.")
   // Windows blames claude.exe when it's really the folder that's missing.
   mkdirSync(turn.folder, { recursive: true })
+  // Loaded only once it's needed, because it takes about 20 MB.
+  const { getSessionInfo, query } = await import('@anthropic-ai/claude-agent-sdk')
 
   const abortController = new AbortController()
   const roblox = robloxOptions(turn.getPlace)
