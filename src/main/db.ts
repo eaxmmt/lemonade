@@ -11,7 +11,8 @@ const SCHEMA = `
     name TEXT NOT NULL,
     folder TEXT NOT NULL,
     placeId TEXT UNIQUE,
-    pinned INTEGER NOT NULL DEFAULT 0
+    pinned INTEGER NOT NULL DEFAULT 0,
+    picked INTEGER NOT NULL DEFAULT 0
   ) STRICT;
   CREATE TABLE IF NOT EXISTS threads (
     id TEXT PRIMARY KEY,
@@ -78,13 +79,17 @@ export function openDb(file: string, defaultRoot: string) {
   sql.exec(SCHEMA)
   // Databases made before these columns existed.
   for (const [table, added] of [
-    ['groups', ['pinned INTEGER NOT NULL DEFAULT 0']],
+    ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0']],
     ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0']],
     ['messages', ['worked INTEGER']],
   ] as const) {
     const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
     for (const column of added) {
-      if (!columns.includes(column.split(' ')[0]!)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
+      const name = column.split(' ')[0]!
+      if (columns.includes(name)) continue
+      sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
+      // Folders that Lemonade made are all in its own one.
+      if (name === 'picked') sql.prepare('UPDATE groups SET picked = 1 WHERE placeId IS NULL AND lower(substr(folder, 1, ?)) <> lower(?)').run(defaultRoot.length + 1, defaultRoot + path.sep)
     }
   }
 
@@ -95,7 +100,7 @@ export function openDb(file: string, defaultRoot: string) {
     sql
       .prepare('SELECT * FROM groups ORDER BY rowid')
       .all()
-      .map((group) => ({ ...group, pinned: group['pinned'] === 1 }) as unknown as Group)
+      .map((group) => ({ ...group, pinned: group['pinned'] === 1, picked: group['picked'] === 1 }) as unknown as Group)
 
   /** Newest first, except where they were moved. A new thread's rowid puts it above every position. */
   const threads = () =>
@@ -129,8 +134,8 @@ export function openDb(file: string, defaultRoot: string) {
       // Only now. Later, a missing folder was moved, and an empty one in its place would mislead agents.
       if (folder === null) mkdirSync(own, { recursive: true })
       sql
-        .prepare('INSERT INTO groups (id, name, folder, placeId) VALUES (?, ?, ?, ?)')
-        .run(id, title, own, placeId)
+        .prepare('INSERT INTO groups (id, name, folder, placeId, picked) VALUES (?, ?, ?, ?, ?)')
+        .run(id, title, own, placeId, folder !== null && placeId === null ? 1 : 0)
       return id
     },
 

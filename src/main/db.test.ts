@@ -220,6 +220,20 @@ test('a group keeps its place, and a place has one group', () => {
   assert.equal(db.getState().groups.length, 3)
 })
 
+test('a picked folder is told apart from places and groups, also in a database from before that was saved', () => {
+  db.createGroup('my-game', 'D:\\my-game')
+  db.createGroup('Obby', null)
+  db.createGroup('Shop', 'D:\\shop', '123')
+  const picked = () => db.getState().groups.map((group) => group.picked)
+  assert.deepEqual(picked(), [true, false, false])
+  db.close()
+  const old = new DatabaseSync(path.join(dir, 'test.db'))
+  old.exec('ALTER TABLE groups DROP COLUMN picked')
+  old.close()
+  db = open()
+  assert.deepEqual(picked(), [true, false, false])
+})
+
 test('bad input is refused instead of saved', () => {
   db.createGroup('Obby', null)
   const id = db.createThread(firstGroup().id)

@@ -5,6 +5,8 @@ export interface Group {
   folder: string
   /** Roblox place ID, when the group is a published place. */
   placeId: string | null
+  /** It's a folder the user picked, and not a place or a group with a folder of its own. */
+  picked: boolean
   /** Stays in the sidebar without active threads. */
   pinned: boolean
 }

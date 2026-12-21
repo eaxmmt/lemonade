@@ -16,7 +16,7 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 - Run several threads at once, and stop any of them without affecting the others.
 - Pick Claude Code, Codex or Antigravity for each thread, along with a model and reasoning effort. You can switch any of them mid-thread: a new provider gets the conversation so far, but not what you always allowed the last one.
 - Hand a thread off to a new one that knows what was said, when it gets too long or you want to branch off.
-- Keep threads in groups, one for each Roblox place or project folder. You can search and pin groups, and drag threads to reorder them.
+- Keep threads together by what they're for: **Groups** are Roblox places and anything else you name, and **Folders** are project folders you pick. You can search and pin both, and drag threads to reorder them.
 - Settle a thread when you're done with it. Sending another message brings it back.
 - Attach images to messages.
 - See what the agent is doing as it works: its thinking, commands, edits and tool calls. Open any of them for its input and output.
