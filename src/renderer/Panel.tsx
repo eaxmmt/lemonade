@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { isFor, type Group, type Place, type State, type Thread } from '../shared.ts'
 import { Changes } from './Changes.tsx'
 import { Icon, OpenDot } from './icons.tsx'
+import { Usage } from './Usage.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
@@ -37,6 +38,7 @@ export function Panel({ state, thread, group, run }: Props) {
           </p>
         )}
       </section>
+      <Usage thread={thread} working={Object.keys(state.working).join()} />
       {thread && group && <Changes key={thread.id} threadId={thread.id} group={group} run={run} />}
     </aside>
   )

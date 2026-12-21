@@ -29,6 +29,8 @@ export interface Turn extends ModelSettings {
   onApproval: (request: Omit<Approval, 'id'>, signal: AbortSignal) => Promise<Answer>
   /** An edit that was just made. */
   onChange: (change: Omit<Change, 'id'>) => void
+  /** The whole session's estimated cost in dollars and how full its context is, or null for what isn't known. */
+  onUsage: (cost: number | null, context: number | null) => void
   /** Something to always allow in this thread from now on. */
   onPermission: (permission: string) => void
 }
@@ -71,7 +73,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   }
   turn.stop.addEventListener('abort', stop, { once: true })
   try {
-    await readTurn(messages, turn)
+    await readTurn(messages, turn, async () => (await messages.getContextUsage()).percentage)
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
@@ -174,7 +176,11 @@ function describe(tool: string, input: Record<string, unknown>): string {
   return JSON.stringify(input, null, 2)
 }
 
-export async function readTurn(messages: AsyncIterable<SDKMessage>, turn: Turn): Promise<void> {
+export async function readTurn(
+  messages: AsyncIterable<SDKMessage>,
+  turn: Turn,
+  getContext: () => Promise<number>,
+): Promise<void> {
   for await (const message of messages) {
     if (message.type === 'system' && message.subtype === 'init') {
       turn.onSession(message.session_id)
@@ -188,6 +194,11 @@ export async function readTurn(messages: AsyncIterable<SDKMessage>, turn: Turn):
       if (message.parent_tool_use_id !== null || message.error) continue
       for (const block of message.message.content) if (block.type === 'text') turn.onText(block.text)
     } else if (message.type === 'result') {
+      // Not worth failing or holding up a finished turn for.
+      const late = new Promise<null>((resolve) => setTimeout(resolve, 3000, null))
+      const context = await Promise.race([getContext().catch(() => null), late])
+      // A turn that crashed says zero, whatever the session cost before.
+      turn.onUsage(message.total_cost_usd || null, context === null ? null : Math.round(context))
       if (message.subtype !== 'success') throw new Error(message.errors.join('\n') || 'Claude stopped early.')
       if (message.is_error) throw new Error(message.result)
     }

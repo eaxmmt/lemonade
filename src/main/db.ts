@@ -17,7 +17,9 @@ const SCHEMA = `
     cli TEXT NOT NULL,
     sessionId TEXT,
     settledAt INTEGER,
-    activeAt INTEGER
+    activeAt INTEGER,
+    cost REAL,
+    context INTEGER
   ) STRICT;
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY,
@@ -52,9 +54,10 @@ export type Db = ReturnType<typeof openDb>
 export function openDb(file: string, defaultRoot: string) {
   const sql = new DatabaseSync(file)
   sql.exec(SCHEMA)
-  // Databases made before threads had this column.
-  if (!sql.prepare('PRAGMA table_info(threads)').all().some((column) => column['name'] === 'activeAt')) {
-    sql.exec('ALTER TABLE threads ADD COLUMN activeAt INTEGER')
+  // Databases made before threads had these columns.
+  const columns = sql.prepare('PRAGMA table_info(threads)').all().map((column) => column['name'])
+  for (const column of ['activeAt INTEGER', 'cost REAL', 'context INTEGER']) {
+    if (!columns.includes(column.split(' ')[0]!)) sql.exec(`ALTER TABLE threads ADD COLUMN ${column}`)
   }
 
   const groups = () => sql.prepare('SELECT * FROM groups ORDER BY rowid').all() as unknown as Group[]
@@ -105,6 +108,13 @@ export function openDb(file: string, defaultRoot: string) {
 
     setSession: (id: string, sessionId: string) =>
       update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),
+
+    /** Leaves alone what isn't known. */
+    setUsage(id: string, cost: number | null, context: number | null): void {
+      sql
+        .prepare('UPDATE threads SET cost = coalesce(?, cost), context = coalesce(?, context) WHERE id = ?')
+        .run(cost, context, id)
+    },
 
     /** What the user always allows in a thread, in its CLI's own format. */
     getPermissions: (threadId: string): string[] =>

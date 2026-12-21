@@ -4,6 +4,9 @@ import { test } from 'node:test'
 import type { Answer } from '../shared.ts'
 import { askUser, permissionOptions, readTurn, withImages } from './claude.ts'
 
+/** How full the context is. */
+let getContext = async () => 9.4
+
 /** Feeds messages through a turn and returns what it reported, in order. */
 async function read(...messages: object[]): Promise<string[][]> {
   const calls: string[][] = []
@@ -25,13 +28,14 @@ async function read(...messages: object[]): Promise<string[][]> {
     onText: (text) => calls.push(['text', text]),
     onApproval: async () => 'deny',
     onChange: () => {},
+    onUsage: (cost, context) => calls.push(['usage', `${cost} ${context}`]),
     onPermission: () => {},
-  })
+  }, getContext)
   return calls
 }
 
 const init = { type: 'system', subtype: 'init', session_id: 'session-1' }
-const done = { type: 'result', subtype: 'success', is_error: false, result: 'Hello' }
+const done = { type: 'result', subtype: 'success', is_error: false, result: 'Hello', total_cost_usd: 0.5 }
 const delta = (text: string, parent: string | null = null) => ({
   type: 'stream_event',
   parent_tool_use_id: parent,
@@ -49,6 +53,7 @@ test('a turn reports its session, then text as it streams and once finished', as
     ['delta', 'Hel'],
     ['delta', 'lo'],
     ['text', 'Hello'],
+    ['usage', '0.5 9'],
   ])
 })
 
@@ -61,7 +66,13 @@ test('images go to Claude before the text, which is left out when empty', async 
 })
 
 test("a subagent's text stays out of the conversation", async () => {
-  assert.deepEqual(await read(delta('Looking', 'tool-1'), reply('Looking', 'tool-1'), done), [])
+  assert.deepEqual(await read(delta('Looking', 'tool-1'), reply('Looking', 'tool-1'), done), [['usage', '0.5 9']])
+})
+
+test("a turn still ends well when its usage isn't known", async (t) => {
+  t.after(() => (getContext = async () => 9.4))
+  getContext = () => Promise.reject(new Error('Closed'))
+  assert.deepEqual(await read({ ...done, total_cost_usd: 0 }), [['usage', 'null null']])
 })
 
 test('a failed turn rejects with the reason, and saves no error as a reply', async () => {

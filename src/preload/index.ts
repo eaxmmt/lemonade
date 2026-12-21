@@ -19,6 +19,7 @@ const api: Api = {
   answerApproval: (threadId, approvalId, answer) =>
     ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),
   getClaude: () => ipcRenderer.invoke('getClaude'),
+  getLimits: () => ipcRenderer.invoke('getLimits'),
   installClaude: () => ipcRenderer.invoke('installClaude'),
   cancelInstall: () => ipcRenderer.invoke('cancelInstall'),
   signIn: (method, inTerminal) => ipcRenderer.invoke('signIn', method, inTerminal),

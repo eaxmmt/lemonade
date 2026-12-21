@@ -38,6 +38,10 @@ export interface Thread {
   settledAt: number | null
   /** When it was created or last got a message. Null if that was before this was saved. */
   activeAt: number | null
+  /** Estimated dollars so far at API prices, whatever actually pays. Null until its first turn ends. */
+  cost: number | null
+  /** How full its context is, as a percentage. */
+  context: number | null
 }
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -62,6 +66,13 @@ export interface Message {
   text: string
   /** IDs of the images sent with it. */
   images: number[]
+}
+
+/** One of the plan's usage limits. */
+export interface Limit {
+  name: string
+  percent: number
+  resetsAt: number | null
 }
 
 /** One edit an agent made. */
@@ -150,6 +161,8 @@ export interface Api {
   stopTurn(threadId: string): Promise<void>
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
   getClaude(): Promise<ClaudeAccount>
+  /** Null if no plan limits apply, as with an API key. */
+  getLimits(): Promise<Limit[] | null>
   /** Resolves once installed or cancelled. */
   installClaude(): Promise<void>
   cancelInstall(): Promise<void>

@@ -9,6 +9,7 @@ import { getBranch } from './git.ts'
 import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
 import { createTurns } from './turns.ts'
+import { getLimits } from './usage.ts'
 
 let win: BrowserWindow | undefined
 // Windows removes the icon if this is garbage collected.
@@ -108,7 +109,7 @@ function start(): void {
     return setup.signOut()
   }
 
-  const calls = { ...db, ...turns, ...setup, ...installer, getState, signOut, chooseFolder, getBranch }
+  const calls = { ...db, ...turns, ...setup, ...installer, getState, getLimits, signOut, chooseFolder, getBranch }
   for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }

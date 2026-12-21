@@ -132,12 +132,16 @@ test('a database from before activity was saved still opens', () => {
   const id = db.createThread(firstGroup().id)
   db.close()
   const old = new DatabaseSync(path.join(dir, 'test.db'))
-  old.exec('ALTER TABLE threads DROP COLUMN activeAt')
+  for (const column of ['activeAt', 'cost', 'context']) old.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
   old.close()
   db = open()
   assert.equal(db.getState().threads[0]?.activeAt, null)
   db.addMessage(id, 'user', 'Hello')
   assert.equal(typeof db.getState().threads[0]?.activeAt, 'number')
+  db.setUsage(id, 0.5, 9)
+  db.setUsage(id, null, 12)
+  restart()
+  assert.deepEqual([db.getState().threads[0]?.cost, db.getState().threads[0]?.context], [0.5, 12])
 })
 
 test('groups with the same name get separate default folders', () => {

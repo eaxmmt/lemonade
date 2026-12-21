@@ -68,6 +68,7 @@ export function createTurns(
           db.addChange(threadId, change)
           notify({ threadId })
         },
+        onUsage: (cost, context) => db.setUsage(threadId, cost, context),
         onPermission: (permission) => db.addPermission(threadId, permission),
       })
     } catch (error) {
