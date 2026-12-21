@@ -16,6 +16,11 @@ const PATHS = {
   star: 'M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z',
   close: 'M4 4l8 8M12 4l-8 8',
   attach: 'M13 7.5l-5.2 5.2a3.2 3.2 0 01-4.5-4.5l5.5-5.5a2.1 2.1 0 013 3l-5.4 5.4a1 1 0 01-1.5-1.5L9.7 4.8',
+  terminal: 'M2 3.5h12v9H2zM4.5 6.25L6.5 8l-2 1.75M8 10h3',
+  thought: 'M5.75 11.5h4.5M6.5 13.5h3M6 9.5C4.75 8.75 4 7.5 4 6.25a4 4 0 018 0C12 7.5 11.25 8.75 10 9.5v2H6z',
+  globe: 'M8 2.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2.5 8h11M8 2.5c3 3 3 8 0 11M8 2.5c-3 3-3 8 0 11',
+  agent: 'M8 7.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM3 13.5a5 5 0 0110 0',
+  tool: 'M13 5a3.25 3.25 0 01-4.4 3L4.5 12.5l-1.5-1.5L7.5 6.9A3.25 3.25 0 0111 3L9.25 4.75l2 2z',
   mic: 'M8 2a2 2 0 00-2 2v3.5a2 2 0 004 0V4a2 2 0 00-2-2zM3.75 7.5a4.25 4.25 0 008.5 0M8 11.75V14',
   branch: 'M4.5 5.5v5M4.5 5.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM4.5 13.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM11.5 5.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM11.5 5.5c0 3-7 2-7 5',
   shield: 'M8 2l4.75 1.75V7.5c0 3-2 5.25-4.75 6.5-2.75-1.25-4.75-3.5-4.75-6.5V3.75z',
@@ -46,7 +51,9 @@ export function ProviderIcon({ provider }: { provider: Agent }) {
   )
 }
 
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export type IconName = keyof typeof PATHS
+
+export function Icon({ name }: { name: IconName }) {
   return (
     <svg className={`icon icon-${name}`} viewBox="0 0 16 16" aria-hidden="true">
       <path d={PATHS[name]} />

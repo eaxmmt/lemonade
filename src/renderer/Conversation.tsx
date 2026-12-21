@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isBigNews, type Conversation as Saved, type Group, type ModelSettings, type Step, type Thread } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
@@ -8,6 +8,7 @@ import type { FileLink } from './fileLinks.ts'
 import { readImage } from './images.ts'
 import { MessageText, OpenFile } from './MessageText.tsx'
 import { SavedImage } from './SavedImage.tsx'
+import { Steps } from './Steps.tsx'
 
 interface Props {
   thread: Thread
@@ -73,11 +74,20 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
     [run, group.folder],
   )
 
+  // Drafts change many times a second, and steps far less often.
+  const steps = useMemo(() => Map.groupBy(conversation?.steps ?? [], ({ messageId }) => messageId), [conversation?.steps])
+
   if (!conversation) return null
   const { messages, draft, approvals, error } = conversation
   const approval = approvals[0]
 
   const isNew = messages.length === 0
+  /** Follows a message with the steps that came after it. Only the last ones can still grow. */
+  const stepsAfter = (id: number) => {
+    const after = steps.get(id)
+    return after && <Steps steps={after} live={draft === '' && id === messages.at(-1)?.id} />
+  }
+  const isBusy = conversation.steps.at(-1)?.state === 'running'
 
   return (
     <div className={`chat${isNew ? ' new' : ''}`}>
@@ -103,18 +113,22 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
                   <div className="message">
                     <MessageText text={message.text} />
                   </div>
+                  {stepsAfter(message.id)}
                 </Fragment>
               ) : (
-                <div key={message.id} className="message user">
-                  {message.images.length > 0 && (
-                    <div className="message-images">
-                      {message.images.map((id) => (
-                        <SavedImage key={id} id={id} />
-                      ))}
-                    </div>
-                  )}
-                  {message.text && <MessageText text={message.text} />}
-                </div>
+                <Fragment key={message.id}>
+                  <div className="message user">
+                    {message.images.length > 0 && (
+                      <div className="message-images">
+                        {message.images.map((id) => (
+                          <SavedImage key={id} id={id} />
+                        ))}
+                      </div>
+                    )}
+                    {message.text && <MessageText text={message.text} />}
+                  </div>
+                  {stepsAfter(message.id)}
+                </Fragment>
               ),
             )}
             {draft && (
@@ -123,7 +137,7 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
               </div>
             )}
           </OpenFile>
-          {draft === '' && !approval && (
+          {draft === '' && !approval && !isBusy && (
             <p className="muted" role="status">
               Working…
             </p>

@@ -18,6 +18,7 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 - Keep threads in groups, one for each Roblox place or project folder. You can search and pin groups, and drag threads to reorder them.
 - Settle a thread when you're done with it. Sending another message brings it back.
 - Attach images to messages.
+- See what the agent is doing as it works: its thinking, commands, edits and tool calls. Open any of them for its input and output.
 - Close the window while threads are working and they carry on in the tray. Windows notifies you when one needs an answer.
 - Come back after a restart: conversations are saved and pick up where they left off.
 
