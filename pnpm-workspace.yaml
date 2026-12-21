@@ -1,6 +1,0 @@
-# Lemonade runs the Claude Code that's already installed, not the copy bundled with the SDK.
-overrides:
-  '@anthropic-ai/claude-agent-sdk-*:optional': '-'
-
-# In minutes: three days, so a hijacked release has time to be found out. For a fix that cannot wait, use minimumReleaseAgeExclude.
-minimumReleaseAge: 4320

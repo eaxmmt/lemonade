@@ -1,0 +1,3 @@
+[install]
+# In seconds: three days, so a hijacked release has time to be found out. For a fix that cannot wait, use minimumReleaseAgeExcludes.
+minimumReleaseAge = 259200

@@ -4,15 +4,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "bun@1.5.0",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "install-electron && electron-vite dev",
     "build": "electron-vite build",
     "start": "install-electron && electron-vite preview",
     "typecheck": "tsc",
-    "test": "node --test \"src/**/*.test.ts\"",
-    "check": "pnpm typecheck && pnpm test"
+    "test": "bun test src",
+    "check": "bun run typecheck && bun run test"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.353",
@@ -30,5 +30,9 @@
     "electron-vite": "^6.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
+  },
+  "overrides": {
+    "@anthropic-ai/claude-agent-sdk-win32-x64": "file:./scripts/no-claude-code",
+    "@anthropic-ai/claude-agent-sdk-win32-arm64": "file:./scripts/no-claude-code"
   }
 }

@@ -1,0 +1,6 @@
+{
+  "name": "no-claude-code",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Empty stand-in for the Claude Code bundled with the SDK. Lemonade runs the one that's already installed."
+}
