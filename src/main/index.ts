@@ -14,6 +14,7 @@ import { openDb } from './db.ts'
 import { getAgentDetails } from './details.ts'
 import { openFile } from './files.ts'
 import { getBranch } from './git.ts'
+import { isFolder } from './paths.ts'
 import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
@@ -179,10 +180,12 @@ function start(): void {
     ...createVault(path.join(app.getPath('userData'), 'vault-path'), () => chooseFolder(app.getPath('home')), captureScreen),
     getState,
     chooseFolder: () => chooseFolder(root),
+    isFolder,
     getBranch,
     openFile,
     createGroup: db.createGroup,
     renameGroup: db.renameGroup,
+    setFolder: turns.setFolder,
     setPinned: db.setPinned,
     createThread: db.createThread,
     setSettled: turns.setSettled,

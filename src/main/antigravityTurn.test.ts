@@ -9,6 +9,7 @@ import type { Turn } from './claude.ts'
 import { robloxTools } from './roblox.ts'
 
 const root = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+mkdirSync(path.join(root, 'plain'))
 after(() => rmSync(root, { recursive: true, force: true }))
 const obby: Place = { placeId: '1', name: 'Obby', studioId: 'mine' }
 const signal = new AbortController().signal

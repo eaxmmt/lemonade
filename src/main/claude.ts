@@ -1,5 +1,4 @@
 import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import { mkdirSync } from 'node:fs'
 import type { Access, Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
 import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
@@ -64,8 +63,6 @@ export const LINKS =
 export async function runTurn(turn: Turn): Promise<void> {
   const claude = findAgent('claude')
   if (!claude) throw new Error("Claude Code isn't installed.")
-  // Windows blames claude.exe when it's really the folder that's missing.
-  mkdirSync(turn.folder, { recursive: true })
   // Loaded only once it's needed, because it takes about 20 MB.
   const { getSessionInfo, query } = await import('@anthropic-ai/claude-agent-sdk')
   if (turn.stop.aborted) return

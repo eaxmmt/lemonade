@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import type { Access, Answer, ModelSettings, Place, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
@@ -11,9 +14,14 @@ let events: TurnEvent[]
 let started: { turn: Turn; finish: () => void; fail: (error: Error) => void }[]
 let turns: ReturnType<typeof createTurns>
 let places: Place[]
+let dir: string
+let obby: string
 
 beforeEach(() => {
-  db = openDb(':memory:', 'C:\\Lemonade')
+  dir = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+  obby = path.join(dir, 'obby')
+  mkdirSync(obby)
+  db = openDb(':memory:', path.join(dir, 'Lemonade'))
   events = []
   places = []
   started = []
@@ -24,10 +32,13 @@ beforeEach(() => {
     () => places,
     () => true,
   )
-  db.createGroup('Obby', 'D:\\obby')
+  db.createGroup('Obby', obby)
 })
 
-afterEach(() => db.close())
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
 
 const settings: ModelSettings = { cli: 'claude', model: 'claude-opus-5-5', effort: 'medium' }
 const newThread = () => db.createThread(db.getState().groups[0]!.id)
@@ -38,7 +49,7 @@ test('a reply streams, is saved, and the next message resumes the session with i
   const id = newThread()
   turns.sendMessage(id, ' Build a lobby ', settings)
   const { turn, finish } = started[0]!
-  assert.equal(turn.folder, 'D:\\obby')
+  assert.equal(turn.folder, obby)
   assert.equal(turn.message, 'Build a lobby')
   assert.equal(turn.sessionId, null)
   assert.deepEqual([turn.model, turn.effort], ['claude-opus-5-5', 'medium'])
@@ -75,6 +86,22 @@ test("how long a turn took is saved with its last reply, and never with an earli
   started[1]!.fail(new Error('Usage limit reached'))
   await settle()
   assert.deepEqual(turns.getConversation(id).messages.map(({ worked }) => worked), [null, null, 3000, null])
+})
+
+test("nothing starts in a folder that's gone, until its group is pointed at the new one", async () => {
+  const id = newThread()
+  const group = db.getState().groups[0]!.id
+  const moved = path.join(dir, 'moved')
+  renameSync(obby, moved)
+  assert.throws(() => turns.sendMessage(id, 'Build a lobby', settings), /folder is missing/)
+  assert.deepEqual([started.length, saved(id).length], [0, 0])
+  assert.throws(() => turns.setFolder(group, path.join(dir, 'other')), /doesn't exist/)
+  turns.setFolder(group, moved)
+  turns.sendMessage(id, 'Build a lobby', settings)
+  assert.equal(started[0]!.turn.folder, moved)
+  assert.throws(() => turns.setFolder(group, dir), /Stop this group's threads/)
+  started[0]!.finish()
+  await settle()
 })
 
 test('a thread keeps its CLI once it has a session', async () => {

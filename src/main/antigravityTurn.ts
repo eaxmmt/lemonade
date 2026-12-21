@@ -56,8 +56,6 @@ export function openAntigravity({ cwd, home, ...options }: Options, run = start)
 
 /** Resolves when Antigravity is done, and rejects if the turn failed. */
 export async function runAntigravityTurn(turn: Turn, open: (options: Options) => ReturnType<typeof openAntigravity> = openAntigravity, home = ANTIGRAVITY_HOME): Promise<void> {
-  // Windows blames agy.exe when it's really the folder that's missing.
-  mkdirSync(turn.folder, { recursive: true })
   if (!(await mayStart(turn))) {
     if (turn.stop.aborted) return
     throw new Error("Antigravity can't leave out this project's own hooks and servers, so the thread didn't start.")

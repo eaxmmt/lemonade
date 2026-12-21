@@ -242,6 +242,7 @@ export interface Api {
   readScreenshot(root: string, file: string): Promise<Uint8Array>
   readNote(root: string, file: string): Promise<string>
   chooseFolder(): Promise<string | null>
+  isFolder(folder: string): Promise<boolean>
   /** The branch checked out in a folder, if it's a Git checkout. */
   getBranch(folder: string): Promise<string | null>
   /** Opens a file an agent linked to, from `folder` unless it's a full path. */
@@ -249,6 +250,8 @@ export interface Api {
   /** Resolves to its ID. Without a folder, it gets its own inside the Lemonade folder in the user's home folder. */
   createGroup(name: string, folder: string | null, placeId?: string | null): Promise<string>
   renameGroup(id: string, name: string): Promise<void>
+  /** Points a group at another folder. Fails while any of its threads are working. */
+  setFolder(groupId: string, folder: string): Promise<void>
   setPinned(groupId: string, pinned: boolean): Promise<void>
   createThread(groupId: string): Promise<string>
   setSettled(id: string, settled: boolean): Promise<void>

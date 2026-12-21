@@ -3,6 +3,7 @@ import { ACCESS, isFor, type Access, type Answer, type Approval, type Conversati
 import { AGENT_NAMES } from './agents.ts'
 import type { Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
+import { isFolder } from './paths.ts'
 
 const TITLE_LENGTH = 60
 
@@ -211,6 +212,15 @@ export function createTurns(
       db.setAccess(threadId, access)
     },
 
+    /** Points a group at where its folder is now. */
+    setFolder(groupId: string, folder: string): void {
+      if (!isFolder(folder)) throw new Error("That folder doesn't exist.")
+      if (db.getState().threads.some((thread) => thread.groupId === groupId && drafts.has(thread.id))) {
+        throw new Error("Stop this group's threads before changing its folder.")
+      }
+      db.setFolder(groupId, folder)
+    },
+
     /** Does nothing if it was already answered or the turn has ended. */
     answerApproval(threadId: string, approvalId: string, answer: Answer): void {
       if (!['allow', 'always', 'deny'].includes(answer)) throw new Error("That isn't an answer.")
@@ -226,6 +236,8 @@ export function createTurns(
       const thread = threads.find((thread) => thread.id === threadId)
       const group = groups.find((group) => group.id === thread?.groupId)
       if (!thread || !group) throw new Error('That thread no longer exists.')
+      // Windows would blame the CLI's program for this.
+      if (!isFolder(group.folder)) throw new Error(`This group's folder is missing: ${group.folder}`)
       if (thread.cli !== cli) {
         if (thread.sessionId !== null) throw new Error(`This thread uses ${AGENT_NAMES[thread.cli]}. Start a new one to use ${AGENT_NAMES[cli]}.`)
         db.setCli(threadId, cli)

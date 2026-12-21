@@ -1,5 +1,14 @@
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
+
+/** Whether a folder is there. False if its drive isn't. */
+export function isFolder(folder: string): boolean {
+  try {
+    return statSync(folder).isDirectory()
+  } catch {
+    return false
+  }
+}
 
 /** Whether a file can make Git, agents or editors run something, so changing it always asks. */
 export const canRunThings = (file: string) => /(^|[\\/])(\.(git|codex|claude|agents?|gemini|vscode|husky)[. ]*([\\/]|$)|\.mcp\.json)/i.test(file)

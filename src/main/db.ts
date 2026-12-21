@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Access, Change, Cli, Group, Image, Message, State, Thread } from '../shared.ts'
@@ -107,13 +108,18 @@ export function openDb(file: string, defaultRoot: string) {
     createGroup(name: string, folder: string | null, placeId: string | null = null): string {
       const id = randomUUID()
       const title = required(name)
+      const own = folder ?? defaultFolder(title)
+      // Only now. Later, a missing folder was moved, and an empty one in its place would mislead agents.
+      if (folder === null) mkdirSync(own, { recursive: true })
       sql
         .prepare('INSERT INTO groups (id, name, folder, placeId) VALUES (?, ?, ?, ?)')
-        .run(id, title, folder ?? defaultFolder(title), placeId)
+        .run(id, title, own, placeId)
       return id
     },
 
     renameGroup: (id: string, name: string) => update('UPDATE groups SET name = ? WHERE id = ?', required(name), id),
+
+    setFolder: (id: string, folder: string) => update('UPDATE groups SET folder = ? WHERE id = ?', folder, id),
 
     setPinned: (id: string, pinned: boolean) =>
       update('UPDATE groups SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id),

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -10,7 +10,7 @@ import { folderName, openDb, type Db } from './db.ts'
 let dir: string
 let db: Db
 
-const open = () => openDb(path.join(dir, 'test.db'), path.join('C:', 'Lemonade'))
+const open = () => openDb(path.join(dir, 'test.db'), path.join(dir, 'Lemonade'))
 
 function restart(): void {
   db.close()
@@ -32,6 +32,18 @@ function firstGroup() {
   assert(group)
   return group
 }
+
+test('only a folder of its own is made for a group, and only once', () => {
+  const picked = path.join(dir, 'picked')
+  db.createGroup('Obby', picked)
+  assert.equal(existsSync(picked), false)
+  db.createGroup('Shop', null)
+  const { folder } = db.getState().groups[1]!
+  assert.equal(existsSync(folder), true)
+  rmSync(folder, { recursive: true })
+  restart()
+  assert.equal(existsSync(folder), false)
+})
 
 test('groups and threads survive a restart, renames and settling included', () => {
   db.createGroup('Obby', 'D:\\obby')

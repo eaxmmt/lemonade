@@ -3,6 +3,7 @@ import type { Conversation as Saved, Group, ModelSettings, Thread } from '../sha
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
 import { duration } from './duration.ts'
+import { MissingFolder } from './MissingFolder.tsx'
 import type { FileLink } from './fileLinks.ts'
 import { readImage } from './images.ts'
 import { MessageText, OpenFile } from './MessageText.tsx'
@@ -135,6 +136,7 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
           onAnswer={(answer) => run(() => window.lemonade.answerApproval(threadId, approval.id, answer))}
         />
       )}
+      <MissingFolder group={group} run={run} />
       <Composer
         thread={thread}
         folder={group.folder}

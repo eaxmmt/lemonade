@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { BLENDER_SERVER, blenderTools, HIDDEN } from './blender.ts'
 import { readChange, readPatch } from './changes.ts'
@@ -16,8 +15,6 @@ const STOP_TIME = 5000
 
 /** Resolves when Codex is done, and rejects if the turn failed. */
 export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> {
-  // Windows blames codex.exe when it's really the folder that's missing.
-  mkdirSync(turn.folder, { recursive: true })
   const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
   const answer = answerRequests(turn, apps.flatMap(({ reading }) => reading), review)
   const usage = countUsage(turn)
