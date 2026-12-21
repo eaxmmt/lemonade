@@ -213,15 +213,14 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
   const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
 
   return (
-    <EditableName
-      className={`${settled ? 'settled' : 'card'}${selected ? ' selected' : ''}`}
-      name={thread.title}
-      title={group ? `${thread.title}\n${group.name}` : thread.title}
-      current={selected}
-      onClick={onSelect}
-      onRename={(title) => run(() => window.lemonade.renameThread(thread.id, title))}
-      label={
-        settled ? (
+    <div className={`row ${settled ? 'settled' : 'card'}${selected ? ' selected' : ''}`}>
+      <button
+        className="row-name"
+        title={group ? `${thread.title}\n${group.name}` : thread.title}
+        aria-current={selected}
+        onClick={onSelect}
+      >
+        {settled ? (
           <>
             {title}
             {time}
@@ -242,18 +241,17 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
               )}
             </span>
             <span className="card-line">
+              {group && <span className="truncate">{group.name}</span>}
               <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
                 <ProviderIcon provider={thread.cli} />
               </span>
-              {group && <span className="truncate">{group.name}</span>}
             </span>
           </>
-        )
-      }
-    >
+        )}
+      </button>
       {settled ? (
         <button
-          className="icon-button"
+          className="row-action icon-button"
           title="Unsettle"
           aria-label={`Unsettle ${thread.title}`}
           onClick={() => run(() => window.lemonade.setSettled(thread.id, false))}
@@ -264,7 +262,7 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
         // A working thread has to be stopped first.
         workingSince === undefined && (
           <button
-            className="text-button"
+            className="row-action text-button"
             aria-label={`Settle ${thread.title}`}
             onClick={() => run(() => window.lemonade.setSettled(thread.id, true))}
           >
@@ -273,7 +271,7 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
           </button>
         )
       )}
-    </EditableName>
+    </div>
   )
 }
 

@@ -8,7 +8,6 @@ const api: Api = {
   createGroup: (name, folder, placeId) => ipcRenderer.invoke('createGroup', name, folder, placeId),
   renameGroup: (id, name) => ipcRenderer.invoke('renameGroup', id, name),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),
-  renameThread: (id, title) => ipcRenderer.invoke('renameThread', id, title),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
   getChanges: (threadId) => ipcRenderer.invoke('getChanges', threadId),

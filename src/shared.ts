@@ -172,7 +172,6 @@ export interface Api {
   createGroup(name: string, folder: string | null, placeId?: string | null): Promise<void>
   renameGroup(id: string, name: string): Promise<void>
   createThread(groupId: string): Promise<string>
-  renameThread(id: string, title: string): Promise<void>
   setSettled(id: string, settled: boolean): Promise<void>
   getConversation(threadId: string): Promise<Conversation>
   /** Oldest first. */

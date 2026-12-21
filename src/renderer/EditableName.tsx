@@ -9,8 +9,6 @@ interface Props {
   label: ReactNode
   /** Set on rows that open and close. */
   expanded?: boolean
-  /** Set on the selected row. */
-  current?: boolean
   onClick: () => void
   onRename: (name: string) => Promise<boolean>
   /** More buttons, shown on hover next to Rename. */
@@ -18,7 +16,7 @@ interface Props {
 }
 
 /** A sidebar row that can be renamed with its pencil, a double-click or F2. */
-export function EditableName({ className, name, title, label, expanded, current, onClick, onRename, children }: Props) {
+export function EditableName({ className, name, title, label, expanded, onClick, onRename, children }: Props) {
   const [editing, setEditing] = useState(false)
   const cancelled = useRef(false)
 
@@ -57,7 +55,6 @@ export function EditableName({ className, name, title, label, expanded, current,
         className="row-name"
         title={title}
         aria-expanded={expanded}
-        aria-current={current}
         onClick={(event) => {
           // The second click of a double-click is a rename, not another toggle.
           if (event.detail < 2) onClick()
