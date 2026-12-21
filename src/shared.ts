@@ -28,11 +28,19 @@ export interface ModelSettings {
   effort: Effort
 }
 
+export interface Image {
+  /** Such as image/png. */
+  type: string
+  data: Uint8Array
+}
+
 export interface Message {
   id: number
   threadId: string
   role: 'user' | 'assistant'
   text: string
+  /** IDs of the images sent with it. */
+  images: number[]
 }
 
 /** Something an agent wants to do, waiting for the user's answer. */
@@ -100,7 +108,8 @@ export interface Api {
   setSettled(id: string, settled: boolean): Promise<void>
   getConversation(threadId: string): Promise<Conversation>
   /** Resolves once the message is saved. The reply arrives through `onTurn`. */
-  sendMessage(threadId: string, text: string, settings: ModelSettings): Promise<void>
+  sendMessage(threadId: string, text: string, settings: ModelSettings, images: Image[]): Promise<void>
+  getImage(id: number): Promise<Image>
   /** Ends a working thread's turn, keeping what was written so far. */
   stopTurn(threadId: string): Promise<void>
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>

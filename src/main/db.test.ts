@@ -83,6 +83,24 @@ test("a thread's messages and session survive a restart", () => {
   assert.equal(sessions.get(other), null)
 })
 
+test("a message's images survive a restart, in order", () => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  db.addMessage(id, 'user', '', [
+    { type: 'image/png', data: new Uint8Array([1, 2]) },
+    { type: 'image/webp', data: new Uint8Array([3]) },
+  ])
+  db.addMessage(id, 'assistant', 'Two images')
+
+  restart()
+
+  const [sent, reply] = db.getMessages(id)
+  const images = sent!.images.map((image) => db.getImage(image))
+  assert.deepEqual(images.map(({ type, data }) => [type, [...data]]), [['image/png', [1, 2]], ['image/webp', [3]]])
+  assert.deepEqual(reply!.images, [])
+  assert.throws(() => db.getImage(99))
+})
+
 test('a message marks its thread as active', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1000 })
   db.createGroup('Obby', null)

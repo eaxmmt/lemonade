@@ -23,7 +23,7 @@ export function App() {
       setError(undefined)
       return true
     } catch (cause) {
-      setError(String(cause).replace(/^.*Error invoking remote method '\w+': (Error: )?/, ''))
+      setError(String(cause).replace(/^(.*Error invoking remote method '\w+': )?(Error: )?/, ''))
       return false
     }
   }, [])

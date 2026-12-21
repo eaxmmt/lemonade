@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Group, Message, State, Thread } from '../shared.ts'
+import type { Group, Image, Message, State, Thread } from '../shared.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS groups (
@@ -25,12 +25,19 @@ const SCHEMA = `
     role TEXT NOT NULL,
     text TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS images (
+    id INTEGER PRIMARY KEY,
+    messageId INTEGER NOT NULL REFERENCES messages(id),
+    type TEXT NOT NULL,
+    data BLOB NOT NULL
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS permissions (
     threadId TEXT NOT NULL REFERENCES threads(id),
     permission TEXT NOT NULL,
     PRIMARY KEY (threadId, permission)
   ) STRICT;
   CREATE INDEX IF NOT EXISTS messagesByThread ON messages(threadId);
+  CREATE INDEX IF NOT EXISTS imagesByMessage ON images(messageId);
 `
 
 export type Db = ReturnType<typeof openDb>
@@ -104,11 +111,34 @@ export function openDb(file: string, defaultRoot: string) {
       sql.prepare('INSERT OR IGNORE INTO permissions (threadId, permission) VALUES (?, ?)').run(threadId, permission)
     },
 
-    getMessages: (threadId: string) =>
-      sql.prepare('SELECT * FROM messages WHERE threadId = ? ORDER BY id').all(threadId) as unknown as Message[],
+    getMessages(threadId: string): Message[] {
+      const messages = sql.prepare('SELECT * FROM messages WHERE threadId = ? ORDER BY id').all(threadId)
+      const images = sql.prepare('SELECT id FROM images WHERE messageId = ? ORDER BY id')
+      return messages.map((message) => ({
+        ...(message as unknown as Message),
+        images: images.all(message['id']!).map((image) => Number(image['id'])),
+      }))
+    },
 
-    addMessage(threadId: string, role: Message['role'], text: string): void {
-      sql.prepare('INSERT INTO messages (threadId, role, text) VALUES (?, ?, ?)').run(threadId, role, text)
+    getImage(id: number): Image {
+      const image = sql.prepare('SELECT type, data FROM images WHERE id = ?').get(id)
+      if (!image) throw new Error('That image no longer exists.')
+      return image as unknown as Image
+    },
+
+    addMessage(threadId: string, role: Message['role'], text: string, images: Image[] = []): void {
+      sql.exec('BEGIN')
+      try {
+        const { lastInsertRowid } = sql
+          .prepare('INSERT INTO messages (threadId, role, text) VALUES (?, ?, ?)')
+          .run(threadId, role, text)
+        const insert = sql.prepare('INSERT INTO images (messageId, type, data) VALUES (?, ?, ?)')
+        for (const { type, data } of images) insert.run(lastInsertRowid, type, data)
+        sql.exec('COMMIT')
+      } catch (error) {
+        sql.exec('ROLLBACK')
+        throw error
+      }
       update('UPDATE threads SET activeAt = ? WHERE id = ?', Date.now(), threadId)
     },
   }

@@ -1,13 +1,15 @@
-import { query, type CanUseTool, type Options, type PermissionUpdate, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type CanUseTool, type Options, type PermissionUpdate, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import type { Answer, Approval, ModelSettings } from '../shared.ts'
+import type { Answer, Approval, Image, ModelSettings } from '../shared.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
   folder: string
+  /** May be empty if there are images. */
   message: string
+  images: Image[]
   /** The session to carry on, or null to start one. */
   sessionId: string | null
   /** Everything `onPermission` was given in this thread. */
@@ -34,7 +36,7 @@ export async function runTurn(turn: Turn): Promise<void> {
 
   const abortController = new AbortController()
   const messages = query({
-    prompt: turn.message,
+    prompt: turn.images.length > 0 ? withImages(turn) : turn.message,
     options: {
       pathToClaudeCodeExecutable: claude,
       cwd: turn.folder,
@@ -64,6 +66,28 @@ export async function runTurn(turn: Turn): Promise<void> {
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
+  }
+}
+
+export async function* withImages({ message, images }: Pick<Turn, 'message' | 'images'>): AsyncGenerator<SDKUserMessage> {
+  yield {
+    type: 'user',
+    parent_tool_use_id: null,
+    message: {
+      role: 'user',
+      content: [
+        ...images.map(({ type, data }) => ({
+          type: 'image' as const,
+          source: {
+            type: 'base64' as const,
+            media_type: type as 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp',
+            data: Buffer.from(data).toString('base64'),
+          },
+        })),
+        // Claude refuses empty text.
+        ...(message ? [{ type: 'text' as const, text: message }] : []),
+      ],
+    },
   }
 }
 

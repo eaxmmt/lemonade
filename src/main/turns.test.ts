@@ -71,6 +71,15 @@ test('a failed turn keeps the text it wrote, and the next message clears the err
   assert.equal(turns.getConversation(id).error, null)
 })
 
+test('images are saved and sent, even without text', () => {
+  const id = newThread()
+  const image = { type: 'image/png', data: new Uint8Array([1]) }
+  turns.sendMessage(id, ' ', settings, [image])
+  assert.deepEqual(started[0]!.turn.images, [image])
+  assert.equal(started[0]!.turn.message, '')
+  assert.equal(turns.getConversation(id).messages[0]?.images.length, 1)
+})
+
 test('threads work side by side without mixing', async () => {
   const [one, two] = [newThread(), newThread()]
   turns.sendMessage(one, 'One', settings)

@@ -8,7 +8,7 @@ interface Props {
   threadId: string
   folder: string
   working: boolean
-  onSend: (text: string, settings: ModelSettings) => Promise<boolean>
+  onSend: (text: string, settings: ModelSettings, images: File[]) => Promise<boolean>
   onStop: () => void
 }
 
@@ -31,14 +31,10 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
   const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
 
-  // Sending anyway would quietly use Claude, or leave the images out.
+  // Sending anyway would quietly use Claude.
   const blocked =
-    choice.model.provider === 'codex'
-      ? "Codex isn't connected yet. Pick a Claude model to send."
-      : images.length > 0
-        ? "Images can't be sent yet. Remove them to send."
-        : null
-  const ready = !working && !sending && !blocked && text.trim() !== ''
+    choice.model.provider === 'codex' ? "Codex isn't connected yet. Pick a Claude model to send." : null
+  const ready = !working && !sending && !blocked && (text.trim() !== '' || images.length > 0)
 
   // Agents and other apps can switch branches, so look again after each turn and on coming back.
   useEffect(() => {
@@ -86,7 +82,12 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
     event.preventDefault()
     if (!ready) return
     setSending(true)
-    if (await onSend(text, { model: choice.model.id, effort: choice.effort })) change('')
+    const files = images.map((image) => image.file)
+    if (await onSend(text, { model: choice.model.id, effort: choice.effort }, files)) {
+      change('')
+      for (const image of images) URL.revokeObjectURL(image.url)
+      changeImages([])
+    }
     setSending(false)
   }
 
@@ -108,6 +109,7 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
                   type="button"
                   title="Remove"
                   aria-label={`Remove ${image.file.name}`}
+                  disabled={sending}
                   onClick={() => detach(image)}
                 >
                   <Icon name="close" />
@@ -125,7 +127,7 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
           readOnly={sending}
           onChange={(event) => change(event.target.value)}
           onKeyDown={onKeyDown}
-          onPaste={(event) => attach(event.clipboardData.files) && event.preventDefault()}
+          onPaste={(event) => !sending && attach(event.clipboardData.files) && event.preventDefault()}
         />
         <div className="composer-tools">
           <input
@@ -145,6 +147,7 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
             className="icon-button"
             title="Attach images"
             aria-label="Attach images"
+            disabled={sending}
             onClick={() => filePicker.current?.click()}
           >
             <Icon name="attach" />

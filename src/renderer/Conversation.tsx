@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
+import { readImage } from './images.ts'
+import { SavedImage } from './SavedImage.tsx'
 
 interface Props {
   threadId: string
@@ -47,9 +49,11 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
     if (atBottom.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
   }, [conversation])
 
-  function send(text: string, settings: ModelSettings): Promise<boolean> {
+  function send(text: string, settings: ModelSettings, files: File[]): Promise<boolean> {
     atBottom.current = true
-    return run(() => window.lemonade.sendMessage(threadId, text, settings))
+    return run(async () =>
+      window.lemonade.sendMessage(threadId, text, settings, await Promise.all(files.map(readImage))),
+    )
   }
 
   if (!conversation) return null
@@ -75,9 +79,16 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
       >
         <div className="messages">
           {messages.map((message) => (
-            <p key={message.id} className={`message ${message.role}`}>
-              {message.text}
-            </p>
+            <div key={message.id} className={`message ${message.role}`}>
+              {message.images.length > 0 && (
+                <div className="message-images">
+                  {message.images.map((id) => (
+                    <SavedImage key={id} id={id} />
+                  ))}
+                </div>
+              )}
+              {message.text && <p>{message.text}</p>}
+            </div>
           ))}
           {draft && <p className="message assistant">{draft}</p>}
           {draft === '' && !approval && (

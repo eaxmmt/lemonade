@@ -11,7 +11,9 @@ const api: Api = {
   renameThread: (id, title) => ipcRenderer.invoke('renameThread', id, title),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
-  sendMessage: (threadId, text, settings) => ipcRenderer.invoke('sendMessage', threadId, text, settings),
+  sendMessage: (threadId, text, settings, images) =>
+    ipcRenderer.invoke('sendMessage', threadId, text, settings, images),
+  getImage: (id) => ipcRenderer.invoke('getImage', id),
   stopTurn: (threadId) => ipcRenderer.invoke('stopTurn', threadId),
   answerApproval: (threadId, approvalId, answer) =>
     ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),

@@ -2,7 +2,7 @@ import type { PermissionUpdate, SDKMessage } from '@anthropic-ai/claude-agent-sd
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Answer } from '../shared.ts'
-import { askUser, permissionOptions, readTurn } from './claude.ts'
+import { askUser, permissionOptions, readTurn, withImages } from './claude.ts'
 
 /** Feeds messages through a turn and returns what it reported, in order. */
 async function read(...messages: object[]): Promise<string[][]> {
@@ -13,6 +13,7 @@ async function read(...messages: object[]): Promise<string[][]> {
   await readTurn(stream(), {
     folder: '',
     message: '',
+    images: [],
     sessionId: null,
     model: '',
     effort: 'low',
@@ -47,6 +48,14 @@ test('a turn reports its session, then text as it streams and once finished', as
     ['delta', 'lo'],
     ['text', 'Hello'],
   ])
+})
+
+test('images go to Claude before the text, which is left out when empty', async () => {
+  const images = [{ type: 'image/png', data: new Uint8Array([1, 2, 3]) }]
+  const content = async (message: string) => (await withImages({ message, images }).next()).value!.message.content
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AQID' } }
+  assert.deepEqual(await content('What is this?'), [image, { type: 'text', text: 'What is this?' }])
+  assert.deepEqual(await content(''), [image])
 })
 
 test("a subagent's text stays out of the conversation", async () => {
