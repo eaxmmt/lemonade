@@ -6,6 +6,7 @@ import type { Turn } from './claude.ts'
 import { answerRequests, distrust, runCodexTurn, serverConfig } from './codex.ts'
 import type { openCodex } from './codexServer.ts'
 import { robloxTools } from './roblox.ts'
+import type { StepReport } from './steps.ts'
 
 const folder = tmpdir()
 const obby: Place = { placeId: '1', name: 'Obby', studioId: 'mine' }
@@ -174,7 +175,7 @@ test("a project's own rules can't allow commands, wherever Codex saved that it's
 /** Runs a turn against a Codex that says `notices` once the turn starts. */
 async function play(notices: [method: string, params: object][], more: Partial<Turn> = {}, account: object | null = {}, onCall: (method: string, params: any) => void = () => {}) {
   const calls: [string, any][] = []
-  const said = { sessions: [] as string[], deltas: '', texts: [] as string[], changes: [] as Omit<Change, 'id'>[], usage: [] as unknown[] }
+  const said = { sessions: [] as string[], deltas: '', texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[] }
   let closed = false
   const open = (({ onNotice }: Parameters<typeof openCodex>[0]) => ({
     failed: new Promise<never>(() => {}),
@@ -194,7 +195,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
     folder, message: 'Hi', images: [], sessionId: null, cost: null, cli: 'codex', model: 'gpt-6-luna', effort: 'low', access: 'ask', permissions: [], stop: signal,
     getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true, onStudio: () => {},
     onSession: (id) => said.sessions.push(id), onDelta: (text) => (said.deltas += text), onText: (text) => said.texts.push(text),
-    onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),
+    onStep: (...step) => said.steps.push(step), onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),
     onPermission: () => {}, onTitle: () => {}, ...more,
   }
   await runCodexTurn(turn, open).finally(() => assert(closed))

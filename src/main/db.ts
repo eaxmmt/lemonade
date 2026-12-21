@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Access, Change, Cli, Group, Image, Message, State, Thread } from '../shared.ts'
+import type { Access, Change, Cli, Group, Image, Message, State, Step, StepDetails, Thread } from '../shared.ts'
+import type { StepReport } from './steps.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS groups (
@@ -48,6 +49,17 @@ const SCHEMA = `
     threadId TEXT NOT NULL REFERENCES threads(id),
     change TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS steps (
+    id INTEGER PRIMARY KEY,
+    threadId TEXT NOT NULL REFERENCES threads(id),
+    messageId INTEGER NOT NULL REFERENCES messages(id),
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    state TEXT NOT NULL,
+    detail TEXT,
+    output TEXT
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS stepsByThread ON steps(threadId);
   CREATE INDEX IF NOT EXISTS changesByThread ON changes(threadId);
   CREATE INDEX IF NOT EXISTS messagesByThread ON messages(threadId);
   CREATE INDEX IF NOT EXISTS imagesByMessage ON images(messageId);
@@ -73,6 +85,9 @@ export function openDb(file: string, defaultRoot: string) {
       if (!columns.includes(column.split(' ')[0]!)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
     }
   }
+
+  // Lemonade ended while these were running.
+  sql.exec("UPDATE steps SET state = 'stopped' WHERE state = 'running'")
 
   const groups = () =>
     sql
@@ -193,6 +208,41 @@ export function openDb(file: string, defaultRoot: string) {
 
     addChange(threadId: string, change: Omit<Change, 'id'>): void {
       sql.prepare('INSERT INTO changes (threadId, change) VALUES (?, ?)').run(threadId, JSON.stringify(change))
+    },
+
+    /** Without what `getStep` has. */
+    getSteps: (threadId: string): Step[] =>
+      sql.prepare('SELECT id, messageId, kind, subject, state FROM steps WHERE threadId = ? ORDER BY id').all(threadId) as unknown as Step[],
+
+    getStep(id: number): StepDetails {
+      const step = sql.prepare('SELECT detail, output FROM steps WHERE id = ?').get(id)
+      if (!step) throw new Error('That step no longer exists.')
+      return step as unknown as StepDetails
+    },
+
+    /** Adds a step after the thread's last message. */
+    addStep: (threadId: string, { kind = 'tool', subject = '', state = 'running', detail = null, output = null }: StepReport): Step =>
+      sql
+        .prepare(
+          `INSERT INTO steps (threadId, messageId, kind, subject, state, detail, output)
+           VALUES (?1, (SELECT max(id) FROM messages WHERE threadId = ?1), ?2, ?3, ?4, ?5, ?6)
+           RETURNING id, messageId, kind, subject, state`,
+        )
+        .get(threadId, kind, subject, state, detail, output) as unknown as Step,
+
+    /** Leaves alone what the report doesn't say. */
+    updateStep: (id: number, { kind, subject, state, detail, output }: StepReport): Step =>
+      sql
+        .prepare(
+          `UPDATE steps SET kind = coalesce(?, kind), subject = coalesce(?, subject), state = coalesce(?, state),
+           detail = coalesce(?, detail), output = coalesce(?, output) WHERE id = ?
+           RETURNING id, messageId, kind, subject, state`,
+        )
+        .get(kind ?? null, subject ?? null, state ?? null, detail ?? null, output ?? null, id) as unknown as Step,
+
+    /** For when a turn is over, so nothing in it can still be running. */
+    stopSteps(threadId: string): void {
+      sql.prepare("UPDATE steps SET state = 'stopped' WHERE threadId = ? AND state = 'running'").run(threadId)
     },
 
     getMessages(threadId: string): Message[] {

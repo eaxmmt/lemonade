@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Change, Group } from '../shared.ts'
+import { isBigNews, type Change, type Group } from '../shared.ts'
 import { Icon } from './icons.tsx'
 
 interface Props {
@@ -20,7 +20,7 @@ export function Changes({ threadId, group, run }: Props) {
         if (!closed) setChanges(loaded)
       })
     const stop = window.lemonade.onTurn((event) => {
-      if (event.threadId === threadId && event.draft === undefined) void load()
+      if (event.threadId === threadId && isBigNews(event)) void load()
     })
     void load()
     return () => {

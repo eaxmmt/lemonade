@@ -5,6 +5,7 @@ import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
+import type { StepReport } from './steps.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
@@ -34,6 +35,8 @@ export interface Turn extends ModelSettings {
   onDelta: (text: string) => void
   /** A finished piece of text. It repeats what `onDelta` already sent. */
   onText: (text: string) => void
+  /** Something the agent started doing or, with the same key again, more about it. */
+  onStep: (key: string, step: StepReport) => void
   /** Asks the user. The signal aborts if the answer stops mattering. */
   onApproval: (request: Omit<Approval, 'id'>, signal: AbortSignal) => Promise<Answer>
   /** An edit that was just made. */

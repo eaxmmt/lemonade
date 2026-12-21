@@ -20,6 +20,7 @@ const api: Api = {
   setAccess: (id, access) => ipcRenderer.invoke('setAccess', id, access),
   moveThread: (id, beforeId) => ipcRenderer.invoke('moveThread', id, beforeId),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
+  getStep: (id) => ipcRenderer.invoke('getStep', id),
   getChanges: (threadId) => ipcRenderer.invoke('getChanges', threadId),
   sendMessage: (threadId, text, settings, images) =>
     ipcRenderer.invoke('sendMessage', threadId, text, settings, images),

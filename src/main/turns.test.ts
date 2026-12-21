@@ -104,6 +104,28 @@ test("nothing starts in a folder that's gone, until its group is pointed at the 
   await settle()
 })
 
+test('steps are kept in order between messages, and none are left running', async () => {
+  const id = newThread()
+  turns.sendMessage(id, 'Build a lobby', settings)
+  const { turn, finish } = started[0]!
+  turn.onStep('a', { kind: 'command', subject: 'npm test', state: 'running', detail: 'npm test' })
+  // Rows from the database have no prototype.
+  assert.deepEqual({ ...events.at(-1)?.step }, { id: 1, messageId: 1, kind: 'command', subject: 'npm test', state: 'running' })
+  turn.onStep('a', { state: 'failed', output: 'x'.repeat(50_000) })
+  turn.onText('Looking')
+  turn.onStep('b', { kind: 'read', subject: 'a.lua' })
+  finish()
+  await settle()
+  const { steps, messages } = turns.getConversation(id)
+  assert.deepEqual(steps.map(({ messageId, subject, state }) => [messageId, subject, state]), [
+    [messages[0]!.id, 'npm test', 'failed'],
+    [messages[1]!.id, 'a.lua', 'stopped'],
+  ])
+  const { detail, output } = db.getStep(1)
+  assert.equal(detail, 'npm test')
+  assert.ok(output!.length < 11_000)
+})
+
 test('a thread keeps its CLI once it has a session', async () => {
   const id = newThread()
   const codex: ModelSettings = { cli: 'codex', model: 'gpt-6-luna', effort: 'low' }

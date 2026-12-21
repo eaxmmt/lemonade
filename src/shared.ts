@@ -168,6 +168,29 @@ export interface Change {
   lines: string[]
 }
 
+/** What an agent can be seen doing. Anything unusual is a tool. */
+export type StepKind = 'thinking' | 'command' | 'read' | 'search' | 'edit' | 'web' | 'agent' | 'tool'
+
+/** One thing an agent did or thought on the way to its reply. */
+export interface Step {
+  id: number
+  /** The message it came after. */
+  messageId: number
+  kind: StepKind
+  /** What it was about, such as a command or a file. */
+  subject: string
+  /** Stopped ones never said how they ended. */
+  state: 'running' | 'done' | 'failed' | 'stopped'
+}
+
+/** The long parts of a step, which are only loaded once it's opened. */
+export interface StepDetails {
+  /** Exactly what it was asked to do, or the whole thought. */
+  detail: string | null
+  /** What came back. */
+  output: string | null
+}
+
 /** Something an agent wants to do, waiting for the user's answer. */
 export interface Approval {
   id: string
@@ -182,6 +205,8 @@ export type Answer = 'allow' | 'always' | 'deny'
 
 export interface Conversation {
   messages: Message[]
+  /** Oldest first. */
+  steps: Step[]
   /** The text being written now. Null when the thread isn't working. */
   draft: string | null
   /** Oldest first. */
@@ -190,11 +215,15 @@ export interface Conversation {
   error: string | null
 }
 
-/** News from a working thread: its latest draft or, without one, a conversation worth loading again. */
+/** News from a working thread: its latest draft, a step that started or changed or, without either, a conversation worth loading again. */
 export interface TurnEvent {
   threadId: string
   draft?: string
+  step?: Step
 }
+
+/** Whether news is about more than the conversation it's in. Drafts and steps come often, and never are. */
+export const isBigNews = ({ draft, step }: TurnEvent) => draft === undefined && step === undefined
 
 export interface State {
   groups: Group[]
@@ -260,6 +289,7 @@ export interface Api {
   /** Puts a thread right before another in its group, or last. */
   moveThread(id: string, beforeId: string | null): Promise<void>
   getConversation(threadId: string): Promise<Conversation>
+  getStep(id: number): Promise<StepDetails>
   /** Oldest first. */
   getChanges(threadId: string): Promise<Change[]>
   /** Resolves once the message is saved. The reply arrives through `onTurn`. */

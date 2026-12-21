@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Conversation as Saved, Group, ModelSettings, Thread } from '../shared.ts'
+import { isBigNews, type Conversation as Saved, type Group, type ModelSettings, type Step, type Thread } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
 import { duration } from './duration.ts'
@@ -15,6 +15,12 @@ interface Props {
   run: (change: () => Promise<unknown>) => Promise<boolean>
   /** The last turn failed, perhaps because Claude is signed out. */
   onFailed: () => Promise<unknown>
+}
+
+/** Adds a step, or replaces it if it was already there. */
+function withStep(steps: Step[], step: Step): Step[] {
+  const at = steps.findLastIndex(({ id }) => id === step.id)
+  return at === -1 ? [...steps, step] : steps.with(at, step)
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
@@ -34,9 +40,10 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
       })
     const stop = window.lemonade.onTurn((event) => {
       if (event.threadId !== threadId) return
-      const { draft } = event
-      if (draft === undefined) void load()
-      else setConversation((current) => current && { ...current, draft })
+      const { draft, step } = event
+      if (isBigNews(event)) void load()
+      else if (step) setConversation((current) => current && { ...current, steps: withStep(current.steps, step) })
+      else if (draft !== undefined) setConversation((current) => current && { ...current, draft })
     })
     void load()
     return () => {

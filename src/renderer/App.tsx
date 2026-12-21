@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ClaudeAccount, ClaudeStatus, State } from '../shared.ts'
+import { isBigNews, type ClaudeAccount, type ClaudeStatus, type State } from '../shared.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
@@ -44,11 +44,11 @@ export function App() {
   }, [])
 
   useEffect(() => void run(), [run])
-  // Threads start and finish working on their own. Drafts don't change the sidebar.
+  // Threads start and finish working on their own.
   useEffect(
     () =>
-      window.lemonade.onTurn(({ draft }) => {
-        if (draft === undefined) refresh()
+      window.lemonade.onTurn((event) => {
+        if (isBigNews(event)) refresh()
       }),
     [refresh],
   )

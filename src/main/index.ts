@@ -2,7 +2,7 @@ import { createVault } from './vault.ts'
 import { app, BrowserWindow, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import type { Api, BrowserAgent, State, TurnEvent, UsageReport } from '../shared.ts'
+import { isBigNews, type Api, type BrowserAgent, type State, type TurnEvent, type UsageReport } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
 import { createAccounts } from './accounts.ts'
 import { AGENT_NAMES } from './agents.ts'
@@ -154,8 +154,7 @@ function start(): void {
   app.on('will-quit', blenderSetup.stopSetup)
   const onTurn = (event: TurnEvent) => {
     win?.webContents.send('turn', event)
-    // Drafts come many times a second and never change who needs an answer.
-    if (event.draft === undefined) alertNeedsYou(turns.getState())
+    if (isBigNews(event)) alertNeedsYou(turns.getState())
   }
   const run = (turn: Turn) => ({ claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn })[turn.cli](turn)
   const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
@@ -192,6 +191,7 @@ function start(): void {
     setAccess: turns.setAccess,
     moveThread: db.moveThread,
     getConversation: turns.getConversation,
+    getStep: db.getStep,
     getChanges: db.getChanges,
     sendMessage: turns.sendMessage,
     getImage: db.getImage,

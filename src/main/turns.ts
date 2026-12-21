@@ -4,6 +4,7 @@ import { AGENT_NAMES } from './agents.ts'
 import type { Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 import { isFolder } from './paths.ts'
+import { shorten } from './steps.ts'
 
 const TITLE_LENGTH = 60
 
@@ -92,6 +93,8 @@ export function createTurns(
     turn: Pick<Turn, 'message' | 'images' | 'sessionId' | 'cost' | 'access' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
+    /** The turn's steps so far, by the CLI's own names for them. */
+    const steps = new Map<string, number>()
     stops.set(threadId, stop)
     try {
       const open = getPlaces().filter((place) => isFor(group, place))
@@ -133,6 +136,13 @@ export function createTurns(
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
+        onStep: (key, report) => {
+          const id = steps.get(key)
+          const short = shorten(report)
+          const step = id === undefined ? db.addStep(threadId, short) : db.updateStep(id, short)
+          steps.set(key, step.id)
+          notify({ threadId, step })
+        },
         onApproval: (request, signal) => ask(threadId, request, AbortSignal.any([signal, stop.signal])),
         onChange: (change) => {
           db.addChange(threadId, change)
@@ -150,6 +160,7 @@ export function createTurns(
         // Keep what was written before it failed or was stopped.
         const draft = drafts.get(threadId)
         if (draft) saveReply(threadId, draft)
+        db.stopSteps(threadId)
         db.setWorked(threadId, Date.now() - started.get(threadId)!)
       } catch (error) {
         // The thread still has to end, or nothing could use it or Blender again.
@@ -184,6 +195,7 @@ export function createTurns(
 
     getConversation: (threadId: string): Conversation => ({
       messages: db.getMessages(threadId),
+      steps: db.getSteps(threadId),
       draft: drafts.get(threadId) ?? null,
       // The window can't be sent functions.
       approvals: (approvals.get(threadId) ?? []).map(({ answer: _, ...approval }) => approval),

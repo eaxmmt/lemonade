@@ -35,6 +35,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     onSession: (id) => calls.push(['session', id]),
     onDelta: (text) => calls.push(['delta', text]),
     onText: (text) => calls.push(['text', text]),
+    onStep: (key, { kind, subject, state, output }) => calls.push(['step', key, [kind, subject, state, output].filter(Boolean).join(' | ')]),
     onApproval: async () => 'deny',
     onChange: () => {},
     onUsage: (cost, context) => calls.push(['usage', `${cost} ${context}`]),

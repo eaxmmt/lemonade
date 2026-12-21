@@ -7,6 +7,7 @@ import type { Access, Answer, Approval, Change, Place } from '../shared.ts'
 import { answerPermissions, findStarters, runAntigravityTurn, type openAntigravity } from './antigravityTurn.ts'
 import type { Turn } from './claude.ts'
 import { robloxTools } from './roblox.ts'
+import type { StepReport } from './steps.ts'
 
 const root = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
 mkdirSync(path.join(root, 'plain'))
@@ -94,11 +95,11 @@ const session = { sessionId: 's', configOptions: [
 /** Runs a turn against a stand-in that says `updates` when it gets the message. */
 async function run(updates: object[], more: Partial<Turn> = {}, fail?: string) {
   const sent: [string, any][] = []
-  const seen = { texts: [] as string[], changes: [] as Omit<Change, 'id'>[], usage: [] as unknown[], asked: 0, sent }
+  const seen = { texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[], asked: 0, sent }
   const turn = {
     cli: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh', folder: path.join(root, 'plain'), getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true,
     onStudio: () => {}, message: 'Hi', images: [], sessionId: null, cost: 1, access: 'ask', permissions: [], stop: signal, onSession: () => {}, onDelta: () => {},
-    onText: (text) => seen.texts.push(text), onApproval: async () => (seen.asked++, 'deny'), onChange: (change) => seen.changes.push(change),
+    onText: (text) => seen.texts.push(text), onStep: (...step) => seen.steps.push(step), onApproval: async () => (seen.asked++, 'deny'), onChange: (change) => seen.changes.push(change),
     onUsage: (...usage) => seen.usage.push(...usage), onPermission: () => {}, onTitle: () => {}, ...more,
   } satisfies Turn as Turn
   const open: typeof openAntigravity = ({ onNotice }) => ({
