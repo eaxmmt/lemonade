@@ -9,17 +9,17 @@ test('reads published places and local files from what Studio says', () => {
   const published = { id: 'a', name: 'Roll for Games (placeId: 97732181471990)', placeId: 97732181471990 }
   const places = parsePlaces(
     answer([
-      published,
       { ...published, id: 'b' },
+      published,
       { id: 'c', name: 'Test Obby.rbxlx', file: 'Test Obby.rbxlx' },
       { id: 'd', name: null, file: 'Lobby.rbxl' },
       { id: 'e', name: null, placeId: 1001 },
     ]),
   )
   assert.deepEqual(places, [
-    { placeId: null, name: 'Lobby' },
-    { placeId: '97732181471990', name: 'Roll for Games' },
-    { placeId: null, name: 'Test Obby' },
+    { placeId: null, name: 'Lobby', studioId: 'd' },
+    { placeId: '97732181471990', name: 'Roll for Games', studioId: 'a' },
+    { placeId: null, name: 'Test Obby', studioId: 'c' },
   ])
   assert.throws(() => parsePlaces({ content: [{ type: 'text', text: 'Unable to reach Studio' }], isError: true }))
 })
@@ -63,8 +63,8 @@ async function watch(t: { after: (stop: () => void) => void }, servers: unknown[
 const obby = { id: 'a', name: 'Obby (placeId: 1)', placeId: 1 }
 const lobby = { id: 'b', name: 'Lobby.rbxl', file: 'Lobby.rbxl' }
 const open = (...places: object[]) => ({ places, unseen: false })
-const OBBY = { placeId: '1', name: 'Obby' }
-const LOBBY = { placeId: null, name: 'Lobby' }
+const OBBY = { placeId: '1', name: 'Obby', studioId: 'a' }
+const LOBBY = { placeId: null, name: 'Lobby', studioId: 'b' }
 
 test('says when places open and close, and only then', async (t) => {
   const steps = [answer([obby]), answer([obby]), answer([lobby, obby]), answer([obby, lobby]), answer([lobby]), answer([])]

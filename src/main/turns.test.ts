@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import type { ModelSettings, TurnEvent } from '../shared.ts'
+import type { ModelSettings, Place, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import { openDb, type Db } from './db.ts'
 import { createTurns } from './turns.ts'
@@ -10,15 +10,18 @@ let events: TurnEvent[]
 /** Turns that have started, each finished by hand. */
 let started: { turn: Turn; finish: () => void; fail: (error: Error) => void }[]
 let turns: ReturnType<typeof createTurns>
+let places: Place[]
 
 beforeEach(() => {
   db = openDb(':memory:', 'C:\\Lemonade')
   events = []
+  places = []
   started = []
   turns = createTurns(
     db,
     (turn) => new Promise((finish, fail) => started.push({ turn, finish, fail })),
     (event) => events.push(event),
+    () => places,
   )
   db.createGroup('Obby', 'D:\\obby')
 })
@@ -55,6 +58,23 @@ test('a reply streams, is saved, and the next message resumes the session with i
   const next = started[1]!.turn
   assert.equal(next.sessionId, 'session-1')
   assert.deepEqual([next.model, next.effort], ['claude-haiku-5-5', 'low'])
+})
+
+test("a turn knows its own place's current Studio, and no other", () => {
+  db.createGroup('Tycoon', null, '7')
+  const [obby, tycoon] = db.getState().groups
+  places = [
+    { placeId: '8', name: 'Tycoon', studioId: 'other' },
+    { placeId: '7', name: 'Renamed online', studioId: 'first' },
+  ]
+  turns.sendMessage(db.createThread(obby!.id), 'Hello', settings)
+  turns.sendMessage(db.createThread(tycoon!.id), 'Hello', settings)
+  const [local, published] = started.map(({ turn }) => turn.getPlace)
+  assert.equal(local!(), null)
+  assert.equal(published!()?.studioId, 'first')
+  places = [{ placeId: null, name: 'obby', studioId: 'file' }, { ...places[1]!, studioId: 'reopened' }]
+  assert.equal(local!()?.studioId, 'file')
+  assert.equal(published!()?.studioId, 'reopened')
 })
 
 test('a failed turn keeps the text it wrote, and the next message clears the error', async () => {

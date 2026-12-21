@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import type { Answer, Approval, Conversation, Image, ModelSettings, State, TurnEvent } from '../shared.ts'
+import { isFor, type Answer, type Approval, type Conversation, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import type { Db } from './db.ts'
 
 /** Keeps track of which threads are working, and saves what their agents say. */
-export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, notify: (event: TurnEvent) => void) {
+export function createTurns(
+  db: Db,
+  runTurn: (turn: Turn) => Promise<void>,
+  notify: (event: TurnEvent) => void,
+  getPlaces: () => Place[],
+) {
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
   /** When each working thread's turn started. */
@@ -47,7 +52,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
 
   async function work(
     threadId: string,
-    turn: Pick<Turn, 'folder' | 'message' | 'images' | 'sessionId' | 'permissions' | keyof ModelSettings>,
+    turn: Pick<Turn, 'folder' | 'getPlace' | 'message' | 'images' | 'sessionId' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
     stops.set(threadId, stop)
@@ -131,6 +136,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       const permissions = db.getPermissions(threadId)
       const turn = work(threadId, {
         folder: group.folder,
+        getPlace: () => getPlaces().find((place) => isFor(group, place)) ?? null,
         message,
         images,
         sessionId: thread.sessionId,

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Group, Place, State, Thread } from '../shared.ts'
+import { isFor, type Group, type Place, type State, type Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
 import { Icon, Lemon, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
@@ -150,12 +150,6 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
       </div>
     </nav>
   )
-}
-
-/** Local files have no ID to go by, only their name. */
-function isFor(group: Group, place: Place): boolean {
-  if (group.placeId || place.placeId) return group.placeId === place.placeId
-  return group.name.toLowerCase() === place.name.toLowerCase()
 }
 
 /** An open place that has no group yet. */

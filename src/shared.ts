@@ -12,6 +12,14 @@ export interface Place {
   /** Null for a local file. */
   placeId: string | null
   name: string
+  /** Changes every time the place is opened. */
+  studioId: string
+}
+
+/** Local files have no ID to go by, only their name. */
+export function isFor(group: Group, place: Place): boolean {
+  if (group.placeId || place.placeId) return group.placeId === place.placeId
+  return group.name.toLowerCase() === place.name.toLowerCase()
 }
 
 export interface OpenPlaces {

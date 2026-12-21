@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import type { State } from '../shared.ts'
+import type { State, TurnEvent } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
@@ -93,13 +93,14 @@ function start(): void {
   app.on('will-quit', setup.cancelSignIn)
   const installer = createInstaller()
   app.on('will-quit', installer.cancelInstall)
-  const turns = createTurns(db, runTurn, (event) => {
+  const places = watchPlaces(() => win?.webContents.send('places'))
+  app.on('will-quit', places.stop)
+  const onTurn = (event: TurnEvent) => {
     win?.webContents.send('turn', event)
     // Drafts come many times a second and never change who needs an answer.
     if (event.draft === undefined) alertNeedsYou(turns.getState())
-  })
-  const places = watchPlaces(() => win?.webContents.send('places'))
-  app.on('will-quit', places.stop)
+  }
+  const turns = createTurns(db, runTurn, onTurn, () => places.getOpen().places)
   const getState = (): State => ({ ...turns.getState(), open: places.getOpen() })
   const countWorking = () => Object.keys(turns.getState().working).length
   function signOut(): Promise<void> {

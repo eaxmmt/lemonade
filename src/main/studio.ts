@@ -4,11 +4,13 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { OpenPlaces, Place } from '../shared.ts'
 
+/** Starts Studio's own MCP server. */
+export const SERVER_FILE = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox', 'mcp.bat')
+
 /** Studio's own MCP server, or null if Studio isn't installed. It ends when its input does. */
 function startServer(): ChildProcess | null {
-  const file = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox', 'mcp.bat')
-  if (!existsSync(file)) return null
-  return spawn('cmd.exe', ['/d', '/s', '/c', `""${file}""`], {
+  if (!existsSync(SERVER_FILE)) return null
+  return spawn('cmd.exe', ['/d', '/s', '/c', `""${SERVER_FILE}""`], {
     windowsHide: true,
     windowsVerbatimArguments: true,
     stdio: ['pipe', 'pipe', 'ignore'],
@@ -130,16 +132,17 @@ export function parsePlaces(result: unknown): Place[] {
   const { content, isError } = result as { content: { text: string }[]; isError?: boolean }
   if (isError) throw new Error(content[0]?.text)
   const { studios } = JSON.parse(content[0]!.text) as {
-    studios: { name: string | null; placeId?: number; file?: string }[]
+    studios: { id: string; name: string | null; placeId?: number; file?: string }[]
   }
-  // The same place can be open twice.
+  // Studio lists them in any order, and the same place can be open twice.
+  studios.sort((a, b) => a.id.localeCompare(b.id))
   const places = new Map<string, Place>()
-  for (const { name, placeId, file } of studios) {
+  for (const { id: studioId, name, placeId, file } of studios) {
     const id = placeId ? String(placeId) : null
     const title = id ? name?.replace(/ \(placeId: \d+\)$/, '') : (file ?? name)?.replace(/\.rbxlx?$/i, '')
     // Studio takes a moment to name a place it just opened.
-    if (title) places.set(id ?? `file:${title.toLowerCase()}`, { placeId: id, name: title })
+    const key = id ?? `file:${title?.toLowerCase()}`
+    if (title && !places.has(key)) places.set(key, { placeId: id, name: title, studioId })
   }
-  // Studio lists them in any order.
   return [...places.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

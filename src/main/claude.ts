@@ -2,11 +2,13 @@ import { query, type CanUseTool, type Options, type PermissionUpdate, type SDKMe
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import type { Answer, Approval, Image, ModelSettings } from '../shared.ts'
+import type { Answer, Approval, Image, ModelSettings, Place } from '../shared.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
   folder: string
+  /** The thread's place, if it's open in Studio right now. */
+  getPlace: () => Place | null
   /** May be empty if there are images. */
   message: string
   images: Image[]
