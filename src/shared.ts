@@ -237,6 +237,8 @@ export type Theme = 'system' | 'light' | 'dark'
 /** Everything the window can ask the main process to do. */
 export interface Api {
   getState(): Promise<State>
+  listVault(choose: boolean): Promise<{ root: string; files: string[] } | null>
+  readNote(root: string, file: string): Promise<string>
   chooseFolder(): Promise<string | null>
   /** The branch checked out in a folder, if it's a Git checkout. */
   getBranch(folder: string): Promise<string | null>

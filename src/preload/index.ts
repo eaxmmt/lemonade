@@ -3,6 +3,8 @@ import type { Api, TurnEvent } from '../shared.ts'
 
 const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
+  listVault: (choose) => ipcRenderer.invoke('listVault', choose),
+  readNote: (root, file) => ipcRenderer.invoke('readNote', root, file),
   chooseFolder: () => ipcRenderer.invoke('chooseFolder'),
   getBranch: (folder) => ipcRenderer.invoke('getBranch', folder),
   openFile: (folder, file, line) => ipcRenderer.invoke('openFile', folder, file, line),

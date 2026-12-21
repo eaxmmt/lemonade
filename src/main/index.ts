@@ -1,3 +1,4 @@
+import { createVault } from './vault.ts'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -149,6 +150,7 @@ function start(): void {
 
   // One by one, so nothing else these can do is open to the window.
   const calls: Calls = {
+    ...createVault(path.join(app.getPath('userData'), 'vault-path'), () => chooseFolder(app.getPath('home'))),
     getState,
     chooseFolder: () => chooseFolder(root),
     getBranch,
