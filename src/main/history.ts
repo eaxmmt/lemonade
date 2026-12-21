@@ -1,5 +1,4 @@
-import { createReadStream } from 'node:fs'
-import { readdir, stat } from 'node:fs/promises'
+import { open, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { TOKEN_KINDS, type ByKind, type History } from '../shared.ts'
@@ -110,21 +109,34 @@ export function summarize(replies: Iterable<Reply>, now: number): History {
   return { sessions: sessions.size, models: [...models.values()], hours, saved }
 }
 
-/** Reads a log a piece at a time, because they can be many megabytes. */
-export async function readLog(file: string, pieceSize = 256 * 1024): Promise<Reply[]> {
+/** Logs can be many megabytes, so this reads them through one buffer and only makes text of the lines that matter. */
+export async function readLog(file: string, bufferSize = 64 * 1024): Promise<Reply[]> {
   const replies: Reply[] = []
-  const read = (line: string) => {
-    const reply = readReply(line)
+  const read = (line: Buffer) => {
+    const reply = line.includes('"usage"') ? readReply(line.toString()) : null
     if (reply) replies.push(reply)
   }
-  let rest = ''
-  for await (const piece of createReadStream(file, { encoding: 'utf8', highWaterMark: pieceSize })) {
-    const lines = (rest + piece).split('\n')
-    rest = lines.pop()!
-    lines.forEach(read)
+  const log = await open(file)
+  try {
+    let buffer = Buffer.alloc(bufferSize)
+    /** How much of the buffer is the start of a line that isn't all there yet. */
+    let kept = 0
+    for (;;) {
+      const { bytesRead } = await log.read(buffer, kept, buffer.length - kept)
+      const filled = buffer.subarray(0, kept + bytesRead)
+      let start = 0
+      for (let end; (end = filled.indexOf('\n', start)) !== -1; start = end + 1) read(filled.subarray(start, end))
+      if (bytesRead === 0) {
+        read(filled.subarray(start))
+        return replies
+      }
+      kept = filled.length - start
+      buffer.copyWithin(0, start, filled.length)
+      if (kept === buffer.length) buffer = Buffer.concat([buffer], buffer.length * 2)
+    }
+  } finally {
+    await log.close()
   }
-  read(rest)
-  return replies
 }
 
 /** Reads the logs Claude Code keeps of its own sessions. */
