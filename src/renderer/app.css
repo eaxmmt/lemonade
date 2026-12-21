@@ -124,12 +124,9 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .group-header { font-weight: 600; margin-bottom: 4px; }
 .group-header .row-name { container-type: inline-size; gap: 5px; }
 .group-header .icon-folder { color: var(--text-2); width: 16px; height: 16px; }
-.studio-badge, .card-group.studio { color: light-dark(#175ea7, #85c4ff); }
-.studio-badge { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 5px; background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 6px; font-size: 11px; font-weight: 500; }
+.studio-mark { display: inline-flex; flex: none; color: light-dark(#175ea7, #85c4ff); }
 .roblox-mark { width: 13px; height: 13px; flex: none; }
-@container (max-width: 214px) { .studio-badge span { display: none; } }
 @container (max-width: 239px) {
-  .studio-used { display: none; }
   .group-header:is(:hover, :focus-within) .icon-folder { display: none; }
 }
 .group-header [aria-pressed='true'] .icon { fill: currentColor; }
@@ -156,7 +153,6 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 }
 .card .thread-title { font-size: 15px; }
 .card-group .icon { width: 15px; height: 15px; }
-.studio-used { flex: none; }
 .card:has(.needs-you) { background: color-mix(in srgb, var(--attention) 7%, transparent); border: 1px solid color-mix(in srgb, var(--attention) 26%, transparent); }
 .card .row-action { position: absolute; right: 4px; top: 5px; height: 24px; }
 .card:has(.row-action):is(:hover, :has(:focus-visible)) .card-heading { margin-right: 68px; }

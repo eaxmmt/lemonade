@@ -1,7 +1,7 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
-import { Icon, Lemon, ProviderIcon } from './icons.tsx'
+import { Icon, Lemon, ProviderIcon, StudioMark } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
@@ -75,7 +75,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
       thread={thread}
       group={groups.get(thread.groupId)}
       workingSince={state.working[thread.id]}
-      usedStudio={state.usingStudio.includes(thread.id)}
+      usingStudio={state.usingStudio.includes(thread.id)}
       needsYou={state.needsYou.includes(thread.id)}
       selected={thread.id === selectedId}
       onSelect={() => onSelect(thread.id)}
@@ -186,12 +186,7 @@ function GroupSection({ group, open, searching, onNewThread, run, children }: Gr
             <Icon name="chevron" />
             <Icon name="folder" />
             <span className="truncate">{group.name}</span>
-            {open && (
-              <span className="studio-badge" role="img" aria-label="Open in Roblox Studio" title="Open in Roblox Studio">
-                <RobloxMark />
-                <span>Studio open</span>
-              </span>
-            )}
+            {open && <StudioMark label="Open in Roblox Studio" />}
           </>
         }
       >
@@ -240,20 +235,12 @@ function Section({ name, count, children }: SectionProps) {
   )
 }
 
-function RobloxMark() {
-  return (
-    <svg className="roblox-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" fillRule="evenodd" d="M5 0L24 5L19 24L0 19Z M9.8 8.2L15.8 9.8L14.2 15.8L8.2 14.2Z" />
-    </svg>
-  )
-}
-
 interface RowProps {
   thread: Thread
   group: Group | undefined
   workingSince: number | undefined
+  usingStudio: boolean
   /** Whether it's waiting for an approval. */
-  usedStudio: boolean
   needsYou: boolean
   selected: boolean
   onSelect: () => void
@@ -262,7 +249,7 @@ interface RowProps {
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, onPointerDown, run }: RowProps) {
+function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selected, onSelect, onPointerDown, run }: RowProps) {
   const settled = thread.settledAt !== null
   const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
   const folder = group?.folder.split(/[\\/]/).filter(Boolean).at(-1)
@@ -295,10 +282,9 @@ function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected
               {needsYou ? <span className="time needs-you">Approval</span> : time}
             </span>
             {title}
-            <span className={usedStudio ? 'card-group studio' : 'card-group'} title={group?.folder}>
-              {usedStudio ? <RobloxMark /> : <Icon name="folder" />}
+            <span className="card-group" title={group?.folder}>
+              {usingStudio ? <StudioMark label="Using Roblox Studio" /> : <Icon name="folder" />}
               <span className="truncate">{folder ?? group?.name}</span>
-              {usedStudio && <span className="studio-used">&middot; Used Studio</span>}
               <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
                 <ProviderIcon provider={thread.cli} />
               </span>

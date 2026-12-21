@@ -3,7 +3,7 @@ import { isBigNews, type ClaudeAccount, type ClaudeStatus, type State } from '..
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
-import { Icon } from './icons.tsx'
+import { Icon, StudioMark } from './icons.tsx'
 import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -110,6 +110,7 @@ export function App() {
               <span className="muted truncate" title={group.folder}>
                 {group.name}
               </span>
+              {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
             </>
           )}
           {!inSettings && (
