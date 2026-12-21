@@ -11,6 +11,7 @@
   --text-2: #b2b8c6;
   --text-3: #9ba2b0;
   --accent: #6ba3ff;
+  --attention: #f0ca4d;
   --error: #ff7870;
   --titlebar: 44px;
 }
@@ -99,6 +100,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .card .thread-title { flex: 1; font-size: 13.5px; color: var(--text); }
 .card.selected .thread-title { font-weight: 500; }
 .time.working { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.time.needs-you { font-weight: 500; color: var(--attention); }
 .icon-working { stroke-dasharray: 2.4 1.92; animation: turn 6s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icon-working { animation: none; } }

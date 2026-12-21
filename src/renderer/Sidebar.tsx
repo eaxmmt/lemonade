@@ -17,7 +17,7 @@ interface Props {
   run: Run
 }
 
-/** Each group's active threads, then every group's working and settled ones. */
+/** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
 export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
@@ -31,7 +31,8 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
     (thread) => matches(thread.title) || matches(groups.get(thread.groupId)?.name ?? ''),
   )
   const isWorking = (thread: Thread) => state.working[thread.id] !== undefined
-  const working = found.filter(isWorking)
+  const needsYou = found.filter((thread) => state.needsYou.includes(thread.id))
+  const working = found.filter((thread) => isWorking(thread) && !needsYou.includes(thread))
   const settled = found
     .filter((thread) => thread.settledAt !== null)
     .sort((a, b) => (b.settledAt ?? 0) - (a.settledAt ?? 0))
@@ -61,6 +62,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
         group={showGroup ? state.groups[index] : undefined}
         groupIndex={index}
         workingSince={state.working[thread.id]}
+        needsYou={state.needsYou.includes(thread.id)}
         selected={thread.id === selectedId}
         onSelect={() => onSelect(thread.id)}
         run={run}
@@ -92,6 +94,11 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
       </div>
       {adding && <NewGroup run={run} onClose={() => setAdding(false)} />}
       <div className="threads">
+        {needsYou.length > 0 && (
+          <Section name="Needs you" count={needsYou.length}>
+            {needsYou.map((thread) => row(thread, true))}
+          </Section>
+        )}
         {shownGroups.map((group) => (
           <GroupSection
             key={group.id}
@@ -194,13 +201,15 @@ interface RowProps {
   group: Group | undefined
   groupIndex: number
   workingSince: number | undefined
+  /** Whether it's waiting for an approval. */
+  needsYou: boolean
   selected: boolean
   onSelect: () => void
   run: Run
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ thread, group, groupIndex, workingSince, selected, onSelect, run }: RowProps) {
+function ThreadRow({ thread, group, groupIndex, workingSince, needsYou, selected, onSelect, run }: RowProps) {
   const settled = thread.settledAt !== null
   const badge = group && <Badge name={group.name} index={groupIndex} />
   const title = <span className="thread-title truncate">{thread.title}</span>
@@ -226,7 +235,9 @@ function ThreadRow({ thread, group, groupIndex, workingSince, selected, onSelect
             <span className="card-line">
               {badge ?? <ProviderIcon provider={thread.cli} />}
               <span className="truncate">{group?.name ?? PROVIDERS[thread.cli]}</span>
-              {workingSince === undefined ? (
+              {needsYou ? (
+                <span className="time needs-you">Needs you</span>
+              ) : workingSince === undefined ? (
                 time
               ) : (
                 <span className="time working">

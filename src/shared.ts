@@ -68,6 +68,8 @@ export interface State {
   threads: Thread[]
   /** When each working thread's turn started, by thread ID. */
   working: Record<string, number>
+  /** IDs of the working threads that are waiting for an approval. */
+  needsYou: string[]
 }
 
 /** Whether Claude Code is installed and signed in. */

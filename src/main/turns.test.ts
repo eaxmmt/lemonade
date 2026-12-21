@@ -123,6 +123,31 @@ test('approvals wait for their own answer, and stop waiting when they no longer 
   assert.deepEqual(waiting(), [])
 })
 
+test('the state says which threads need an answer, until the last one is given', async () => {
+  const [one, two] = [newThread(), newThread()]
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
+  assert.deepEqual(turns.getState().needsYou, [])
+  const request = { title: 'Run', detail: 'npm test', always: null }
+  void started[0]!.turn.onApproval(request, new AbortController().signal)
+  void started[0]!.turn.onApproval(request, new AbortController().signal)
+  // Without a draft, so the sidebar loads the state again.
+  assert.deepEqual(events.at(-1), { threadId: one })
+  assert.deepEqual(turns.getState().needsYou, [one])
+
+  const answerNext = () => turns.answerApproval(one, turns.getConversation(one).approvals[0]!.id, 'allow')
+  answerNext()
+  assert.deepEqual(turns.getState().needsYou, [one])
+  answerNext()
+  assert.deepEqual(turns.getState().needsYou, [])
+  assert.deepEqual(events.at(-1), { threadId: one })
+
+  void started[1]!.turn.onApproval(request, new AbortController().signal)
+  assert.deepEqual(turns.getState().needsYou, [two])
+  turns.stopTurn(two)
+  assert.deepEqual(turns.getState().needsYou, [])
+})
+
 test('what is always allowed stays with its own thread', () => {
   const [one, two] = [newThread(), newThread()]
   turns.sendMessage(one, 'One', settings)

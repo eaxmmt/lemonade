@@ -76,7 +76,11 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
 
   return {
     /** Replaces the database's own, which doesn't know what's working. */
-    getState: (): State => ({ ...db.getState(), working: Object.fromEntries(started) }),
+    getState: (): State => ({
+      ...db.getState(),
+      working: Object.fromEntries(started),
+      needsYou: [...approvals].filter(([, waiting]) => waiting.length > 0).map(([threadId]) => threadId),
+    }),
 
     getConversation: (threadId: string): Conversation => ({
       messages: db.getMessages(threadId),
