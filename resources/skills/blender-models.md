@@ -35,7 +35,7 @@ description: Making 3D models or meshes in Blender for Roblox, and exporting the
 
 ## Exporting
 
-- Export FBX or GLB, with only the objects you made selected, into the folder Lemonade gave you.
+- Export FBX or GLB with only the objects you made.
 - Tell the user the full path of the file, its size in studs and its triangle count.
 - To import it, the user opens Studio's 3D Importer and picks the file. Have them check that the size in studs matches before importing.
 

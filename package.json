@@ -7,9 +7,9 @@
   "packageManager": "pnpm@12.30.1",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "install-electron && node scripts/get-uv.ts && electron-vite dev",
+    "dev": "install-electron && electron-vite dev",
     "build": "electron-vite build",
-    "start": "install-electron && node scripts/get-uv.ts && electron-vite preview",
+    "start": "install-electron && electron-vite preview",
     "typecheck": "tsc",
     "test": "node --test \"src/**/*.test.ts\"",
     "check": "pnpm typecheck && pnpm test"

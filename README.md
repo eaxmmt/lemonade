@@ -43,7 +43,8 @@ Each thread has its own access level:
 ### Blender
 
 - Install the Blender add-on from Settings.
-- While Blender is open, agents can build models in it and export them to the group's folder.
+- While Blender is open, agents can build models in it, look at them from any side, and export them to the group's folder as FBX or GLB. Attach pictures to a message as references.
+- Their scripts can only change the scene. They can't reach your files, other programs or the internet.
 - Only one thread has Blender at a time, so agents don't undo each other's work.
 
 ### Side panel
@@ -80,9 +81,9 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 
 ### Connect Blender
 
-1. Install Blender with its regular installer, open it once, then close it.
-2. In Lemonade, open **Settings** and set up Blender under **Tools**. The first setup needs an internet connection.
-3. Open Blender. It appears in the side panel once it's connected.
+1. Install Blender with its regular installer.
+2. In Lemonade, open **Settings** and set up Blender under **Tools**.
+3. Open Blender, or restart it if it was open. It appears in the side panel once it's connected.
 
 ## Your data
 
@@ -94,8 +95,6 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 - Lemonade has 0 telemetry
 
 ## Credits
-
-Blender support uses [MCP for Blender](https://github.com/ahujasid/blender-mcp), a community project that Lemonade runs as a separate program.
 
 Lemonade is an independent project. It isn't affiliated with Roblox, Anthropic, OpenAI, Google or the Blender Foundation.
 
