@@ -60,7 +60,7 @@ export function createAccounts(getClaude: () => Promise<ClaudeAccount>, openUrl:
     return { state: status === 'ready' ? 'signedIn' : status, account: email, plan }
   }
 
-  async function getStatus(agent: Agent): Promise<AgentStatus> {
+  async function getStatus(agent: Agent): Promise<Omit<AgentStatus, 'updateError'>> {
     const file = findAgent(agent) ?? null
     if (!file) return { agent, path: null, version: null, ...UNKNOWN, state: 'missing' }
     const [version, login] = await Promise.all([ask(agent, ['--version']), getLogin(agent)])

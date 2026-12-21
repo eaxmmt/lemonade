@@ -58,7 +58,7 @@ Each thread has its own access level:
 
 ### Settings
 
-- Install, sign in to and sign out of Claude Code, Codex and Antigravity.
+- Install, sign in to and sign out of Claude Code, Codex and Antigravity. Lemonade keeps them up to date with their own updaters.
 - Hide account emails with streamer mode, which is on by default.
 - Choose light, dark or system colors, with the default or Citrus theme.
 

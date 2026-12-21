@@ -19,6 +19,7 @@ import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
+import { createUpdater } from './updates.ts'
 import createReportWorker from './report.worker.ts?nodeWorker'
 
 /** What the window can ask for. An answer may come at once here, but always takes a moment to reach the window. */
@@ -186,7 +187,16 @@ function start(): void {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send('turn', event)
     if (isBigNews(event)) alertNeedsYou(turns.getState())
   }
-  const run = (turn: Turn) => ({ claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn })[turn.cli](turn)
+  const updater = createUpdater((agent) => {
+    const { threads, working } = turns.getState()
+    return threads.some(({ id, cli }) => cli === agent && id in working)
+  })
+  app.on('will-quit', updater.stop)
+  async function run(turn: Turn): Promise<void> {
+    await updater.whenReady(turn.cli, turn.stop)
+    if (turn.stop.aborted) return
+    return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli](turn)
+  }
   const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
   const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen() })
   const countWorking = () => Object.keys(turns.getState().working).length
@@ -229,7 +239,7 @@ function start(): void {
     stopTurn: turns.stopTurn,
     answerApproval: turns.answerApproval,
     getClaude: setup.getClaude,
-    getAgents: accounts.getAgents,
+    getAgents: async () => (await accounts.getAgents()).map((status) => ({ ...status, updateError: updater.getError(status.agent) })),
     getAgentDetails,
     signInAgent: accounts.signInAgent,
     openAgentSignInPage: accounts.openAgentSignInPage,
@@ -260,6 +270,7 @@ function start(): void {
   }
   createWindow()
   createTray()
+  updater.start()
   keepWorking(countWorking, turns.stopAll)
 }
 

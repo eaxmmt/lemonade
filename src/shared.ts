@@ -114,6 +114,8 @@ export interface AgentStatus {
   account: string | null
   /** What pays for it, such as "Claude Pro". */
   plan: string | null
+  /** Why it couldn't be updated last time, or null if it could. */
+  updateError: string | null
 }
 
 /** What only a signed-in agent can say. */
