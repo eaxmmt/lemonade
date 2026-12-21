@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Group, State, Thread } from '../shared.ts'
+import type { Group, Place, State, Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
 import { Icon, Lemon, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
@@ -17,7 +17,7 @@ interface Props {
   run: Run
 }
 
-/** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
+/** Threads that need an answer, open places to add, each group's active threads, then every group's working and settled ones. */
 export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
@@ -40,7 +40,10 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
   const shownGroups = state.groups.filter(
     (group) => matches(group.name) || active.some((thread) => thread.groupId === group.id),
   )
-  const nothingFound = query !== '' && found.length === 0 && shownGroups.length === 0
+  const newPlaces = state.open.places.filter(
+    (place) => matches(place.name) && !state.groups.some((group) => isFor(group, place)),
+  )
+  const nothingFound = query !== '' && found.length === 0 && shownGroups.length === 0 && newPlaces.length === 0
 
   async function newThread(group: Group): Promise<boolean> {
     let id = ''
@@ -99,11 +102,25 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
             {needsYou.map((thread) => row(thread, true))}
           </Section>
         )}
+        {newPlaces.length > 0 && (
+          <Section name="Open now" count={newPlaces.length}>
+            {newPlaces.map((place) => (
+              <PlaceRow key={place.placeId ?? `file:${place.name}`} place={place} run={run} />
+            ))}
+          </Section>
+        )}
+        {state.open.unseen && (
+          <p className="muted studio-hint">
+            Studio is running, but Lemonade can't see a place. Open one, or in Studio turn on Assistant → … → Manage MCP
+            Servers → Enable Studio as MCP server.
+          </p>
+        )}
         {shownGroups.map((group) => (
           <GroupSection
             key={group.id}
             group={group}
             index={state.groups.indexOf(group)}
+            open={state.open.places.some((place) => isFor(group, place))}
             searching={query !== ''}
             onNewThread={() => newThread(group)}
             run={run}
@@ -135,9 +152,45 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
   )
 }
 
+/** Local files have no ID to go by, only their name. */
+function isFor(group: Group, place: Place): boolean {
+  if (group.placeId || place.placeId) return group.placeId === place.placeId
+  return group.name.toLowerCase() === place.name.toLowerCase()
+}
+
+/** An open place that has no group yet. */
+function PlaceRow({ place, run }: { place: Place; run: Run }) {
+  const [adding, setAdding] = useState(false)
+
+  async function add(): Promise<void> {
+    setAdding(true)
+    await run(() => window.lemonade.createGroup(place.name, null, place.placeId))
+    setAdding(false)
+  }
+
+  return (
+    <div className="row place">
+      <OpenDot />
+      <span className="truncate" title={place.name}>
+        {place.name}
+      </span>
+      <button className="text-button" aria-label={`Add ${place.name}`} disabled={adding} onClick={add}>
+        <Icon name="plus" />
+        Add
+      </button>
+    </div>
+  )
+}
+
+function OpenDot() {
+  return <span className="open-dot" role="img" aria-label="Open in Studio" title="Open in Studio" />
+}
+
 interface GroupProps {
   group: Group
   index: number
+  /** Whether its place is open in Studio. */
+  open: boolean
   /** Shows what was found even if the group is closed. */
   searching: boolean
   onNewThread: () => Promise<boolean>
@@ -145,9 +198,9 @@ interface GroupProps {
   children: ReactNode
 }
 
-function GroupSection({ group, index, searching, onNewThread, run, children }: GroupProps) {
-  const [open, setOpen] = useState(true)
-  const expanded = open || searching
+function GroupSection({ group, index, open, searching, onNewThread, run, children }: GroupProps) {
+  const [shown, setShown] = useState(true)
+  const expanded = shown || searching
 
   return (
     <section className="group" aria-label={group.name}>
@@ -156,12 +209,13 @@ function GroupSection({ group, index, searching, onNewThread, run, children }: G
         name={group.name}
         title={group.folder}
         expanded={expanded}
-        onClick={() => setOpen(!open)}
+        onClick={() => setShown(!shown)}
         onRename={(name) => run(() => window.lemonade.renameGroup(group.id, name))}
         label={
           <>
             <Badge name={group.name} index={index} />
             <span className="truncate">{group.name}</span>
+            {open && <OpenDot />}
             <Icon name="chevron" />
           </>
         }
@@ -171,7 +225,7 @@ function GroupSection({ group, index, searching, onNewThread, run, children }: G
           title="New thread"
           aria-label={`New thread in ${group.name}`}
           onClick={async () => {
-            if (await onNewThread()) setOpen(true)
+            if (await onNewThread()) setShown(true)
           }}
         >
           <Icon name="plus" />

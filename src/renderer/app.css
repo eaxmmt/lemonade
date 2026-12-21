@@ -12,6 +12,7 @@
   --text-3: #9ba2b0;
   --accent: #6ba3ff;
   --attention: #f0ca4d;
+  --open: #5fcf80;
   --error: #ff7870;
   --titlebar: 44px;
 }
@@ -91,6 +92,12 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 
 .group-header { color: var(--text-2); font-weight: 500; }
 .group-header:hover { color: var(--text); }
+
+.open-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--open); }
+.place { gap: 8px; padding: 0 2px 0 13px; }
+.place .text-button { margin-left: auto; }
+.place:last-child { margin-bottom: 10px; }
+.studio-hint { padding: 6px 8px 10px; }
 
 .card { height: 54px; margin-bottom: 2px; }
 .card .row-name { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }

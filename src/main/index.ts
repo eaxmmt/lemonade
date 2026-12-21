@@ -7,6 +7,7 @@ import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
 import { getBranch } from './git.ts'
 import { createInstaller, createSetup } from './setup.ts'
+import { watchPlaces } from './studio.ts'
 import { createTurns } from './turns.ts'
 
 let win: BrowserWindow | undefined
@@ -51,7 +52,7 @@ function showWindow(): void {
 const alerts = new Map<string, Notification | null>()
 
 /** Notifies once for each thread that starts needing an answer while you're not in Lemonade. */
-function alertNeedsYou({ threads, needsYou }: State): void {
+function alertNeedsYou({ threads, needsYou }: Pick<State, 'threads' | 'needsYou'>): void {
   for (const [threadId, alert] of alerts) {
     if (needsYou.includes(threadId)) continue
     alert?.close()
@@ -97,13 +98,16 @@ function start(): void {
     // Drafts come many times a second and never change who needs an answer.
     if (event.draft === undefined) alertNeedsYou(turns.getState())
   })
+  const places = watchPlaces(() => win?.webContents.send('places'))
+  app.on('will-quit', places.stop)
+  const getState = (): State => ({ ...turns.getState(), open: places.getOpen() })
   const countWorking = () => Object.keys(turns.getState().working).length
   function signOut(): Promise<void> {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
     return setup.signOut()
   }
 
-  const calls = { ...db, ...turns, ...setup, ...installer, signOut, chooseFolder, getBranch }
+  const calls = { ...db, ...turns, ...setup, ...installer, getState, signOut, chooseFolder, getBranch }
   for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }

@@ -43,6 +43,7 @@ export function App() {
       }),
     [],
   )
+  useEffect(() => window.lemonade.onPlaces(async () => setState(await window.lemonade.getState())), [])
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
   useEffect(() => window.lemonade.onOpenThread(select), [])
@@ -114,7 +115,7 @@ export function App() {
         {state && !inSettings && !thread && (
           <p className="empty">
             {state.groups.length === 0
-              ? 'Add a place or project in the sidebar to get started.'
+              ? 'Open a place in Studio, or add a project in the sidebar, to get started.'
               : 'Pick a thread, or start a new one.'}
           </p>
         )}

@@ -5,7 +5,7 @@ const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
   chooseFolder: () => ipcRenderer.invoke('chooseFolder'),
   getBranch: (folder) => ipcRenderer.invoke('getBranch', folder),
-  createGroup: (name, folder) => ipcRenderer.invoke('createGroup', name, folder),
+  createGroup: (name, folder, placeId) => ipcRenderer.invoke('createGroup', name, folder, placeId),
   renameGroup: (id, name) => ipcRenderer.invoke('renameGroup', id, name),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),
   renameThread: (id, title) => ipcRenderer.invoke('renameThread', id, title),
@@ -29,6 +29,11 @@ const api: Api = {
     const receive = (_event: IpcRendererEvent, event: TurnEvent) => listener(event)
     ipcRenderer.on('turn', receive)
     return () => ipcRenderer.off('turn', receive)
+  },
+  onPlaces: (listener) => {
+    const receive = () => listener()
+    ipcRenderer.on('places', receive)
+    return () => ipcRenderer.off('places', receive)
   },
   onOpenThread: (listener) => {
     const receive = (_event: IpcRendererEvent, threadId: string) => listener(threadId)

@@ -91,6 +91,7 @@ export interface State {
   working: Record<string, number>
   /** IDs of the working threads that are waiting for an approval. */
   needsYou: string[]
+  open: OpenPlaces
 }
 
 /** Whether Claude Code is installed and signed in. */
@@ -114,7 +115,7 @@ export interface Api {
   /** The branch checked out in a folder, if it's a Git checkout. */
   getBranch(folder: string): Promise<string | null>
   /** Without a folder, the group gets its own inside the Lemonade folder in the user's home folder. */
-  createGroup(name: string, folder: string | null): Promise<void>
+  createGroup(name: string, folder: string | null, placeId?: string | null): Promise<void>
   renameGroup(id: string, name: string): Promise<void>
   createThread(groupId: string): Promise<string>
   renameThread(id: string, title: string): Promise<void>
@@ -143,6 +144,8 @@ export interface Api {
   signOut(): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
+  /** Calls back when a place opens or closes. Returns the same. */
+  onPlaces(listener: () => void): () => void
   /** Calls back when a thread should be shown, as when its notification is clicked. Returns the same. */
   onOpenThread(listener: (threadId: string) => void): () => void
 }

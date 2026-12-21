@@ -69,16 +69,16 @@ export function openDb(file: string, defaultRoot: string) {
   return {
     close: () => sql.close(),
 
-    getState: (): Omit<State, 'working' | 'needsYou'> => ({
+    getState: (): Pick<State, 'groups' | 'threads'> => ({
       groups: groups(),
       threads: sql.prepare('SELECT * FROM threads ORDER BY rowid DESC').all() as unknown as Thread[],
     }),
 
-    createGroup(name: string, folder: string | null): void {
+    createGroup(name: string, folder: string | null, placeId: string | null = null): void {
       const title = required(name)
       sql
-        .prepare('INSERT INTO groups (id, name, folder) VALUES (?, ?, ?)')
-        .run(randomUUID(), title, folder ?? defaultFolder(title))
+        .prepare('INSERT INTO groups (id, name, folder, placeId) VALUES (?, ?, ?, ?)')
+        .run(randomUUID(), title, folder ?? defaultFolder(title), placeId)
     },
 
     renameGroup: (id: string, name: string) => update('UPDATE groups SET name = ? WHERE id = ?', required(name), id),

@@ -133,6 +133,16 @@ test('groups with the same name get separate default folders', () => {
   assert.deepEqual(folders, ['Obby', 'obby 2', 'Obby 3'])
 })
 
+test('a group keeps its place, and a place has one group', () => {
+  db.createGroup('Obby', null, '97732181471990')
+  restart()
+  assert.equal(firstGroup().placeId, '97732181471990')
+  assert.throws(() => db.createGroup('Obby again', null, '97732181471990'))
+  db.createGroup('Lobby', null)
+  db.createGroup('Shop', null)
+  assert.equal(db.getState().groups.length, 3)
+})
+
 test('bad input is refused instead of saved', () => {
   db.createGroup('Obby', null)
   const id = db.createThread(firstGroup().id)

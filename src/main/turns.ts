@@ -78,7 +78,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
 
   return {
     /** Replaces the database's own, which doesn't know what's working. */
-    getState: (): State => ({
+    getState: (): Omit<State, 'open'> => ({
       ...db.getState(),
       working: Object.fromEntries(started),
       needsYou: [...approvals].filter(([, waiting]) => waiting.length > 0).map(([threadId]) => threadId),
