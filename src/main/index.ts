@@ -1,6 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
+import iconFile from '../../resources/icon.png?asset'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
 import { getBranch } from './git.ts'
@@ -8,6 +9,8 @@ import { createInstaller, createSetup } from './setup.ts'
 import { createTurns } from './turns.ts'
 
 let win: BrowserWindow | undefined
+// Windows removes the icon if this is garbage collected.
+let tray: Tray | undefined
 
 function createWindow(): void {
   win = new BrowserWindow({
@@ -16,6 +19,7 @@ function createWindow(): void {
     minWidth: 720,
     minHeight: 480,
     show: false,
+    icon: iconFile,
     backgroundColor: '#0B0C0E',
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0B0C0E', symbolColor: '#B2B8C6', height: 43 },
@@ -34,6 +38,12 @@ function createWindow(): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
   else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
+}
+
+function showWindow(): void {
+  if (win?.isMinimized()) win.restore()
+  win?.show()
+  win?.focus()
 }
 
 async function chooseFolder(): Promise<string | null> {
@@ -55,8 +65,9 @@ function start(): void {
   const installer = createInstaller()
   app.on('will-quit', installer.cancelInstall)
   const turns = createTurns(db, runTurn, (event) => win?.webContents.send('turn', event))
+  const countWorking = () => Object.keys(turns.getState().working).length
   function signOut(): Promise<void> {
-    if (Object.keys(turns.getState().working).length > 0) throw new Error('Stop the working threads before signing out.')
+    if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
     return setup.signOut()
   }
 
@@ -65,13 +76,64 @@ function start(): void {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }
   createWindow()
+  createTray()
+  keepWorking(countWorking, turns.stopAll)
+}
+
+function createTray(): void {
+  tray = new Tray(nativeImage.createFromPath(iconFile).resize({ width: 32, quality: 'best' }))
+  tray.setToolTip('Lemonade')
+  tray.on('click', showWindow)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Open Lemonade', click: showWindow },
+      { label: 'Quit', click: () => app.quit() },
+    ]),
+  )
+}
+
+/** While threads are working, closing the window only hides it, and quitting asks first. */
+function keepWorking(countWorking: () => number, stopAll: () => Promise<void>): void {
+  let state: 'open' | 'asking' | 'quitting' = 'open'
+
+  win?.on('close', (event) => {
+    if (state === 'quitting' || countWorking() === 0) return
+    event.preventDefault()
+    win?.hide()
+  })
+
+  app.on('before-quit', (event) => {
+    if (state === 'quitting' || countWorking() === 0) return
+    event.preventDefault()
+    if (state === 'open') void askToQuit()
+  })
+
+  async function askToQuit(): Promise<void> {
+    state = 'asking'
+    const count = countWorking()
+    showWindow()
+    const { response } = await dialog.showMessageBox(win!, {
+      type: 'question',
+      message: count === 1 ? 'A thread is still working. Stop it and quit?' : `${count} threads are still working. Stop them and quit?`,
+      detail: 'What they wrote so far is saved, and you can carry on later.',
+      buttons: ['Stop and quit', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    if (response !== 0) {
+      state = 'open'
+      return
+    }
+    win?.hide()
+    await stopAll()
+    state = 'quitting'
+    app.quit()
+  }
 }
 
 if (app.requestSingleInstanceLock()) {
-  app.on('second-instance', () => {
-    if (win?.isMinimized()) win.restore()
-    win?.focus()
-  })
+  app.on('second-instance', showWindow)
   app.on('window-all-closed', () => app.quit())
   app.whenReady().then(start).catch((error: unknown) => {
     dialog.showErrorBox("Lemonade couldn't start", String(error))

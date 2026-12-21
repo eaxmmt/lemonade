@@ -13,6 +13,8 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
   const errors = new Map<string, string>()
   /** Stops each working thread's turn. */
   const stops = new Map<string, AbortController>()
+  /** The working threads' turns. Each resolves once it has saved everything. */
+  const running = new Set<Promise<void>>()
   /** What each working thread is waiting for the user to answer. */
   const approvals = new Map<string, (Approval & { answer: (answer: Answer) => void })[]>()
 
@@ -93,6 +95,12 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     /** Does nothing if the thread isn't working. */
     stopTurn: (threadId: string): void => stops.get(threadId)?.abort(),
 
+    /** Resolves once every turn has ended and saved what was written so far. */
+    async stopAll(): Promise<void> {
+      for (const stop of stops.values()) stop.abort()
+      await Promise.allSettled(running)
+    },
+
     /** Replaces the database's own, which doesn't know what's working. */
     setSettled(threadId: string, settled: boolean): void {
       if (settled && drafts.has(threadId)) throw new Error('Stop this thread before settling it.')
@@ -121,7 +129,9 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       setDraft(threadId, '')
       notify({ threadId })
       const permissions = db.getPermissions(threadId)
-      void work(threadId, { folder: group.folder, message, sessionId: thread.sessionId, permissions, model, effort })
+      const turn = work(threadId, { folder: group.folder, message, sessionId: thread.sessionId, permissions, model, effort })
+      running.add(turn)
+      void turn.finally(() => running.delete(turn))
     },
   }
 }

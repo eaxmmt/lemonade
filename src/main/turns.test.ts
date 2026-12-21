@@ -186,6 +186,25 @@ test('stopping ends only that turn, keeps its text and is not an error', async (
   assert.equal(started[2]!.turn.stop.aborted, false)
 })
 
+test('stopping everything waits until each thread has saved its text', async () => {
+  const [one, two] = [newThread(), newThread()]
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
+  started[0]!.turn.onDelta('Half a')
+  started[1]!.turn.onDelta('Half b')
+  let stopped = false
+  const stopping = turns.stopAll().then(() => (stopped = true))
+  assert.deepEqual(started.map(({ turn }) => turn.stop.aborted), [true, true])
+  started[0]!.fail(new Error('Interrupted'))
+  await settle()
+  assert.equal(stopped, false)
+  started[1]!.finish()
+  await stopping
+  assert.deepEqual(saved(one), [['user', 'One'], ['assistant', 'Half a']])
+  assert.deepEqual(saved(two), [['user', 'Two'], ['assistant', 'Half b']])
+  await turns.stopAll()
+})
+
 test('a working thread has to be stopped before it can be settled', async () => {
   const id = newThread()
   turns.sendMessage(id, 'Hello', settings)
