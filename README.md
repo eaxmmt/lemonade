@@ -2,15 +2,12 @@
 
 # Lemonade
 
-Lemonade is a lightweight Windows app for running coding agents side by side, built with Roblox development in mind. It puts a desktop interface on the agent CLIs you already use, Claude Code and Codex, and connects them to Roblox Studio and Blender without any MCP config to edit.
+Lemonade is an ADE for running coding agents side by side, suitable for all kinds of game development. Lemonade works with agents you already use, like claude code, codex, antigravity and many more. 
 
 Open two places in Studio, start a thread in each, and let both agents work at the same time. Each one can use Studio's tools only on its own place.
 
-> **Status:** early development (v0.1). It runs from source on Windows. There's no installer yet.
+> **Status:** early development (v0.1). 
 
-## The idea
-
-**The CLIs do the agent work, and Lemonade adds the convenience.** Models, sessions and sign-ins stay with Claude Code and Codex. Lemonade starts them, shows what they say, asks for your approval and keeps your threads organized. If a CLI already does something, Lemonade doesn't rebuild it.
 
 ## Features
 
@@ -55,27 +52,10 @@ Each thread has its own access level:
 
 ### Settings
 
-- Install, sign in to and sign out of Claude Code, Codex and Antigravity. Antigravity is there for its account and usage only; threads can't use it.
+- Install, sign in to and sign out of Claude Code, Codex, antigravity currently in the works. 
 - Hide account emails with streamer mode, which is on by default.
 - Choose light, dark or system colors, with the default or Citrus theme.
 
-## Getting started
-
-You need:
-
-- Windows (x64)
-- A recent [Node.js](https://nodejs.org) (developed on version 26) and [pnpm](https://pnpm.io)
-- An account for Claude Code or Codex. Lemonade can install the CLI and open its sign-in page.
-- Optional: Roblox Studio and Blender
-
-```sh
-git clone https://github.com/eaxmmt/lemonade.git
-cd lemonade
-pnpm install
-pnpm dev
-```
-
-The first run also downloads Electron and [uv](https://github.com/astral-sh/uv), which runs the Blender tools.
 
 ### Connect Roblox Studio
 
@@ -93,28 +73,12 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 - Groups without a folder of their own get one in `%USERPROFILE%\Lemonade`.
 - The CLIs keep their own sign-ins. Lemonade doesn't store your tokens.
 - Messages, and whatever the agent reads while working, go to the provider you picked through its CLI.
-
-## Development
-
-Lemonade is an Electron app written in TypeScript and React, with SQLite for storage.
-
-| Command | What it does |
-|---|---|
-| `pnpm dev` | Run the app and reload the interface as you edit |
-| `pnpm check` | Check types and run the tests |
-| `pnpm build` | Build into `out/` |
-| `pnpm start` | Build and run without the dev server |
-
-| Path | What's there |
-|---|---|
-| `src/main/` | Running agents, storage, and the Studio and Blender connections |
-| `src/preload/` | The bridge between the window and the main process |
-| `src/renderer/` | The interface |
-| `src/shared.ts` | Types used on both sides |
-| `scripts/` | Downloading uv and updating the price list |
+- Lemonade has 0 telemetry
 
 ## Credits
 
 Blender support uses [MCP for Blender](https://github.com/ahujasid/blender-mcp), a community project that Lemonade runs as a separate program.
 
 Lemonade is an independent project. It isn't affiliated with Roblox, Anthropic, OpenAI, Google or the Blender Foundation.
+
+Lemonade is heavily inspired by t3code. 
