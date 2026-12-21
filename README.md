@@ -48,8 +48,12 @@ Each thread has its own access level:
 
 - **Changes:** the edits each thread made to files and Studio scripts, shown as diffs. This doesn't need Git. Changes made by shell commands or by running Luau aren't listed.
 - **Vault:** browse an Obsidian vault, add notes to a message, and save screenshots to the vault. Only the notes you add are sent.
-- **Usage:** plan limits, plus tokens and estimated cost for the last 7, 30 or 90 days. It covers Codex, Claude Code and Antigravity on this PC, including use outside Lemonade.
 - **Integrations:** what's open in Studio and Blender, and which threads are working there.
+
+### Usage
+
+- See plan limits, plus tokens and estimated cost for the last 7, 30 or 90 days, in a small window of its own.
+- It covers Codex, Claude Code and Antigravity on this PC, including use outside Lemonade.
 
 ### Settings
 
@@ -65,7 +69,7 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 ### Connect Blender
 
 1. Install Blender with its regular installer, open it once, then close it.
-2. In Lemonade, open **Settings → Providers** and set up Blender under **Tools**. The first setup needs an internet connection.
+2. In Lemonade, open **Settings** and set up Blender under **Tools**. The first setup needs an internet connection.
 3. Open Blender. It appears in the side panel once it's connected.
 
 ## Your data

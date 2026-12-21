@@ -82,7 +82,7 @@ export function App() {
     setPanelOpen(!panelOpen)
   }
 
-  // Settings needs the room, and has the usage too.
+  // Settings needs the room.
   const showPanel = panelOpen && !inSettings
   const shownId = inSettings ? null : selectedId
   const thread = state?.threads.find((thread) => thread.id === shownId)

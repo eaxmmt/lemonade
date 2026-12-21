@@ -17,7 +17,6 @@ interface Props {
   working: boolean
   run: Run
   checkClaude: () => Promise<ClaudeStatus>
-  onUsage: () => void
 }
 
 /** Every agent on the left, with the picked one's account on the right. */
@@ -66,7 +65,7 @@ function Summary({ status, plan }: { status: AgentStatus | undefined; plan: stri
   )
 }
 
-function Details({ status, data, onUsage, ...props }: Props & { status: AgentStatus }) {
+function Details({ status, data, ...props }: Props & { status: AgentStatus }) {
   const { agent, state, path, version } = status
   const { report } = data
   const details = data.details[agent]
@@ -88,7 +87,7 @@ function Details({ status, data, onUsage, ...props }: Props & { status: AgentSta
         <Block
           title="Last 90 days"
           action={
-            <button className="outline-button" onClick={onUsage}>
+            <button className="outline-button" onClick={() => props.run(window.lemonade.openUsage)}>
               See usage
             </button>
           }
@@ -133,7 +132,7 @@ function Block({ title, action, children }: { title: string; action?: ReactNode;
   )
 }
 
-type AccountProps = Omit<Props, 'onUsage'> & { status: AgentStatus }
+type AccountProps = Props & { status: AgentStatus }
 
 function Account({ status, data, streamer, working, run, checkClaude }: AccountProps) {
   const { agent, state } = status

@@ -4,9 +4,7 @@ import { refreshAgents, useAgentData } from './agentData.ts'
 import { BlenderSetup } from './BlenderSetup.tsx'
 import { Icon } from './icons.tsx'
 import { Providers } from './Providers.tsx'
-import { Segmented } from './Segmented.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
-import { Usage } from './Usage.tsx'
 
 const STREAMER_KEY = 'streamerMode'
 
@@ -20,10 +18,9 @@ interface Props {
   onClose: () => void
 }
 
-/** The agents' accounts with the other settings below, or what the agents have used. */
+/** The agents' accounts, with the other settings below. */
 export function Settings({ working, blenderOpen, run, checkClaude, onClose }: Props) {
   const data = useAgentData(working)
-  const [tab, setTab] = useState<'providers' | 'usage'>('providers')
   // On until it's turned off, so an email never shows by surprise.
   const [streamer, setStreamer] = useState(() => localStorage.getItem(STREAMER_KEY) !== 'off')
 
@@ -36,20 +33,10 @@ export function Settings({ working, blenderOpen, run, checkClaude, onClose }: Pr
     <section className="settings" aria-label="Settings">
       <div>
         <header>
-          <Segmented
-            label="Settings page"
-            value={tab}
-            onChange={setTab}
-            options={[
-              ['providers', 'Providers'],
-              ['usage', 'Usage'],
-            ]}
-          />
-          {tab === 'providers' && (
-            <button className="switch" role="switch" aria-checked={streamer} title="Blurs account emails" onClick={toggleStreamer}>
-              Streamer mode <i />
-            </button>
-          )}
+          <h2>Providers</h2>
+          <button className="switch" role="switch" aria-checked={streamer} title="Blurs account emails" onClick={toggleStreamer}>
+            Streamer mode <i />
+          </button>
           <button className="text-button" disabled={data.checking} onClick={() => refreshAgents()}>
             <Icon name="refresh" /> {data.checking ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -57,24 +44,11 @@ export function Settings({ working, blenderOpen, run, checkClaude, onClose }: Pr
             <Icon name="close" />
           </button>
         </header>
-        {tab === 'usage' ? (
-          <Usage data={data} />
-        ) : (
-          <>
-            <Providers
-              data={data}
-              streamer={streamer}
-              working={working !== ''}
-              run={run}
-              checkClaude={checkClaude}
-              onUsage={() => setTab('usage')}
-            />
-            <h2>Tools</h2>
-            <BlenderSetup open={blenderOpen} run={run} />
-            <h2>Appearance</h2>
-            <ThemePicker run={run} />
-          </>
-        )}
+        <Providers data={data} streamer={streamer} working={working !== ''} run={run} checkClaude={checkClaude} />
+        <h2>Tools</h2>
+        <BlenderSetup open={blenderOpen} run={run} />
+        <h2>Appearance</h2>
+        <ThemePicker run={run} />
       </div>
     </section>
   )
