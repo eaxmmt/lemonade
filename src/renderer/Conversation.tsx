@@ -3,6 +3,7 @@ import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
 import { readImage } from './images.ts'
+import { Reply } from './Reply.tsx'
 import { SavedImage } from './SavedImage.tsx'
 
 interface Props {
@@ -78,19 +79,23 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
         }}
       >
         <div className="messages">
-          {messages.map((message) => (
-            <div key={message.id} className={`message ${message.role}`}>
-              {message.images.length > 0 && (
-                <div className="message-images">
-                  {message.images.map((id) => (
-                    <SavedImage key={id} id={id} />
-                  ))}
-                </div>
-              )}
-              {message.text && <p>{message.text}</p>}
-            </div>
-          ))}
-          {draft && <p className="message assistant">{draft}</p>}
+          {messages.map((message) =>
+            message.role === 'assistant' ? (
+              <Reply key={message.id} text={message.text} />
+            ) : (
+              <div key={message.id} className="message user">
+                {message.images.length > 0 && (
+                  <div className="message-images">
+                    {message.images.map((id) => (
+                      <SavedImage key={id} id={id} />
+                    ))}
+                  </div>
+                )}
+                {message.text && <p>{message.text}</p>}
+              </div>
+            ),
+          )}
+          {draft && <Reply text={draft} streaming />}
           {draft === '' && !approval && (
             <p className="muted" role="status">
               Working…

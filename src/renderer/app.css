@@ -31,7 +31,7 @@ button:disabled { opacity: 0.42; cursor: default; }
 :focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 .primary:focus-visible { outline-width: 2px; outline-offset: 2px; }
 
-::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
 
 .app { display: grid; grid-template-columns: 256px minmax(0, 1fr); height: 100vh; }
@@ -140,8 +140,26 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .conversation { flex: 1; min-height: 0; overflow-y: auto; }
 .messages { max-width: 808px; margin: 0 auto; padding: 24px 24px 32px; display: flex; flex-direction: column; gap: 20px; font-size: 14.5px; line-height: 1.6; }
 .messages .error { margin: 0; }
-.message { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.message.user { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 16px; background: var(--surface); }
+.message { overflow-wrap: anywhere; user-select: text; }
+.message.user { white-space: pre-wrap; align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 16px; background: var(--surface); }
+
+.assistant > * + * { margin-top: 12px; }
+.assistant :is(h1, h2, h3, h4, h5, h6) { padding: 0; margin-bottom: 0; font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: 0; text-align: left; white-space: normal; }
+.assistant h1 { font-size: 18px; }
+.assistant h2 { font-size: 16.5px; }
+.assistant > * + :is(h1, h2, h3, h4, h5, h6) { margin-top: 20px; }
+.assistant :is(ul, ol) { padding-left: 24px; }
+.assistant li + li, .assistant li > :is(ul, ol, p + p, pre) { margin-top: 4px; }
+.assistant a { color: var(--accent); }
+.assistant code { padding: 2px 5px; border-radius: 5px; background: var(--hover); font: 0.9em Consolas, monospace; }
+.assistant pre { padding: 12px 14px; overflow-x: auto; border-radius: 10px; background: var(--surface); }
+.assistant pre code { padding: 0; background: none; font-size: 13px; line-height: 1.5; tab-size: 4; }
+.assistant blockquote { padding-left: 12px; border-left: 2px solid var(--border-hover); color: var(--text-2); }
+.assistant hr { border: none; border-top: 1px solid var(--border); }
+.assistant .table { overflow-x: auto; }
+.assistant table { border-collapse: collapse; font-size: 13.5px; }
+.assistant :is(th, td) { padding: 6px 12px; border: 1px solid var(--border); text-align: left; }
+.assistant th { font-weight: 600; }
 
 .message-images { display: flex; flex-wrap: wrap; gap: 8px; }
 .message-images:not(:last-child) { margin-bottom: 8px; }
