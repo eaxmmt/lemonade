@@ -19,8 +19,20 @@
   --scrollbar: light-dark(rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.16));
   --shadow: light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.5));
   --lemon: light-dark(#b38600, #f0ca4d);
+  --rail: light-dark(#526684, #bfcee6);
   --titlebar: 44px;
 }
+
+:root[data-palette='citrus'] {
+  --sidebar: light-dark(#faf9f4, #191916);
+  --surface: light-dark(#fffef9, #23231f);
+  --selected: light-dark(#91600020, #ffda6324);
+  --rail: light-dark(#895700, #ffda63);
+  --lemon: var(--rail);
+  --accent: var(--rail);
+}
+[data-palette='citrus'] .card.selected .thread-title { color: var(--rail); }
+[data-palette='citrus'] .section-toggle:has(.icon-working) { color: light-dark(#175ea7, #85c4ff); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -85,7 +97,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .icon-button:hover, .text-button:hover { background: var(--hover); color: var(--text); }
 .primary { height: 28px; padding: 0 10px; border-radius: 6px; background: var(--text); color: var(--canvas); font-size: 12px; font-weight: 500; }
 
-.sidebar { container-type: inline-size; --rail: light-dark(#526684, #bfcee6); position: relative; width: min(var(--sidebar-width, 288px), 33vw); min-height: 0; display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--border); }
+.sidebar { container-type: inline-size; position: relative; width: min(var(--sidebar-width, 288px), 33vw); min-height: 0; display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--border); }
 .sidebar .titlebar { border-bottom: none; }
 .sidebar .lemon { width: 22px; height: 22px; }
 .search { display: flex; align-items: center; gap: 6px; padding: 6px 8px 12px 12px; color: var(--text-2); }
@@ -413,6 +425,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 }
 .provider-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tool { padding: 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.tool + .tool { margin-top: 8px; }
 .tool p:first-child { font-weight: 500; }
 .tool button { flex: none; }
 .email { overflow-wrap: anywhere; user-select: text; }

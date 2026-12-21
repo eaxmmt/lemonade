@@ -1,6 +1,6 @@
 interface Props<T> {
   label: string
-  value: T
+  value: T | undefined
   options: readonly (readonly [T, string])[]
   onChange: (value: T) => void
 }

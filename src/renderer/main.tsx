@@ -7,7 +7,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { restoreWidths } from './ResizeHandle.tsx'
+import { restorePalette } from './ThemePicker.tsx'
 
+restorePalette()
 restoreWidths()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

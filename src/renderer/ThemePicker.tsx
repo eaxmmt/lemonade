@@ -1,11 +1,28 @@
 import { useEffect, useState } from 'react'
 import type { Theme } from '../shared.ts'
+import { Segmented } from './Segmented.tsx'
 
-const THEMES: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+type Palette = 'default' | 'citrus'
+const PALETTE_KEY = 'palette'
+
+function savedPalette(): Palette {
+  return localStorage.getItem(PALETTE_KEY) === 'citrus' ? 'citrus' : 'default'
+}
+
+export function restorePalette(): void {
+  document.documentElement.dataset.palette = savedPalette()
+}
 
 export function ThemePicker({ run }: { run: (change: () => Promise<unknown>) => Promise<boolean> }) {
+  const [palette, setPalette] = useState(savedPalette)
   const [theme, setTheme] = useState<Theme>()
   useEffect(() => void run(async () => setTheme(await window.lemonade.getTheme())), [run])
+
+  function pickPalette(next: Palette): void {
+    localStorage.setItem(PALETTE_KEY, next)
+    document.documentElement.dataset.palette = next
+    setPalette(next)
+  }
 
   function pick(next: Theme): void {
     void run(async () => {
@@ -15,18 +32,28 @@ export function ThemePicker({ run }: { run: (change: () => Promise<unknown>) => 
   }
 
   return (
-    <div className="tool provider-row">
-      <div>
+    <>
+      <div className="tool provider-row">
         <p>Theme</p>
-        <p className="muted">System follows Windows.</p>
+        <Segmented<Palette>
+          label="Theme"
+          value={palette}
+          options={[['default', 'Default'], ['citrus', 'Citrus']]}
+          onChange={pickPalette}
+        />
       </div>
-      <div className="tabs" role="group" aria-label="Theme">
-        {(Object.keys(THEMES) as Theme[]).map((id) => (
-          <button key={id} aria-pressed={id === theme} onClick={() => pick(id)}>
-            {THEMES[id]}
-          </button>
-        ))}
+      <div className="tool provider-row">
+        <div>
+          <p>Color mode</p>
+          <p className="muted">System follows Windows.</p>
+        </div>
+        <Segmented<Theme>
+          label="Color mode"
+          value={theme}
+          options={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]}
+          onChange={pick}
+        />
       </div>
-    </div>
+    </>
   )
 }
