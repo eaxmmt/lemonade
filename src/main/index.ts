@@ -11,6 +11,7 @@ import { getBranch } from './git.ts'
 import { createHistory } from './history.ts'
 import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
+import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
 import { getLimits } from './usage.ts'
 
@@ -26,9 +27,9 @@ function createWindow(): void {
     minHeight: 480,
     show: false,
     icon: iconFile,
-    backgroundColor: '#0B0C0E',
+    backgroundColor: windowColors().color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0B0C0E', symbolColor: '#B2B8C6', height: 43 },
+    titleBarOverlay: { ...windowColors(), height: 43 },
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), sandbox: true },
   })
   win.once('ready-to-show', () => win?.show())
@@ -123,6 +124,7 @@ function start(): void {
     ...setup,
     ...installer,
     ...blenderSetup,
+    ...createTheme(path.join(app.getPath('userData'), 'theme'), () => win),
     getState,
     getLimits,
     getHistory: createHistory(),

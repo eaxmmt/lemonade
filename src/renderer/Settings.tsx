@@ -3,6 +3,7 @@ import type { ClaudeAccount } from '../shared.ts'
 import { BlenderSetup } from './BlenderSetup.tsx'
 import { ProviderIcon } from './icons.tsx'
 import { PROVIDERS, type Provider } from './models.ts'
+import { ThemePicker } from './ThemePicker.tsx'
 
 const STREAMER_KEY = 'streamerMode'
 
@@ -16,7 +17,7 @@ interface Props {
   onSignedOut: () => Promise<unknown>
 }
 
-/** Every provider on the left with the picked one's account on the right, and the other tools below. */
+/** Every provider on the left with the picked one's account on the right, and the other settings below. */
 export function Settings({ claude, working, blenderOpen, run, onSignedOut }: Props) {
   const [provider, setProvider] = useState<Provider>('claude')
   // On until it's turned off, so an email never shows by surprise.
@@ -100,6 +101,10 @@ export function Settings({ claude, working, blenderOpen, run, onSignedOut }: Pro
         <h2>Tools</h2>
       </header>
       <BlenderSetup open={blenderOpen} run={run} />
+      <header>
+        <h2>Appearance</h2>
+      </header>
+      <ThemePicker run={run} />
     </section>
   )
 }

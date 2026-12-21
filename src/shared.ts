@@ -162,6 +162,9 @@ export type BlenderStatus = 'missing' | 'notSetUp' | 'ready'
 /** A Claude plan, API billing through the Anthropic Console, or an organization's single sign-on. */
 export type SignInMethod = 'claudeai' | 'console' | 'sso'
 
+/** Light, dark, or whichever Windows uses. */
+export type Theme = 'system' | 'light' | 'dark'
+
 /** Everything the window can ask the main process to do. */
 export interface Api {
   getState(): Promise<State>
@@ -202,6 +205,8 @@ export interface Api {
   cancelSignIn(): Promise<void>
   /** Signs out everything on this PC that uses Claude Code. */
   signOut(): Promise<void>
+  getTheme(): Promise<Theme>
+  setTheme(theme: Theme): Promise<void>
   getBlender(): Promise<BlenderStatus>
   /** Adds Lemonade's tools to Blender, which has to be closed. */
   setUpBlender(): Promise<void>
