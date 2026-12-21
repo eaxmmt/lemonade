@@ -134,7 +134,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
             </Section>
           )}
           {(settled.length > 0 || dragged?.settledAt === null) && (
-            <Section name="Settled" count={settled.length}>
+            <Section name="Settled" count={settled.length} startsClosed searching={query !== ''}>
               {settled.slice(0, settledShown).map(row)}
               {settled.length > settledShown && (
                 <button className="show-more-threads" onClick={() => setSettledShown(settledShown + 25)}>
@@ -220,19 +220,23 @@ function GroupSection({ group, open, searching, onNewThread, run, children }: Gr
 interface SectionProps {
   name: 'Needs you' | 'Working' | 'Settled'
   count: number
+  startsClosed?: boolean
+  /** Shows what was found even if the section is closed. */
+  searching?: boolean
   children: ReactNode
 }
 
-function Section({ name, count, children }: SectionProps) {
-  const [open, setOpen] = useState(true)
+function Section({ name, count, startsClosed = false, searching = false, children }: SectionProps) {
+  const [open, setOpen] = useState(!startsClosed)
+  const expanded = open || searching
   return (
     <section aria-label={name} data-settled={name === 'Settled' || undefined}>
-      <button className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="section-toggle" aria-expanded={expanded} onClick={() => setOpen(!open)}>
         <Icon name="chevron" />
         <Icon name={name === 'Working' ? 'working' : name === 'Settled' ? 'check' : 'attention'} />
         {name} <span>{count}</span>
       </button>
-      {open && children}
+      {expanded && children}
     </section>
   )
 }
