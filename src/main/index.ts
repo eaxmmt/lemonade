@@ -1,5 +1,5 @@
 import { createVault } from './vault.ts'
-import { app, BrowserWindow, type BrowserWindowConstructorOptions, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
+import { app, BrowserWindow, type BrowserWindowConstructorOptions, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, session, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isBigNews, type Api, type BrowserAgent, type State, type TurnEvent, type UsageReport } from '../shared.ts'
@@ -172,6 +172,9 @@ function getUsage(days: number[]): Promise<UsageReport> {
 
 function start(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
+  // The pages need none, such as the camera or location. Electron would allow them all.
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
   // Not Documents: OneDrive often syncs it, and can lock files while agents work.
   const root = path.join(app.getPath('home'), 'Lemonade')
   const db = openDb(path.join(app.getPath('userData'), 'lemonade.db'), root)
