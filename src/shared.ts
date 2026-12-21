@@ -73,6 +73,14 @@ export interface State {
 /** Whether Claude Code is installed and signed in. */
 export type ClaudeStatus = 'missing' | 'signedOut' | 'ready'
 
+export interface ClaudeAccount {
+  status: ClaudeStatus
+  /** Null when Claude Code doesn't say, as with an API key. */
+  email: string | null
+  /** What pays for it, such as "Claude Pro". */
+  plan: string | null
+}
+
 /** A Claude plan, API billing through the Anthropic Console, or an organization's single sign-on. */
 export type SignInMethod = 'claudeai' | 'console' | 'sso'
 
@@ -94,7 +102,7 @@ export interface Api {
   /** Ends a working thread's turn, keeping what was written so far. */
   stopTurn(threadId: string): Promise<void>
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
-  getClaudeStatus(): Promise<ClaudeStatus>
+  getClaude(): Promise<ClaudeAccount>
   /** Resolves once installed or cancelled. */
   installClaude(): Promise<void>
   cancelInstall(): Promise<void>
@@ -107,6 +115,8 @@ export interface Api {
   openSignInPage(): Promise<void>
   sendSignInCode(code: string): Promise<void>
   cancelSignIn(): Promise<void>
+  /** Signs out everything on this PC that uses Claude Code. */
+  signOut(): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
 }

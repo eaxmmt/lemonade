@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ClaudeStatus, State } from '../shared.ts'
+import type { ClaudeAccount, ClaudeStatus, State } from '../shared.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { Icon } from './icons.tsx'
+import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
 const SELECTED_KEY = 'selectedThread'
@@ -10,7 +11,8 @@ const SELECTED_KEY = 'selectedThread'
 export function App() {
   const [state, setState] = useState<State>()
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(SELECTED_KEY))
-  const [claude, setClaude] = useState<ClaudeStatus>()
+  const [claude, setClaude] = useState<ClaudeAccount>()
+  const [inSettings, setInSettings] = useState(false)
   const [error, setError] = useState<string>()
 
   /** Runs one change, then shows what was saved. Resolves to false if it failed. */
@@ -27,9 +29,9 @@ export function App() {
   }, [])
 
   const checkClaude = useCallback(async (): Promise<ClaudeStatus> => {
-    const status = await window.lemonade.getClaudeStatus()
-    setClaude(status)
-    return status
+    const account = await window.lemonade.getClaude()
+    setClaude(account)
+    return account.status
   }, [])
 
   useEffect(() => void run(), [run])
@@ -46,16 +48,34 @@ export function App() {
   function select(id: string): void {
     localStorage.setItem(SELECTED_KEY, id)
     setSelectedId(id)
+    setInSettings(false)
   }
 
-  const thread = state?.threads.find((thread) => thread.id === selectedId)
+  function toggleSettings(): void {
+    setInSettings(!inSettings)
+    // The login may have changed outside Lemonade.
+    if (!inSettings) void run(checkClaude)
+  }
+
+  const shownId = inSettings ? null : selectedId
+  const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
   return (
     <div className="app">
-      {state && <Sidebar state={state} selectedId={selectedId} onSelect={select} run={run} />}
+      {state && (
+        <Sidebar
+          state={state}
+          selectedId={shownId}
+          inSettings={inSettings}
+          onSelect={select}
+          onSettings={toggleSettings}
+          run={run}
+        />
+      )}
       <main>
         <header className="titlebar">
+          {inSettings && <h1>Settings</h1>}
           {thread && group && (
             <>
               <h1>{thread.title}</h1>
@@ -77,11 +97,19 @@ export function App() {
             {error}
           </p>
         )}
-        {claude && claude !== 'ready' && <ClaudeSetup status={claude} run={run} check={checkClaude} />}
+        {claude && claude.status !== 'ready' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
+        {inSettings && state && (
+          <Settings
+            claude={claude}
+            working={Object.keys(state.working).length > 0}
+            run={run}
+            onSignedOut={checkClaude}
+          />
+        )}
         {thread && group && (
           <Conversation key={thread.id} threadId={thread.id} group={group} run={run} onFailed={checkClaude} />
         )}
-        {state && !thread && (
+        {state && !inSettings && !thread && (
           <p className="empty">
             {state.groups.length === 0
               ? 'Add a place or project in the sidebar to get started.'

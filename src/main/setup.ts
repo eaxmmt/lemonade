@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
-import type { ClaudeStatus, SignInMethod } from '../shared.ts'
+import type { ClaudeAccount, SignInMethod } from '../shared.ts'
 import { findClaude } from './claude.ts'
 
 /** How long Claude Code gets to answer a question about itself. */
@@ -71,6 +71,19 @@ export function findSignInPage(output: string): string | undefined {
   return undefined
 }
 
+/** What `claude auth status` says, as far as Lemonade uses it. */
+interface AuthStatus {
+  loggedIn?: boolean
+  authMethod?: string
+  email?: string
+  subscriptionType?: string
+}
+
+function describePlan({ authMethod, subscriptionType }: AuthStatus): string | null {
+  if (/api_?key/i.test(authMethod ?? '')) return 'API key'
+  return subscriptionType ? `Claude ${subscriptionType[0]!.toUpperCase()}${subscriptionType.slice(1)}` : null
+}
+
 /** Gets Claude Code installed and signed in. Claude Code keeps the login, so Lemonade never sees it. */
 export function createSetup(openUrl: (url: string) => Promise<void>, start = startClaude) {
   /** The sign-in that's waiting on the browser, and the page it's waiting for. */
@@ -81,22 +94,25 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
     signingIn = undefined
   }
 
-  /** Whether Claude Code says it's signed in, or null if it didn't say. */
-  async function askSignedIn(claude: ChildProcess): Promise<boolean | null> {
+  /** Asks Claude Code about its login. Resolves to nothing known if it didn't say, and null if it's missing. */
+  async function getStatus(): Promise<AuthStatus | null> {
+    const claude = start(['auth', 'status', '--json'])
+    if (!claude) return null
     try {
-      const { loggedIn } = JSON.parse((await finish(claude, ANSWER_TIME)).output)
-      return typeof loggedIn === 'boolean' ? loggedIn : null
+      const status: unknown = JSON.parse((await finish(claude, ANSWER_TIME)).output)
+      return typeof status === 'object' && status !== null ? status : {}
     } catch {
-      return null
+      return {}
     }
   }
 
   return {
-    async getClaudeStatus(): Promise<ClaudeStatus> {
-      const claude = start(['auth', 'status', '--json'])
-      if (!claude) return 'missing'
+    async getClaude(): Promise<ClaudeAccount> {
+      const status = await getStatus()
+      if (!status) return { status: 'missing', email: null, plan: null }
+      if (status.loggedIn === false) return { status: 'signedOut', email: null, plan: null }
       // Not knowing shouldn't get in the way. If something's wrong, the next message says what.
-      return (await askSignedIn(claude)) === false ? 'signedOut' : 'ready'
+      return { status: 'ready', email: status.email ?? null, plan: describePlan(status) }
     },
 
     /** Resolves once signed in or cancelled, and rejects if it failed. */
@@ -122,9 +138,8 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
         const { code, errors } = await finish(claude)
         if (signingIn !== attempt) return
         if (code !== 0) throw new Error(errors || "Claude Code couldn't sign in.")
-        const status = start(['auth', 'status', '--json'])
-        const signedIn = status && (await askSignedIn(status))
-        if (signingIn === attempt && !signedIn) throw new Error("Claude Code still isn't signed in. Try again.")
+        const status = await getStatus()
+        if (signingIn === attempt && !status?.loggedIn) throw new Error("Claude Code still isn't signed in. Try again.")
       } finally {
         if (signingIn === attempt) signingIn = undefined
       }
@@ -146,6 +161,16 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
     },
 
     cancelSignIn,
+
+    async signOut(): Promise<void> {
+      const claude = start(['auth', 'logout'])
+      if (!claude) throw new Error("Claude Code isn't installed.")
+      const { code, errors } = await finish(claude, ANSWER_TIME)
+      if (code !== 0) throw new Error(errors || "Claude Code couldn't sign out.")
+      if ((await getStatus())?.loggedIn) {
+        throw new Error('Claude Code is still signed in another way, such as an API key set on this PC.')
+      }
+    },
   }
 }
 

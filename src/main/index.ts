@@ -55,8 +55,13 @@ function start(): void {
   const installer = createInstaller()
   app.on('will-quit', installer.cancelInstall)
   const turns = createTurns(db, runTurn, (event) => win?.webContents.send('turn', event))
+  function signOut(): Promise<void> {
+    if (Object.keys(turns.getState().working).length > 0) throw new Error('Stop the working threads before signing out.')
+    return setup.signOut()
+  }
 
-  for (const [name, call] of Object.entries({ ...db, ...turns, ...setup, ...installer, chooseFolder, getBranch })) {
+  const calls = { ...db, ...turns, ...setup, ...installer, signOut, chooseFolder, getBranch }
+  for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }
   createWindow()

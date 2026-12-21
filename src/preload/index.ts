@@ -15,13 +15,14 @@ const api: Api = {
   stopTurn: (threadId) => ipcRenderer.invoke('stopTurn', threadId),
   answerApproval: (threadId, approvalId, answer) =>
     ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),
-  getClaudeStatus: () => ipcRenderer.invoke('getClaudeStatus'),
+  getClaude: () => ipcRenderer.invoke('getClaude'),
   installClaude: () => ipcRenderer.invoke('installClaude'),
   cancelInstall: () => ipcRenderer.invoke('cancelInstall'),
   signIn: (method, inTerminal) => ipcRenderer.invoke('signIn', method, inTerminal),
   openSignInPage: () => ipcRenderer.invoke('openSignInPage'),
   sendSignInCode: (code) => ipcRenderer.invoke('sendSignInCode', code),
   cancelSignIn: () => ipcRenderer.invoke('cancelSignIn'),
+  signOut: () => ipcRenderer.invoke('signOut'),
   onTurn: (listener) => {
     const receive = (_event: IpcRendererEvent, event: TurnEvent) => listener(event)
     ipcRenderer.on('turn', receive)

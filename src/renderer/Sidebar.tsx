@@ -10,12 +10,15 @@ type Run = (change: () => Promise<unknown>) => Promise<boolean>
 interface Props {
   state: State
   selectedId: string | null
+  inSettings: boolean
   onSelect: (threadId: string) => void
+  /** Opens or closes the settings. */
+  onSettings: () => void
   run: Run
 }
 
 /** Each group's active threads, then every group's working and settled ones. */
-export function Sidebar({ state, selectedId, onSelect, run }: Props) {
+export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
@@ -70,7 +73,7 @@ export function Sidebar({ state, selectedId, onSelect, run }: Props) {
       <header className="titlebar">
         <Lemon />
         <span className="brand">Lemonade</span>
-        <button className="icon-button" title="Settings aren't available yet" aria-label="Settings" disabled>
+        <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={inSettings} onClick={onSettings}>
           <Icon name="gear" />
         </button>
       </header>

@@ -32,12 +32,31 @@ async function untilOpened(setup: ReturnType<typeof setupWith>): Promise<void> {
 }
 
 test('Claude is missing, signed out or ready', async () => {
-  assert.equal(await createSetup(async () => {}, () => null).getClaudeStatus(), 'missing')
+  const nobody = { email: null, plan: null }
+  assert.deepEqual(await createSetup(async () => {}, () => null).getClaude(), { status: 'missing', ...nobody })
   // Claude Code also exits with 1 when signed out.
   const signedOut = setupWith(`console.log('{"loggedIn": false}'); process.exitCode = 1`)
-  assert.equal(await signedOut.getClaudeStatus(), 'signedOut')
-  assert.equal(await setupWith(`console.log('{"loggedIn": true}')`).getClaudeStatus(), 'ready')
-  assert.equal(await setupWith(`console.log('unknown command')`).getClaudeStatus(), 'ready')
+  assert.deepEqual(await signedOut.getClaude(), { status: 'signedOut', ...nobody })
+  assert.deepEqual(await setupWith(`console.log('unknown command')`).getClaude(), { status: 'ready', ...nobody })
+})
+
+test('the account says who is signed in and on which plan', async () => {
+  const account = (status: object) => setupWith(`console.log('${JSON.stringify({ loggedIn: true, ...status })}')`).getClaude()
+  assert.deepEqual(await account({ authMethod: 'claude.ai', email: 'a@example.com', subscriptionType: 'pro' }), {
+    status: 'ready',
+    email: 'a@example.com',
+    plan: 'Claude Pro',
+  })
+  assert.deepEqual(await account({ authMethod: 'api_key' }), { status: 'ready', email: null, plan: 'API key' })
+})
+
+test('signing out has to leave Claude Code signed out', async () => {
+  const logout = (loggedIn: boolean, code = 0) => `
+    if (process.argv.includes('status')) console.log('{"loggedIn": ${loggedIn}}')
+    else process.exitCode = ${code}`
+  await setupWith(logout(false)).signOut()
+  await assert.rejects(setupWith(logout(true)).signOut(), /signed in another way/)
+  await assert.rejects(setupWith(logout(true, 1)).signOut(), /couldn't sign out/)
 })
 
 test('only a whole link to an Anthropic page is a sign-in page', () => {
