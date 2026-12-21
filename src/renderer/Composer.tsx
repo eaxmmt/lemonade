@@ -1,6 +1,5 @@
-import { useBranch } from './useBranch.ts'
 import { notesFor, removeNotes, subscribeNotes, withNotes } from './notes.ts'
-import { useSyncExternalStore, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import { useSyncExternalStore, useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import type { Access, ModelSettings, Thread } from '../shared.ts'
 import { AccessPicker } from './AccessPicker.tsx'
 import { Icon } from './icons.tsx'
@@ -37,10 +36,26 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   const [picked, setChoice] = useState(() => loadChoice(only))
   // The thread may have been tied to its provider after another was picked.
   const choice = only === null || picked.model.provider === only ? picked : loadChoice(only)
-  const branch = useBranch(folder, working)
+  const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
 
   const ready = !working && !sending && (text.trim() !== '' || images.length > 0 || notes.length > 0)
+
+  // Agents and other apps can switch branches, so look again after each turn and on coming back.
+  useEffect(() => {
+    let closed = false
+    const load = async () => {
+      // Not worth an error. It's only shown.
+      const found = await window.lemonade.getBranch(folder).catch(() => null)
+      if (!closed) setBranch(found)
+    }
+    void load()
+    window.addEventListener('focus', load)
+    return () => {
+      closed = true
+      window.removeEventListener('focus', load)
+    }
+  }, [folder, working])
 
   function change(value: string): void {
     unsent.set(threadId, value)

@@ -1,8 +1,7 @@
 import { useEffect, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
-import { Icon, Lemon } from './icons.tsx'
-import { useBranch } from './useBranch.ts'
+import { Icon, Lemon, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { ResizeHandle } from './ResizeHandle.tsx'
@@ -128,12 +127,10 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
     },
   }
 
-  const row = (thread: Thread, showGroup: boolean, branch: string | null = null) => (
+  const row = (thread: Thread, showGroup: boolean) => (
     <ThreadRow
       key={thread.id}
       thread={thread}
-      branch={branch}
-      dragging={dragged?.id === thread.id}
       group={showGroup ? groups.get(thread.groupId) : undefined}
       workingSince={state.working[thread.id]}
       usedStudio={state.usingStudio.includes(thread.id)}
@@ -190,14 +187,13 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
             key={group.id}
             group={group}
             open={state.open.places.some((place) => isFor(group, place))}
-            working={found.some((thread) => thread.groupId === group.id && isWorking(thread))}
             searching={query !== ''}
             onNewThread={() => newThread(() => group.id)}
             dropLast={drop === 'last' && dragged?.groupId === group.id}
             dropTarget={dropInGroup(group)}
             run={run}
           >
-            {(branch) => active.filter((thread) => thread.groupId === group.id).map((thread) => row(thread, false, branch))}
+            {active.filter((thread) => thread.groupId === group.id).map((thread) => row(thread, false))}
           </GroupSection>
         ))}
         {nothingFound && <p className="muted no-matches">No matches</p>}
@@ -241,19 +237,17 @@ interface GroupProps {
   /** Whether its place is open in Studio. */
   open: boolean
   /** Shows what was found even if the group is closed. */
-  working: boolean
   searching: boolean
   onNewThread: () => Promise<boolean>
   /** Whether a dragged thread would go last. */
   dropLast: boolean
   dropTarget: DropTarget
   run: Run
-  children: (branch: string | null) => ReactNode
+  children: ReactNode
 }
 
-function GroupSection({ group, open, working, searching, onNewThread, dropLast, dropTarget, run, children }: GroupProps) {
+function GroupSection({ group, open, searching, onNewThread, dropLast, dropTarget, run, children }: GroupProps) {
   const [shown, setShown] = useState(true)
-  const branch = useBranch(group.folder, working)
   const expanded = shown || searching
 
   return (
@@ -299,7 +293,7 @@ function GroupSection({ group, open, working, searching, onNewThread, dropLast, 
           <Icon name="plus" />
         </button>
       </EditableName>
-      {expanded && children(branch)}
+      {expanded && children}
     </section>
   )
 }
@@ -336,8 +330,6 @@ function RobloxMark() {
 }
 
 interface RowProps {
-  branch: string | null
-  dragging: boolean
   thread: Thread
   /** Set outside the group's own section, to say where the thread belongs. */
   group: Group | undefined
@@ -355,10 +347,8 @@ interface RowProps {
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ branch, dragging, thread, group, workingSince, usedStudio, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
+function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
   const settled = thread.settledAt !== null
-  const draft = !settled && workingSince === undefined && thread.sessionId === null && thread.title === 'New thread'
-  const context = group?.name ?? branch ?? PROVIDERS[thread.cli]
   const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
   const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
 
@@ -366,15 +356,10 @@ function ThreadRow({ branch, dragging, thread, group, workingSince, usedStudio, 
     <div
       className={`row ${settled ? 'settled' : 'card'}${selected ? ' selected' : ''}${dropBefore ? ' drop-before' : ''}`}
       data-thread={thread.id}
-      data-dragging={dragging || undefined}
       // Working threads are only in the list of what's working, which has its own order.
       draggable={workingSince === undefined}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move'
-        // Chromium snapshots the row before the next paint.
-        const row = event.currentTarget
-        row.classList.add('drag-preview')
-        requestAnimationFrame(() => row.classList.remove('drag-preview'))
         onDragStart()
       }}
       onDragEnd={onDragEnd}
@@ -392,17 +377,26 @@ function ThreadRow({ branch, dragging, thread, group, workingSince, usedStudio, 
           </>
         ) : (
           <>
-            <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]} />
+            <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
+              <ProviderIcon provider={thread.cli} />
+            </span>
             <span className="card-copy">
               {title}
-              <span className={group && usedStudio ? 'card-group studio' : 'card-group'}>
-                {group && usedStudio && <RobloxMark />}
-                <span className="truncate">{context}</span>
-                {group && usedStudio && <span className="studio-used">&middot; Used Studio</span>}
-                {(workingSince ?? thread.activeAt) !== null && <span>&middot; {age(workingSince ?? thread.activeAt)}</span>}
-              </span>
+              {group && (
+                <span className={usedStudio ? 'card-group studio' : 'card-group'}>
+                  {usedStudio && <RobloxMark />}
+                  <span className="truncate">{group.name}</span>
+                  {usedStudio && <span>&middot; Used Studio</span>}
+                </span>
+              )}
             </span>
-            {needsYou ? <span className="time needs-you">Approval</span> : draft && <span className="draft">Draft</span>}
+            {needsYou ? (
+              <span className="time needs-you">Approval</span>
+            ) : workingSince === undefined ? (
+              time
+            ) : (
+              <span className="time">{age(workingSince)}</span>
+            )}
           </>
         )}
       </button>
