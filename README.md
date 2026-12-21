@@ -47,6 +47,8 @@ Each thread has its own access level:
 
 ### Side panel
 
+Split the panel to see two of these at once, such as the changes and what's connected.
+
 - **Changes:** the edits each thread made to files and Studio scripts, shown as diffs. This doesn't need Git. Changes made by shell commands or by running Luau aren't listed.
 - **Vault:** browse an Obsidian vault in its own folders, add notes to a message, and save screenshots to the vault. Only the notes you add are sent.
 - **Connections:** what's open in Studio and Blender, and which threads are working there.
