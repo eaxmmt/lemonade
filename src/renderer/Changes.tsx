@@ -5,29 +5,30 @@ import { Icon } from './icons.tsx'
 interface Props {
   threadId: string
   group: Group
-  run: (change: () => Promise<unknown>) => Promise<boolean>
+  /** Loads what changed by itself, and leaves an error that's shown alone. */
+  load: (read: () => Promise<unknown>) => void
 }
 
 /** What one thread's agent edited, by file. Give it the thread's ID as its key. */
-export function Changes({ threadId, group, run }: Props) {
+export function Changes({ threadId, group, load }: Props) {
   const [changes, setChanges] = useState<Change[]>([])
 
   useEffect(() => {
     let closed = false
-    const load = () =>
-      run(async () => {
+    const show = () =>
+      load(async () => {
         const loaded = await window.lemonade.getChanges(threadId)
         if (!closed) setChanges(loaded)
       })
     const stop = window.lemonade.onTurn((event) => {
-      if (event.threadId === threadId && isBigNews(event)) void load()
+      if (event.threadId === threadId && isBigNews(event)) show()
     })
-    void load()
+    show()
     return () => {
       closed = true
       stop()
     }
-  }, [threadId, run])
+  }, [threadId, load])
 
   const files = Map.groupBy(changes, ({ file }) => file)
   return (

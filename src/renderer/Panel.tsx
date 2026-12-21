@@ -14,6 +14,7 @@ interface Props {
   thread: Thread | undefined
   group: Group | undefined
   run: Run
+  load: (read: () => Promise<unknown>) => void
   onSelect: (threadId: string) => void
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
 }
@@ -23,7 +24,7 @@ const TABS = { changes: 'Changes', vault: 'Vault', integrations: 'Integrations' 
 type Tab = keyof typeof TABS
 
 /** The right side of the window, for what's going on around the threads. */
-export function Panel({ state, thread, group, run, onSelect, onNewThread }: Props) {
+export function Panel({ state, thread, group, run, load, onSelect, onNewThread }: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     const saved = localStorage.getItem(TAB_KEY)
     return saved === 'vault' || saved === 'integrations' ? saved : 'changes'
@@ -50,7 +51,7 @@ export function Panel({ state, thread, group, run, onSelect, onNewThread }: Prop
         {tab === 'vault' && <Vault threadId={thread?.id} run={run} />}
         {tab === 'changes' &&
           (thread && group ? (
-            <Changes key={thread.id} threadId={thread.id} group={group} run={run} />
+            <Changes key={thread.id} threadId={thread.id} group={group} load={load} />
           ) : (
             <p className="muted">Pick a thread to see what it changed.</p>
           ))}

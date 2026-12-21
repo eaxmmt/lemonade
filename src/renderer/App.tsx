@@ -32,10 +32,9 @@ export function App() {
     }
   }, [])
 
-  /** Shows what changed by itself. It leaves an error that's shown alone, because it's about something else. */
-  const refresh = useCallback(() => {
-    window.lemonade.getState().then(setState, (cause: unknown) => setError(describeError(cause)))
-  }, [])
+  /** Loads what changed by itself. It leaves an error that's shown alone, because it's about something else. */
+  const load = useCallback((read: () => Promise<unknown>) => void read().catch((cause: unknown) => setError(describeError(cause))), [])
+  const refresh = useCallback(() => load(async () => setState(await window.lemonade.getState())), [load])
 
   const checkClaude = useCallback(async (): Promise<ClaudeStatus> => {
     const account = await window.lemonade.getClaude()
@@ -61,6 +60,7 @@ export function App() {
     localStorage.setItem(SELECTED_KEY, id)
     setSelectedId(id)
     setInSettings(false)
+    setError(undefined)
   }
 
   /** Makes a thread, and shows it. */
@@ -76,6 +76,7 @@ export function App() {
 
   function toggleSettings(): void {
     setInSettings(!inSettings)
+    setError(undefined)
     // The login may have changed outside Lemonade.
     if (!inSettings) void run(checkClaude)
   }
@@ -155,7 +156,7 @@ export function App() {
           />
         )}
         {thread && group && (
-          <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} run={run} onFailed={checkClaude} />
+          <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} run={run} load={load} onFailed={checkClaude} />
         )}
         {state && !inSettings && !thread && (
           <p className="empty">
@@ -165,7 +166,7 @@ export function App() {
           </p>
         )}
       </main>
-      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} onSelect={select} onNewThread={startThread} />}
+      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} load={load} onSelect={select} onNewThread={startThread} />}
     </div>
   )
 }

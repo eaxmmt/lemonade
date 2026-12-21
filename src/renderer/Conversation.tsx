@@ -16,6 +16,8 @@ interface Props {
   /** The thread it was handed off from. */
   continues: Thread | undefined
   run: (change: () => Promise<unknown>) => Promise<boolean>
+  /** Loads what changed by itself, and leaves an error that's shown alone. */
+  load: (read: () => Promise<unknown>) => void
   /** The last turn failed, perhaps because Claude is signed out. */
   onFailed: () => Promise<unknown>
 }
@@ -27,7 +29,7 @@ function withStep(steps: Step[], step: Step): Step[] {
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ thread, group, continues, run, onFailed }: Props) {
+export function Conversation({ thread, group, continues, run, load, onFailed }: Props) {
   const threadId = thread.id
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
@@ -36,29 +38,29 @@ export function Conversation({ thread, group, continues, run, onFailed }: Props)
 
   useEffect(() => {
     let closed = false
-    const load = () =>
-      run(async () => {
+    const show = () =>
+      load(async () => {
         const loaded = await window.lemonade.getConversation(threadId)
         if (!closed) setConversation(loaded)
       })
     const stop = window.lemonade.onTurn((event) => {
       if (event.threadId !== threadId) return
       const { draft, step } = event
-      if (isBigNews(event)) void load()
+      if (isBigNews(event)) show()
       else if (step) setConversation((current) => current && { ...current, steps: withStep(current.steps, step) })
       else if (draft !== undefined) setConversation((current) => current && { ...current, draft })
     })
-    void load()
+    show()
     return () => {
       closed = true
       stop()
     }
-  }, [threadId, run])
+  }, [threadId, load])
 
   const failed = Boolean(conversation?.error)
   useEffect(() => {
-    if (failed) void run(onFailed)
-  }, [failed, run, onFailed])
+    if (failed) load(onFailed)
+  }, [failed, load, onFailed])
 
   useLayoutEffect(() => {
     if (atBottom.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
