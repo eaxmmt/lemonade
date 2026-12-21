@@ -36,6 +36,12 @@ export function createTurns(
   /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
   let blenderUser: string | undefined
 
+  // From before threads got titles by themselves.
+  for (const { id, title } of db.getState().threads) {
+    const first = title === NEW_THREAD ? db.getMessages(id)[0] : undefined
+    if (first) db.renameThread(id, titleFrom(first.text))
+  }
+
   function setDraft(threadId: string, draft: string): void {
     drafts.set(threadId, draft)
     notify({ threadId, draft })

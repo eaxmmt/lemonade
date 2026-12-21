@@ -75,6 +75,15 @@ test('a thread is named after its first message, then by its CLI, but never over
   assert.equal(title(renamed), 'Shop')
 })
 
+test('older threads without a title get one from their first message', () => {
+  const [used, empty] = [newThread(), newThread()]
+  db.addMessage(used, 'user', 'Build a lobby')
+  db.addMessage(used, 'assistant', 'Done')
+  createTurns(db, async () => {}, () => {}, () => [], () => false)
+  const titles = Object.fromEntries(db.getState().threads.map(({ id, title }) => [id, title]))
+  assert.deepEqual([titles[used], titles[empty]], ['Build a lobby', 'New thread'])
+})
+
 test('a long first message is cut after a whole word', () => {
   assert.equal(titleFrom('Make the lobby bigger and add twelve spawn points around the fountain'), 'Make the lobby bigger and add twelve spawn points around…')
   assert.equal(titleFrom('x'.repeat(70)), `${'x'.repeat(60)}…`)
