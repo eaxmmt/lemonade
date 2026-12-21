@@ -124,6 +124,15 @@ test('full access never asks, but keeps to its own place', async () => {
   assert.equal(await thread('allow', { access: 'full', blender: false }).use('blender', 'look', {}), 'decline')
 })
 
+test('looking at a file with Blender asks every time', async () => {
+  const { use, asked, saved } = thread('always')
+  assert.equal(await use('blender', 'look', {}), 'accept')
+  assert.equal(asked.length, 0)
+  for (let time = 0; time < 2; time++) assert.equal(await use('blender', 'look', { image: 'D:/a.png' }), 'accept')
+  assert.deepEqual([asked.length, asked[0]!.always, saved.length], [2, null, 0])
+  assert.equal(await thread('deny').use('blender', 'look', { image: 'D:/a.png' }), 'decline')
+})
+
 test("auto allows edits in the folder and what the reviewer allows, and asks about the rest", async () => {
   const safe = thread('deny', { access: 'auto', safe: true })
   assert.equal(await safe.run(powershell('npm test')), 'accept')

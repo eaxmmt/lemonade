@@ -1,7 +1,7 @@
 import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { Access, Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
 import { findAgent } from './agents.ts'
-import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
+import { blenderRefusal, blenderTools, HIDDEN, isSceneLook, LOOK } from './blender.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
@@ -147,7 +147,9 @@ export function refuse(turn: Pick<Turn, 'getPlace' | 'takeBlender' | 'onStudio'>
   return async (event) => {
     if (event.hook_event_name !== 'PreToolUse') return {}
     const reason = checkTool(turn, event.tool_name, event.tool_input)
-    if (reason === null) return {}
+    if (reason === null) {
+      return isSceneLook(event.tool_name, event.tool_input) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } } : {}
+    }
     return {
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
     }
@@ -228,7 +230,8 @@ function covers(update: PermissionUpdate): string | null {
 export function askUser(turn: Pick<Turn, 'getPlace' | 'onApproval' | 'onPermission'>): CanUseTool {
   return async (tool, input, { title, displayName, signal, suggestions = [], suppressAlwaysAllowRule }) => {
     const covered = suggestions.map(covers)
-    const always = suppressAlwaysAllowRule || covered.includes(null) ? null : covered.join(', ') || null
+    // Always allowing one file would allow every other.
+    const always = suppressAlwaysAllowRule || tool === LOOK || covered.includes(null) ? null : covered.join(', ') || null
     const answer = await turn.onApproval(
       { title: title ?? `Claude wants to use ${displayName ?? tool}`, detail: describe(tool, input), always },
       signal,

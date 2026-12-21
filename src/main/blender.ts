@@ -32,6 +32,14 @@ const PREFIX = `mcp__${BLENDER_SERVER}__`
 /** Only for telemetry, which is off. */
 export const HIDDEN = ['disable_telemetry', 'record_trajectory_feedback'].map((name) => PREFIX + name)
 
+export const LOOK = PREFIX + 'look'
+
+/** Whether a call only looks at the scene or its render, so it needn't ask. Any other image can be a file from anywhere on the PC or network. */
+export function isSceneLook(tool: string, input: unknown): boolean {
+  const image = (input as { image?: unknown } | null | undefined)?.image ?? null
+  return tool === LOOK && (image === null || image === 'Render Result')
+}
+
 /** Why a thread may not use a tool, or null if it may. `take` keeps Blender for the thread, unless another has it. */
 export function blenderRefusal(tool: string, take: () => boolean): string | null {
   if (!tool.startsWith(PREFIX) || take()) return null
@@ -44,7 +52,8 @@ export function blenderTools(open: boolean, folder: string): AppTools | null {
   return {
     // Safe mode refuses scripts that reach past Blender, such as to run programs. They can still import and export.
     servers: { [BLENDER_SERVER]: { command: findUv(), args: SERVER_ARGS, env: { ...SERVER_ENV, BLENDER_MCP_SAFE_MODE: '1' } } },
-    reading: ['get_scene_info', 'look', 'search_assets'].map((name) => PREFIX + name),
+    // Not `look`, which can open files: see `isSceneLook`. Not `search_assets`, which sends its query to other sites.
+    reading: [PREFIX + 'get_scene_info'],
     about:
       `Blender is open too. When asked for a 3D model, make it with the ${BLENDER_SERVER} tools. ` +
       "The scene may hold the user's own work, so don't delete or change what you didn't make, unless asked to. " +

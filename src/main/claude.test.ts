@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import type { Answer } from '../shared.ts'
-import { askUser, contextOptions, permissionOptions, readTurn, inParts } from './claude.ts'
+import { askUser, contextOptions, permissionOptions, readTurn, refuse, inParts } from './claude.ts'
 
 /** How full the context is. */
 let getContext = async () => 9.4
@@ -160,6 +160,18 @@ test('approvals show exactly what would happen, and only Allow lets it', async (
   // Its place closed while the user was deciding.
   assert.equal((await ask('allow', `${studio}execute_luau`, { code: 'x', studio_id: 'a' }))[0], 'deny')
   assert.deepEqual(await ask('deny', 'mcp__studio__run', { code: 'x' }), ['deny', '{\n  "code": "x"\n}'])
+})
+
+test('Claude looks at the scene without asking, but not at files, and not while another thread has Blender', async () => {
+  const decide = async (tool_input: object, free = true) => {
+    const hook = refuse({ getPlace: () => null, takeBlender: () => free, onStudio: () => {} })
+    const event = { hook_event_name: 'PreToolUse', tool_name: 'mcp__blender__look', tool_input } as unknown as Parameters<typeof hook>[0]
+    const { hookSpecificOutput: output } = (await hook(event, undefined, { signal: new AbortController().signal })) as { hookSpecificOutput?: { permissionDecision?: string } }
+    return output?.permissionDecision
+  }
+  assert.equal(await decide({ mode: 'camera' }), 'allow')
+  assert.equal(await decide({ image: 'D:/a.png' }), undefined)
+  assert.equal(await decide({}, false), 'deny')
 })
 
 /** Answers one request with "always", and returns what was offered, allowed now, and kept for later turns. */

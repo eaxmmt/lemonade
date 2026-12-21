@@ -6,6 +6,7 @@ import { after, test } from 'node:test'
 import type { Access, Answer, Approval, Change, Place } from '../shared.ts'
 import { answerPermissions, findStarters, runAntigravityTurn, type openAntigravity } from './antigravityTurn.ts'
 import type { Turn } from './claude.ts'
+import { blenderTools } from './blender.ts'
 import { robloxTools } from './roblox.ts'
 import type { StepReport } from './steps.ts'
 
@@ -22,7 +23,7 @@ function thread(answer: Answer, { permissions = [] as string[], access = 'ask' a
   const refused = new Map<string, string>()
   const reply = answerPermissions(
     { folder: 'C:\\obby', access, skills: { folder: 'C:\\skills', about: '' }, getPlace: () => obby, takeBlender: () => true, onStudio: () => {}, permissions, onApproval: async (request) => (asked.push(request), answer), onPermission: (permission) => saved.push(permission) },
-    [robloxTools(obby)!],
+    [robloxTools(obby)!, blenderTools(true, 'C:\\obby')!],
     refused,
     () => 'C:\\notes\\session',
   )
@@ -51,6 +52,14 @@ test('commands and edits ask, except plain reads and what is always allowed', as
   assert.equal(await next.use('read_file', { Path: 'C:\\skills\\a\\SKILL.md' }), true)
   assert.equal(await next.use('write_file', { Path: 'C:\\skills\\a\\SKILL.md', Content: '' }), false)
   assert.equal(await next.use('something_new'), false)
+})
+
+test('looking at a file with Blender asks every time', async () => {
+  const { use, asked, saved } = thread('always')
+  assert.equal(await use('mcp_blender_look'), true)
+  assert.equal(asked.length, 0)
+  for (let time = 0; time < 2; time++) assert.equal(await use('mcp_blender_look', { image: 'D:/a.png' }), true)
+  assert.deepEqual([asked.length, asked[0]!.always, saved.length], [2, null, 0])
 })
 
 test('a command is judged by the folder it runs in, not only by its text', async () => {

@@ -4,7 +4,7 @@ import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { blenderRefusal, blenderTools, findBlender, watchBlender, wouldSkipImport } from './blender.ts'
+import { blenderRefusal, blenderTools, findBlender, isSceneLook, watchBlender, wouldSkipImport } from './blender.ts'
 
 function tempFolder(t: TestContext): string {
   const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
@@ -18,13 +18,17 @@ function addFile(...parts: string[]): void {
   writeFileSync(file, '')
 }
 
-test('only an open Blender gives tools, and only looking skips asking', () => {
+test('only an open Blender gives tools, and only reading the scene skips asking', () => {
   assert.equal(blenderTools(false, 'D:\\obby'), null)
   const { reading, about } = blenderTools(true, 'D:\\obby')!
-  assert(reading.includes('mcp__blender__look'))
-  assert(!reading.includes('mcp__blender__execute_blender_code'))
-  assert(!reading.includes('mcp__blender__generate_3d'))
+  assert.deepEqual(reading, ['mcp__blender__get_scene_info'])
   assert(about.includes(JSON.stringify('D:\\obby')))
+})
+
+test('looking at the scene skips asking, but not at files', () => {
+  for (const input of [{}, undefined, { mode: 'camera' }, { image: null }, { image: 'Render Result' }]) assert.equal(isSceneLook('mcp__blender__look', input), true)
+  for (const image of ['C:/Users/me/secret.png', '//server/share/a.png', '//a.png', '', ['a.png']]) assert.equal(isSceneLook('mcp__blender__look', { image }), false)
+  assert.equal(isSceneLook('mcp__blender__execute_blender_code', {}), false)
 })
 
 test('a thread is refused while another has Blender, and other tools never take it', () => {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { BLENDER_SERVER, blenderTools, HIDDEN } from './blender.ts'
+import { BLENDER_SERVER, blenderTools, HIDDEN, isSceneLook, LOOK } from './blender.ts'
 import { readChange, readPatch } from './changes.ts'
 import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
@@ -308,8 +308,10 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'skills' |
     const tool = toolName(server, name)
     const refused = checkTool(turn, tool, input)
     if (refused !== null) return refused
-    if (reading.includes(tool)) return true
-    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }, { name, namespace: `mcp__${server}`, input }))) return false
+    if (reading.includes(tool) || isSceneLook(tool, input)) return true
+    // Always allowing one file would allow every other.
+    const always = tool === LOOK ? null : nameTool(tool)
+    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, always, { tool }, { name, namespace: `mcp__${server}`, input }))) return false
     // Another place may have opened while the user was deciding.
     return refusal(tool, input, turn.getPlace()) ?? true
   }
