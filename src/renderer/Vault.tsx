@@ -143,7 +143,7 @@ function Screenshot({ file, data, back }: { file: string; data: Uint8Array; back
   return (
     <section className="vault">
       <div className="vault-tools">
-        <button className="text-button" onClick={back}>? Screenshots</button>
+        <button className="text-button" onClick={back}>← Screenshots</button>
         <button className="text-button" onClick={() => setFull(!full)}>{full ? 'Fit to panel' : 'Actual size'}</button>
       </div>
       <p className="muted">{file}</p>
