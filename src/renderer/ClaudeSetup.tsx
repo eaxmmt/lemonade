@@ -22,15 +22,17 @@ export function ClaudeSetup({ status, run, check }: Props) {
   const [codeSent, setCodeSent] = useState(false)
   /** What would have to be cancelled now. */
   const active = useRef<'install' | 'signIn'>(null)
+  const shown = useRef(false)
 
   // Nothing would show how to finish it.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
       if (active.current === 'install') void window.lemonade.cancelInstall()
       if (active.current === 'signIn') void window.lemonade.cancelSignIn()
-    },
-    [],
-  )
+    }
+  }, [])
 
   async function setUp(signInWith: 'browser' | 'terminal'): Promise<void> {
     await run(async () => {
@@ -43,6 +45,7 @@ export function ClaudeSetup({ status, run, check }: Props) {
           // It's still missing if this was cancelled, and may still be signed in from an earlier install.
           if ((await check()) !== 'signedOut') return
         }
+        if (!shown.current) return
         setCode('')
         setCodeSent(false)
         setStep(signInWith)
