@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { isInside } from './paths.ts'
+import { isInside, isPlainFile } from './paths.ts'
 
 test('only what is really in a folder counts as inside it', (t) => {
   const top = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
@@ -20,4 +20,17 @@ test('only what is really in a folder counts as inside it', (t) => {
   }
   const outside = ['..', '../obby2/a.lua', 'src/../../other', 'link', 'link/a.lua', 'link/new/a.lua', 'broken/a.lua', path.join(top, 'other'), 'Q:\\a.lua']
   for (const file of [...outside, '\\\\server\\share\\a.lua', '\\??\\UNC\\server\\share\\a.lua']) assert.equal(isInside(folder, file), false, file)
+})
+
+test("files that can make something run aren't plain, whatever name leads to them", (t) => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  mkdirSync(path.join(folder, '.git', 'hooks'), { recursive: true })
+  symlinkSync(path.join(folder, '.git'), path.join(folder, 'link'), 'junction')
+
+  for (const file of ['a.lua', '.gitignore', 'src/new/a.lua', 'git/a.lua']) assert.equal(isPlainFile(folder, file), true, file)
+  const others = ['.git/hooks/pre-commit', '.GIT./config', 'link/hooks/pre-commit', '.git::$INDEX_ALLOCATION/config', '.claude::$INDEX_ALLOCATION/settings.json', '.claude/settings.json', '.mcp.json', '../a.lua']
+  // Not every drive makes short names.
+  if (existsSync(path.join(folder, 'GIT~1'))) others.push('GIT~1/hooks/pre-commit')
+  for (const file of others) assert.equal(isPlainFile(folder, file), false, file)
 })

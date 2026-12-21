@@ -10,8 +10,17 @@ export function isFolder(folder: string): boolean {
   }
 }
 
-/** Whether a file can make Git, agents or editors run something, so changing it always asks. */
-export const canRunThings = (file: string) => /(^|[\\/])(\.(git|codex|claude|agents?|gemini|vscode|husky)[. ]*([\\/]|$)|\.mcp\.json)/i.test(file)
+/** Files that can make Git, agents or editors run something. A colon starts a stream, which can be the folder itself. */
+const RUNS_THINGS = /(^|[\\/])(\.(git|codex|claude|agents?|gemini|vscode|husky)[. ]*([\\/:]|$)|\.mcp\.json)/i
+
+/**
+ * Whether edits to a file can be allowed without asking each time: it's in the folder, and can't make anything run.
+ * Links and short names such as GIT~1 count as what they stand for.
+ */
+export function isPlainFile(folder: string, file: string): boolean {
+  const full = path.resolve(folder, file)
+  return isInside(folder, full) && !RUNS_THINGS.test(full) && !RUNS_THINGS.test(findReal(full) ?? '')
+}
 
 /** From the top of a folder's Git checkout down to it. Only the folder itself if it isn't in one, because what's above isn't part of the project. */
 export function foldersUpToCheckout(folder: string): string[] {

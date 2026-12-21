@@ -8,7 +8,7 @@ import { readChange, readTexts } from './changes.ts'
 import { checkTool, describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openGate } from './gate.ts'
 import { readGlobalInstructions } from './instructions.ts'
-import { canRunThings, foldersUpToCheckout, isInside } from './paths.ts'
+import { foldersUpToCheckout, isInside, isPlainFile } from './paths.ts'
 import { price } from './prices.ts'
 import { isReadingScript } from './reading.ts'
 import { refusal, robloxTools } from './roblox.ts'
@@ -377,7 +377,7 @@ export function answerPermissions(
     }
     if ((name === 'write_file' || name === 'edit_file') && file !== undefined) {
       if (isInside(getNotes(), file)) return true
-      const always = isInside(turn.folder, file) && !canRunThings(file) ? `all file changes in ${turn.folder}` : null
+      const always = isPlainFile(turn.folder, file) ? `all file changes in ${turn.folder}` : null
       if (turn.access === 'auto' && always !== null) return true
       return ask('Antigravity wants to change a file', describeEdit(file, input), signal, always, { edits: true })
     }
