@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { AppTools } from './claude.ts'
+import { limitedEnv } from './processes.ts'
 import { openRpc } from './rpc.ts'
 
 type Server = AppTools['servers'][string]
@@ -19,7 +20,7 @@ interface Options {
 
 export type Gate = Awaited<ReturnType<typeof openGate>>
 
-const startServer = ({ command, args, env }: Server): ChildProcess => spawn(command, args, { windowsHide: true, env: { ...process.env, ...env } })
+const startServer = ({ command, args, env }: Server): ChildProcess => spawn(command, args, { windowsHide: true, env: limitedEnv(env) })
 
 /**
  * Puts Lemonade between an agent and the MCP servers it uses. Antigravity can let calls through without asking,

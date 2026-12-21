@@ -4,7 +4,7 @@ import { connect, type Socket } from 'node:net'
 import path from 'node:path'
 import type { BlenderStatus } from '../shared.ts'
 import type { AppTools } from './claude.ts'
-import { finish, isProgramRunning, stop } from './processes.ts'
+import { finish, isProgramRunning, limitedEnv, stop } from './processes.ts'
 
 /** Where the add-on listens. */
 const PORT = 9876
@@ -137,7 +137,7 @@ export function createBlenderSetup() {
   const addonsOf = (version: string) => path.join(settingsOf(version), 'scripts', 'addons')
 
   async function runProgram(file: string, args: string[], time: number, failure: string): Promise<void> {
-    running = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...SERVER_ENV } })
+    running = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: limitedEnv(SERVER_ENV) })
     try {
       const { code, output, errors, late } = await finish(running, time)
       if (late) throw new Error(`${failure} It took too long.`)

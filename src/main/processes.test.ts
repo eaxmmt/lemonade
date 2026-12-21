@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { test } from 'node:test'
-import { endInput, finish, stop } from './processes.ts'
+import { endInput, finish, limitedEnv, stop } from './processes.ts'
 
 const node = (script: string) => spawn(process.execPath, ['-e', script])
 
@@ -31,4 +31,12 @@ test('one that ignores the end of its input is stopped', async (t) => {
   await once(child.stdout, 'data')
   endInput(child, 100)
   await once(child, 'exit')
+})
+
+test("others' programs don't get the user's keys", (t) => {
+  process.env['LEMONADE_TEST_API_KEY'] = 'secret'
+  t.after(() => delete process.env['LEMONADE_TEST_API_KEY'])
+  const env = limitedEnv({ ADDED: '1' })
+  assert.equal(env['LEMONADE_TEST_API_KEY'], undefined)
+  assert.deepEqual([env['PATH'], env['ADDED']], [process.env['PATH'], '1'])
 })

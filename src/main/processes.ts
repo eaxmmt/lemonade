@@ -14,6 +14,20 @@ export function findProgram(program: string, ...others: string[]): string | unde
 /** One of Windows' own programs, by its full path for the same reason. */
 export const systemProgram = (...file: string[]) => path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', ...file)
 
+/** What programs need to run, find the user's folders and reach the internet. */
+const ENV_NAMES = [
+  ...['SystemRoot', 'SystemDrive', 'windir', 'ComSpec', 'PATH', 'PATHEXT', 'TEMP', 'TMP', 'OS', 'COMPUTERNAME', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE'],
+  ...['USERNAME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'CommonProgramFiles'],
+  ...['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'SSL_CERT_DIR'],
+  ...['BLENDER_USER_RESOURCES', 'BLENDER_USER_CONFIG', 'BLENDER_USER_SCRIPTS', 'BLENDER_USER_EXTENSIONS', 'BLENDER_USER_DATAFILES'],
+]
+
+/** The environment for others' programs, without the rest of the user's, which can hold API keys. */
+export function limitedEnv(added: Record<string, string> = {}): Record<string, string> {
+  const kept = ENV_NAMES.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]]))
+  return { ...Object.fromEntries(kept), ...added }
+}
+
 /** Whether a program is running, by its file name, such as blender.exe. */
 export function isProgramRunning(name: string): Promise<boolean> {
   return new Promise((resolve) => {
