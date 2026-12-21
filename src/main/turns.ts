@@ -64,6 +64,10 @@ export function createTurns(
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
         onApproval: (request, signal) => ask(threadId, request, AbortSignal.any([signal, stop.signal])),
+        onChange: (change) => {
+          db.addChange(threadId, change)
+          notify({ threadId })
+        },
         onPermission: (permission) => db.addPermission(threadId, permission),
       })
     } catch (error) {

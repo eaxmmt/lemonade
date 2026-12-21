@@ -24,6 +24,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     onDelta: (text) => calls.push(['delta', text]),
     onText: (text) => calls.push(['text', text]),
     onApproval: async () => 'deny',
+    onChange: () => {},
     onPermission: () => {},
   })
   return calls

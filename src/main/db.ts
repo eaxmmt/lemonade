@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Group, Image, Message, State, Thread } from '../shared.ts'
+import type { Change, Group, Image, Message, State, Thread } from '../shared.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS groups (
@@ -36,6 +36,12 @@ const SCHEMA = `
     permission TEXT NOT NULL,
     PRIMARY KEY (threadId, permission)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS changes (
+    id INTEGER PRIMARY KEY,
+    threadId TEXT NOT NULL REFERENCES threads(id),
+    change TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS changesByThread ON changes(threadId);
   CREATE INDEX IF NOT EXISTS messagesByThread ON messages(threadId);
   CREATE INDEX IF NOT EXISTS imagesByMessage ON images(messageId);
 `
@@ -109,6 +115,16 @@ export function openDb(file: string, defaultRoot: string) {
 
     addPermission(threadId: string, permission: string): void {
       sql.prepare('INSERT OR IGNORE INTO permissions (threadId, permission) VALUES (?, ?)').run(threadId, permission)
+    },
+
+    getChanges: (threadId: string): Change[] =>
+      sql
+        .prepare('SELECT id, change FROM changes WHERE threadId = ? ORDER BY id')
+        .all(threadId)
+        .map((row) => ({ ...JSON.parse(String(row['change'])), id: Number(row['id']) })),
+
+    addChange(threadId: string, change: Omit<Change, 'id'>): void {
+      sql.prepare('INSERT INTO changes (threadId, change) VALUES (?, ?)').run(threadId, JSON.stringify(change))
     },
 
     getMessages(threadId: string): Message[] {

@@ -83,6 +83,21 @@ test("a thread's messages and session survive a restart", () => {
   assert.equal(sessions.get(other), null)
 })
 
+test("a thread's changes survive a restart, in order", () => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  const other = db.createThread(firstGroup().id)
+  const change = { file: 'a.lua', inStudio: false, added: 1, removed: 0, lines: ['+one'] }
+  db.addChange(id, change)
+  db.addChange(id, { ...change, file: 'game.Jump', inStudio: true })
+  restart()
+  assert.deepEqual(db.getChanges(id), [
+    { ...change, id: 1 },
+    { ...change, id: 2, file: 'game.Jump', inStudio: true },
+  ])
+  assert.deepEqual(db.getChanges(other), [])
+})
+
 test("a message's images survive a restart, in order", () => {
   db.createGroup('Obby', null)
   const id = db.createThread(firstGroup().id)

@@ -137,7 +137,7 @@ export function App() {
           </p>
         )}
       </main>
-      {state && panelOpen && <Panel state={state} run={run} />}
+      {state && panelOpen && <Panel state={state} thread={thread} group={group} run={run} />}
     </div>
   )
 }

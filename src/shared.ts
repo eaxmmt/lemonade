@@ -64,6 +64,18 @@ export interface Message {
   images: number[]
 }
 
+/** One edit an agent made. */
+export interface Change {
+  id: number
+  /** A full path, or a Studio script such as game.ServerScriptService.Jump. */
+  file: string
+  inStudio: boolean
+  added: number
+  removed: number
+  /** Each starts with "+", "-" or a space, or with "@@" between parts of the file. */
+  lines: string[]
+}
+
 /** Something an agent wants to do, waiting for the user's answer. */
 export interface Approval {
   id: string
@@ -129,6 +141,8 @@ export interface Api {
   renameThread(id: string, title: string): Promise<void>
   setSettled(id: string, settled: boolean): Promise<void>
   getConversation(threadId: string): Promise<Conversation>
+  /** Oldest first. */
+  getChanges(threadId: string): Promise<Change[]>
   /** Resolves once the message is saved. The reply arrives through `onTurn`. */
   sendMessage(threadId: string, text: string, settings: ModelSettings, images: Image[]): Promise<void>
   getImage(id: number): Promise<Image>

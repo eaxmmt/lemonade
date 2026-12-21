@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readChange } from './changes.ts'
+
+test('reads what file edits and Studio script edits changed', () => {
+  const file = 'D:\\obby\\a.lua'
+  const created = { type: 'create', filePath: file, content: 'one\r\n\r\ntwo\r\n', structuredPatch: [] }
+  assert.deepEqual(readChange('Write', {}, created), {
+    file, inStudio: false, added: 3, removed: 0, lines: ['+one', '+', '+two'],
+  })
+  const structuredPatch = [{ oldStart: 4, newStart: 4, lines: [' one', '-two', '+TWO'] }]
+  assert.deepEqual(readChange('Edit', {}, { filePath: file, structuredPatch }), {
+    file, inStudio: false, added: 1, removed: 1, lines: ['@@ line 4', ' one', '-two', '+TWO'],
+  })
+  const edits = [{ old_string: '', new_string: 'x' }, { old_string: 'a\nb', new_string: '', replace_all: true }]
+  assert.deepEqual(readChange('mcp__Roblox_Studio__multi_edit', { file_path: 'game.Jump', edits }, []), {
+    file: 'game.Jump', inStudio: true, added: 1, removed: 2, lines: ['+x', '@@ every match', '-a', '-b'],
+  })
+  assert.equal(readChange('Bash', { command: 'dir' }, {}), null)
+})
+
+test('a huge change is cut, but still counted in full', () => {
+  const content = 'x\n'.repeat(5000)
+  const change = readChange('Write', {}, { type: 'create', filePath: 'a', content, structuredPatch: [] })
+  assert.equal(change?.added, 5000)
+  assert.equal(change?.lines.length, 1001)
+  assert.equal(change?.lines.at(-1), '@@ 4000 more lines')
+})

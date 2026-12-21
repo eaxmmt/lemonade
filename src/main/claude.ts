@@ -1,8 +1,9 @@
-import { query, type CanUseTool, type Options, type PermissionUpdate, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type CanUseTool, type HookCallback, type Options, type PermissionUpdate, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import type { Answer, Approval, Image, ModelSettings, Place } from '../shared.ts'
+import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
+import { readChange } from './changes.ts'
 import { refusal, robloxOptions } from './roblox.ts'
 
 /** One message to an agent, and what to do with what it says back. */
@@ -26,6 +27,8 @@ export interface Turn extends ModelSettings {
   onText: (text: string) => void
   /** Asks the user. The signal aborts if the answer stops mattering. */
   onApproval: (request: Omit<Approval, 'id'>, signal: AbortSignal) => Promise<Answer>
+  /** An edit that was just made. */
+  onChange: (change: Omit<Change, 'id'>) => void
   /** Something to always allow in this thread from now on. */
   onPermission: (permission: string) => void
 }
@@ -38,6 +41,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   mkdirSync(turn.folder, { recursive: true })
 
   const abortController = new AbortController()
+  const roblox = robloxOptions(turn.getPlace)
   const messages = query({
     prompt: turn.images.length > 0 ? withImages(turn) : turn.message,
     options: {
@@ -48,7 +52,8 @@ export async function runTurn(turn: Turn): Promise<void> {
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       systemPrompt: { type: 'preset', preset: 'claude_code' },
-      ...robloxOptions(turn.getPlace),
+      ...roblox,
+      hooks: { ...roblox.hooks, PostToolUse: [{ hooks: [reportChange(turn)] }] },
       ...permissionOptions(turn.permissions),
       // Keeps allowed commands off the command line, where other users of the PC could read them.
       settingsDelivery: 'initialize',
@@ -70,6 +75,16 @@ export async function runTurn(turn: Turn): Promise<void> {
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
+  }
+}
+
+/** Tells the turn about every edit, even ones a subagent made. */
+function reportChange({ onChange }: Turn): HookCallback {
+  return async (event) => {
+    if (event.hook_event_name !== 'PostToolUse') return {}
+    const change = readChange(event.tool_name, event.tool_input, event.tool_response)
+    if (change && change.lines.length > 0) onChange(change)
+    return {}
   }
 }
 

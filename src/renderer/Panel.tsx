@@ -1,11 +1,20 @@
 import { useState } from 'react'
-import { isFor, type Place, type State } from '../shared.ts'
+import { isFor, type Group, type Place, type State, type Thread } from '../shared.ts'
+import { Changes } from './Changes.tsx'
 import { Icon, OpenDot } from './icons.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
+interface Props {
+  state: State
+  /** The one that's shown, with its group. */
+  thread: Thread | undefined
+  group: Group | undefined
+  run: Run
+}
+
 /** The right side of the window, for what's going on around the threads. */
-export function Panel({ state, run }: { state: State; run: Run }) {
+export function Panel({ state, thread, group, run }: Props) {
   const { places, unseen } = state.open
   return (
     <aside className="panel" aria-label="Panel">
@@ -28,6 +37,7 @@ export function Panel({ state, run }: { state: State; run: Run }) {
           </p>
         )}
       </section>
+      {thread && group && <Changes key={thread.id} threadId={thread.id} group={group} run={run} />}
     </aside>
   )
 }
