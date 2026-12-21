@@ -106,7 +106,8 @@ export function createTurns(
         getPlace: () => getPlaces().find((place) => isFor(group, place) && (place.placeId !== null || place.studioId === window?.studioId)) ?? null,
         stop: stop.signal,
         isBlenderOpen,
-        takeBlender: () => (blenderUser ??= threadId) === threadId,
+        // Not once it's over, when nothing would give it back.
+        takeBlender: () => stops.get(threadId) === stop && (blenderUser ??= threadId) === threadId,
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
@@ -123,10 +124,15 @@ export function createTurns(
       // CLIs report being stopped as a failure.
       if (!stop.signal.aborted) errors.set(threadId, error instanceof Error ? error.message : String(error))
     } finally {
-      // Keep what was written before it failed or was stopped.
-      const draft = drafts.get(threadId)
-      if (draft) saveReply(threadId, draft)
-      db.setWorked(threadId, Date.now() - started.get(threadId)!)
+      try {
+        // Keep what was written before it failed or was stopped.
+        const draft = drafts.get(threadId)
+        if (draft) saveReply(threadId, draft)
+        db.setWorked(threadId, Date.now() - started.get(threadId)!)
+      } catch (error) {
+        // The thread still has to end, or nothing could use it or Blender again.
+        errors.set(threadId, `The last of this turn couldn't be saved. ${error instanceof Error ? error.message : String(error)}`)
+      }
       if (blenderUser === threadId) blenderUser = undefined
       stops.delete(threadId)
       drafts.delete(threadId)
@@ -205,7 +211,8 @@ export function createTurns(
         effort,
       })
       running.add(turn)
-      void turn.finally(() => running.delete(turn))
+      // It only rejects if the window couldn't be told, and by then it's over.
+      void turn.catch(() => {}).finally(() => running.delete(turn))
     },
   }
 }

@@ -104,8 +104,9 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
-    usage.report()
+    // First, because saving the usage could fail.
     codex.close()
+    usage.report()
   }
 }
 

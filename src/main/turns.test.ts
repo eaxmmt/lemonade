@@ -206,6 +206,28 @@ test('a failed turn keeps the text it wrote, and the next message clears the err
   assert.equal(turns.getConversation(id).error, null)
 })
 
+test("a turn whose last words can't be saved still ends, and gives Blender back", async (t) => {
+  const [one, two] = [newThread(), newThread()]
+  turns.sendMessage(one, 'One', settings)
+  const { turn, finish } = started[0]!
+  turn.takeBlender()
+  turn.onDelta('Almost')
+  t.mock.method(db, 'addMessage', () => {
+    throw new Error('disk is full')
+  })
+  finish()
+  await settle()
+  t.mock.restoreAll()
+
+  assert.deepEqual(turns.getState().working, {})
+  assert.match(turns.getConversation(one).error!, /disk is full/)
+  // A late call must not take it for good.
+  assert.equal(turn.takeBlender(), false)
+  turns.sendMessage(two, 'Two', settings)
+  assert.equal(started[1]!.turn.takeBlender(), true)
+  turns.sendMessage(one, 'Again', settings)
+})
+
 test('images are saved and sent, even without text', () => {
   const id = newThread()
   const image = { type: 'image/png', data: new Uint8Array([1]) }

@@ -189,6 +189,11 @@ test('a turn streams, reports its edits and usage, and leaves out subagents', as
   assert.deepEqual(calls['thread/resume'].config.projects, distrust(folder).projects)
 })
 
+test('Codex is closed even if its usage can’t be saved', async () => {
+  // `play` checks that it was closed.
+  await assert.rejects(play([begun, done], { onUsage: () => { throw new Error('disk is full') } }), /disk is full/)
+})
+
 test('images go along, without empty text', async () => {
   const { calls } = await play([begun, done], { message: '', images: [{ type: 'image/png', data: new Uint8Array([1]) }] })
   assert.deepEqual(calls['turn/start'].input, [{ type: 'image', url: 'data:image/png;base64,AQ==' }])
