@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { ClaudeStatus, SignInMethod } from '../shared.ts'
 
 interface Props {
@@ -20,22 +20,38 @@ export function ClaudeSetup({ status, run, check }: Props) {
   const [method, setMethod] = useState<SignInMethod>('claudeai')
   const [code, setCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
+  /** What would have to be cancelled now. */
+  const active = useRef<'install' | 'signIn'>(null)
+
+  // Nothing would show how to finish it.
+  useEffect(
+    () => () => {
+      if (active.current === 'install') void window.lemonade.cancelInstall()
+      if (active.current === 'signIn') void window.lemonade.cancelSignIn()
+    },
+    [],
+  )
 
   async function setUp(signInWith: 'browser' | 'terminal'): Promise<void> {
     await run(async () => {
       try {
         if (status === 'missing') {
           setStep('installing')
+          active.current = 'install'
           await window.lemonade.installAgent('claude')
+          active.current = null
           // It's still missing if this was cancelled, and may still be signed in from an earlier install.
           if ((await check()) !== 'signedOut') return
         }
         setCode('')
         setCodeSent(false)
         setStep(signInWith)
+        active.current = 'signIn'
         await window.lemonade.signIn(method, signInWith === 'terminal')
+        active.current = null
         await check()
       } finally {
+        active.current = null
         setStep(undefined)
       }
     })
