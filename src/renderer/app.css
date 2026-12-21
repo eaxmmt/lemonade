@@ -67,25 +67,58 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .primary { height: 28px; padding: 0 10px; border-radius: 6px; background: var(--text); color: var(--canvas); font-size: 12px; font-weight: 500; }
 
 .sidebar { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--border); }
-.groups { flex: 1; overflow-y: auto; padding: 8px 6px; }
+.search { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 8px 0 14px; color: var(--text-2); }
+.search input { flex: 1; min-width: 0; outline: none; color: var(--text); user-select: text; }
+.search input::placeholder { color: var(--text-2); }
+.threads { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 8px; display: flex; flex-direction: column; }
+.threads > * { flex: none; }
 .group { margin-bottom: 10px; }
+/* Working and settled threads stay at the bottom until the groups need the room. */
+.bottom-sections { margin-top: auto; }
+.no-matches { padding: 8px; }
 
-.row { display: flex; align-items: center; height: 30px; border-radius: 6px; padding-right: 2px; font-size: 12px; }
-.row-name { flex: 1; min-width: 0; height: 100%; padding: 0 8px; display: flex; align-items: center; gap: 5px; text-align: left; border-radius: 6px; }
-.row-actions { display: flex; }
-/* Row buttons appear on hover, except a group's New thread button. */
-.row:not(:hover, :focus-within) .icon-button:not(.always) { display: none; }
-.row input { width: 100%; height: 26px; margin: 0 2px 0 4px; padding: 0 6px; }
+.row { position: relative; display: flex; align-items: center; height: 32px; border-radius: 8px; font-size: 13px; }
+.row-name { flex: 1; min-width: 0; height: 100%; padding: 0 8px; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 8px; }
+.row-actions { display: flex; align-items: center; padding-right: 2px; }
+/* Row buttons appear on hover, except a group's New thread button. They take the time's place. */
+.row:not(:hover, :has(:focus-visible)) .row-actions > :not(.always) { display: none; }
+.row:is(:hover, :has(:focus-visible)) .time { visibility: hidden; }
+.row input { width: 100%; height: 28px; margin: 0 2px; padding: 0 6px; }
 .row input, .new-group input { border: 1px solid var(--border-hover); border-radius: 6px; background: var(--surface); user-select: text; }
+.time { margin-left: auto; padding-left: 4px; flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+
 .group-header { color: var(--text-2); font-weight: 500; }
 .group-header:hover { color: var(--text); }
-.thread .row-name { padding-left: 25px; }
-.thread:hover { background: var(--hover); }
-.thread.selected { background: var(--selected); }
-.thread.settled { color: var(--text-3); }
-.settled-toggle { width: 100%; height: 28px; padding: 0 8px 0 25px; display: flex; align-items: center; gap: 5px; border-radius: 6px; font-size: 11px; color: var(--text-3); }
-.settled-toggle:hover { color: var(--text); }
-.settled-toggle span { margin-left: auto; }
+
+.card { height: 54px; margin-bottom: 2px; }
+.card .row-name { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
+.card .row-actions { position: absolute; top: 2px; right: 2px; }
+.card-line { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--text-2); }
+.card-line .provider { width: 14px; height: 14px; }
+.card .thread-title { flex: 1; font-size: 13.5px; color: var(--text); }
+.card.selected .thread-title { font-weight: 500; }
+.time.working { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.icon-working { stroke-dasharray: 2.4 1.92; animation: turn 6s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .icon-working { animation: none; } }
+
+.settled { color: var(--text-2); }
+/* Over the inline colors. */
+.settled .badge { background: var(--hover) !important; color: var(--text-3) !important; }
+.settled:is(:hover, :has(:focus-visible)) .time { display: none; }
+.card:hover, .settled:hover { background: var(--hover); }
+.row.selected { background: var(--selected); }
+
+.badge {
+  width: 18px; height: 18px; flex: none; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 600;
+}
+
+.section-toggle, .show-more-threads { width: 100%; height: 32px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 12px; color: var(--text-2); }
+.section-toggle { font-weight: 500; }
+.section-toggle:hover, .show-more-threads:hover { color: var(--text); }
+.section-toggle span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.show-more-threads .icon-chevron { width: 18px; transform: rotate(90deg); }
 
 .new-group { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .new-group input { height: 30px; padding: 0 8px; }

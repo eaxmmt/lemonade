@@ -33,6 +33,14 @@ export function App() {
   }, [])
 
   useEffect(() => void run(), [run])
+  // Threads start and finish working on their own. Drafts don't change the sidebar.
+  useEffect(
+    () =>
+      window.lemonade.onTurn(async ({ draft }) => {
+        if (draft === undefined) setState(await window.lemonade.getState())
+      }),
+    [],
+  )
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
   function select(id: string): void {

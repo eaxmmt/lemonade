@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Group, State, Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
-import { Icon, Lemon } from './icons.tsx'
+import { Icon, Lemon, ProviderIcon } from './icons.tsx'
+import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
@@ -13,62 +14,130 @@ interface Props {
   run: Run
 }
 
+/** Each group's active threads, then every group's working and settled ones. */
 export function Sidebar({ state, selectedId, onSelect, run }: Props) {
   const [adding, setAdding] = useState(false)
+  const [search, setSearch] = useState('')
+  const [settledShown, setSettledShown] = useState(10)
+  useMinuteTicks()
+
+  const query = search.trim().toLowerCase()
+  const matches = (name: string) => name.toLowerCase().includes(query)
+  const groups = new Map(state.groups.map((group) => [group.id, group]))
+  const found = state.threads.filter(
+    (thread) => matches(thread.title) || matches(groups.get(thread.groupId)?.name ?? ''),
+  )
+  const isWorking = (thread: Thread) => state.working[thread.id] !== undefined
+  const working = found.filter(isWorking)
+  const settled = found
+    .filter((thread) => thread.settledAt !== null)
+    .sort((a, b) => (b.settledAt ?? 0) - (a.settledAt ?? 0))
+  const active = found.filter((thread) => !isWorking(thread) && thread.settledAt === null)
+  const shownGroups = state.groups.filter(
+    (group) => matches(group.name) || active.some((thread) => thread.groupId === group.id),
+  )
+  const nothingFound = query !== '' && found.length === 0 && shownGroups.length === 0
+
+  async function newThread(group: Group): Promise<boolean> {
+    let id = ''
+    const created = await run(async () => (id = await window.lemonade.createThread(group.id)))
+    if (created) {
+      // The search would probably hide it.
+      setSearch('')
+      onSelect(id)
+    }
+    return created
+  }
+
+  const row = (thread: Thread, showGroup: boolean) => {
+    const index = state.groups.findIndex((group) => group.id === thread.groupId)
+    return (
+      <ThreadRow
+        key={thread.id}
+        thread={thread}
+        group={showGroup ? state.groups[index] : undefined}
+        groupIndex={index}
+        workingSince={state.working[thread.id]}
+        selected={thread.id === selectedId}
+        onSelect={() => onSelect(thread.id)}
+        run={run}
+      />
+    )
+  }
 
   return (
     <nav className="sidebar" aria-label="Threads">
       <header className="titlebar">
         <Lemon />
         <span className="brand">Lemonade</span>
-        <button className="icon-button" title="New group" aria-label="New group" onClick={() => setAdding(true)}>
-          <Icon name="plus" />
+        <button className="icon-button" title="Settings aren't available yet" aria-label="Settings" disabled>
+          <Icon name="gear" />
         </button>
       </header>
+      <div className="search">
+        <Icon name="search" />
+        <input
+          aria-label="Search threads"
+          placeholder="Search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
+        />
+        <button className="icon-button" title="New group" aria-label="New group" onClick={() => setAdding(true)}>
+          <Icon name="newGroup" />
+        </button>
+      </div>
       {adding && <NewGroup run={run} onClose={() => setAdding(false)} />}
-      <div className="groups">
-        {state.groups.map((group) => (
+      <div className="threads">
+        {shownGroups.map((group) => (
           <GroupSection
             key={group.id}
             group={group}
-            threads={state.threads.filter((thread) => thread.groupId === group.id)}
-            selectedId={selectedId}
-            onSelect={onSelect}
+            index={state.groups.indexOf(group)}
+            searching={query !== ''}
+            onNewThread={() => newThread(group)}
             run={run}
-          />
+          >
+            {active.filter((thread) => thread.groupId === group.id).map((thread) => row(thread, false))}
+          </GroupSection>
         ))}
+        {nothingFound && <p className="muted no-matches">No matches</p>}
+        <div className="bottom-sections">
+          {working.length > 0 && (
+            <Section name="Working" count={working.length}>
+              {working.map((thread) => row(thread, true))}
+            </Section>
+          )}
+          {settled.length > 0 && (
+            <Section name="Settled" count={settled.length}>
+              {settled.slice(0, settledShown).map((thread) => row(thread, true))}
+              {settled.length > settledShown && (
+                <button className="show-more-threads" onClick={() => setSettledShown(settledShown + 25)}>
+                  <Icon name="chevron" />
+                  Show {Math.min(25, settled.length - settledShown)} more
+                </button>
+              )}
+            </Section>
+          )}
+        </div>
       </div>
     </nav>
   )
 }
 
-interface GroupProps extends Omit<Props, 'state'> {
+interface GroupProps {
   group: Group
-  threads: Thread[]
+  index: number
+  /** Shows what was found even if the group is closed. */
+  searching: boolean
+  onNewThread: () => Promise<boolean>
+  run: Run
+  children: ReactNode
 }
 
-function GroupSection({ group, threads, selectedId, onSelect, run }: GroupProps) {
+function GroupSection({ group, index, searching, onNewThread, run, children }: GroupProps) {
   const [open, setOpen] = useState(true)
-  const [settledOpen, setSettledOpen] = useState(false)
-  const settled = threads.filter((thread) => thread.settledAt !== null)
-
-  async function newThread(): Promise<void> {
-    let id = ''
-    if (await run(async () => (id = await window.lemonade.createThread(group.id)))) {
-      setOpen(true)
-      onSelect(id)
-    }
-  }
-
-  const row = (thread: Thread) => (
-    <ThreadRow
-      key={thread.id}
-      thread={thread}
-      selected={thread.id === selectedId}
-      onSelect={() => onSelect(thread.id)}
-      run={run}
-    />
-  )
+  const expanded = open || searching
 
   return (
     <section className="group" aria-label={group.name}>
@@ -76,62 +145,159 @@ function GroupSection({ group, threads, selectedId, onSelect, run }: GroupProps)
         className="group-header"
         name={group.name}
         title={group.folder}
-        expanded={open}
+        expanded={expanded}
         onClick={() => setOpen(!open)}
         onRename={(name) => run(() => window.lemonade.renameGroup(group.id, name))}
+        label={
+          <>
+            <Badge name={group.name} index={index} />
+            <span className="truncate">{group.name}</span>
+            <Icon name="chevron" />
+          </>
+        }
       >
         <button
           className="icon-button always"
           title="New thread"
           aria-label={`New thread in ${group.name}`}
-          onClick={newThread}
+          onClick={async () => {
+            if (await onNewThread()) setOpen(true)
+          }}
         >
           <Icon name="plus" />
         </button>
       </EditableName>
-      {open && (
-        <>
-          {threads.filter((thread) => thread.settledAt === null).map(row)}
-          {settled.length > 0 && (
-            <button className="settled-toggle" aria-expanded={settledOpen} onClick={() => setSettledOpen(!settledOpen)}>
-              <Icon name="chevron" />
-              Settled <span>{settled.length}</span>
-            </button>
-          )}
-          {settledOpen && settled.map(row)}
-        </>
-      )}
+      {expanded && children}
+    </section>
+  )
+}
+
+function Section({ name, count, children }: { name: string; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <section aria-label={name}>
+      <button className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {name} <span>{count}</span>
+        <Icon name="chevron" />
+      </button>
+      {open && children}
     </section>
   )
 }
 
 interface RowProps {
   thread: Thread
+  /** Set outside the group's own section, to say where the thread belongs. */
+  group: Group | undefined
+  groupIndex: number
+  workingSince: number | undefined
   selected: boolean
   onSelect: () => void
   run: Run
 }
 
-function ThreadRow({ thread, selected, onSelect, run }: RowProps) {
+/** One line for a settled thread, and a card for the others. */
+function ThreadRow({ thread, group, groupIndex, workingSince, selected, onSelect, run }: RowProps) {
   const settled = thread.settledAt !== null
-  const label = settled ? 'Unsettle' : 'Settle'
+  const badge = group && <Badge name={group.name} index={groupIndex} />
+  const title = <span className="thread-title truncate">{thread.title}</span>
+  const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
+
   return (
     <EditableName
-      className={`thread${selected ? ' selected' : ''}${settled ? ' settled' : ''}`}
+      className={`${settled ? 'settled' : 'card'}${selected ? ' selected' : ''}`}
       name={thread.title}
-      title={thread.title}
+      title={group ? `${thread.title}\n${group.name}` : thread.title}
       current={selected}
       onClick={onSelect}
       onRename={(title) => run(() => window.lemonade.renameThread(thread.id, title))}
+      label={
+        settled ? (
+          <>
+            {badge}
+            {title}
+            {time}
+          </>
+        ) : (
+          <>
+            <span className="card-line">
+              {badge ?? <ProviderIcon provider={thread.cli} />}
+              <span className="truncate">{group?.name ?? PROVIDERS[thread.cli]}</span>
+              {workingSince === undefined ? (
+                time
+              ) : (
+                <span className="time working">
+                  <Icon name="working" />
+                  Working{age(workingSince) !== 'now' && ` ${age(workingSince)}`}
+                </span>
+              )}
+            </span>
+            <span className="card-line">
+              {title}
+              {group && <ProviderIcon provider={thread.cli} />}
+            </span>
+          </>
+        )
+      }
     >
-      <button
-        className="icon-button"
-        title={label}
-        aria-label={`${label} ${thread.title}`}
-        onClick={() => run(() => window.lemonade.setSettled(thread.id, !settled))}
-      >
-        <Icon name={settled ? 'undo' : 'check'} />
-      </button>
+      {settled ? (
+        <button
+          className="icon-button"
+          title="Unsettle"
+          aria-label={`Unsettle ${thread.title}`}
+          onClick={() => run(() => window.lemonade.setSettled(thread.id, false))}
+        >
+          <Icon name="undo" />
+        </button>
+      ) : (
+        // A working thread has to be stopped first.
+        workingSince === undefined && (
+          <button
+            className="text-button"
+            aria-label={`Settle ${thread.title}`}
+            onClick={() => run(() => window.lemonade.setSettled(thread.id, true))}
+          >
+            <Icon name="check" />
+            Settle
+          </button>
+        )
+      )}
     </EditableName>
   )
+}
+
+/** A group's initials, in a color of its own. */
+function Badge({ name, index }: { name: string; index: number }) {
+  const words = name.match(/[\p{L}\p{N}]+/gu) ?? []
+  const letters = words.length > 1 ? words.slice(0, 2).map((word) => [...word][0]) : [...(words[0] ?? '?')].slice(0, 2)
+  // Turning by the golden angle keeps neighbors' colors apart.
+  const hue = (315 + index * 137.5) % 360
+  return (
+    <span
+      className="badge"
+      aria-hidden="true"
+      style={{ background: `hsl(${hue} 60% 22%)`, color: `hsl(${hue} 85% 78%)` }}
+    >
+      {letters.join('').toUpperCase()}
+    </span>
+  )
+}
+
+/** How long ago something was, as "now", "2m", "3h" or "4d". */
+function age(since: number | null): string {
+  if (since === null) return ''
+  const minutes = Math.floor((Date.now() - since) / 60_000)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`
+  return `${Math.floor(minutes / (24 * 60))}d`
+}
+
+/** Renders again as time passes, so ages stay right. */
+function useMinuteTicks(): void {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 15_000)
+    return () => clearInterval(timer)
+  }, [])
 }

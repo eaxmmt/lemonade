@@ -5,6 +5,8 @@ interface Props {
   className: string
   name: string
   title: string
+  /** What the row shows, name included. */
+  label: ReactNode
   /** Set on rows that open and close. */
   expanded?: boolean
   /** Set on the selected row. */
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** A sidebar row that can be renamed with its pencil, a double-click or F2. */
-export function EditableName({ className, name, title, expanded, current, onClick, onRename, children }: Props) {
+export function EditableName({ className, name, title, label, expanded, current, onClick, onRename, children }: Props) {
   const [editing, setEditing] = useState(false)
   const cancelled = useRef(false)
 
@@ -63,8 +65,7 @@ export function EditableName({ className, name, title, expanded, current, onClic
         onDoubleClick={edit}
         onKeyDown={(event) => event.key === 'F2' && edit()}
       >
-        {expanded !== undefined && <Icon name="chevron" />}
-        <span className="truncate">{name}</span>
+        {label}
       </button>
       <span className="row-actions">
         <button className="icon-button" title="Rename" aria-label={`Rename ${name}`} onClick={edit}>
