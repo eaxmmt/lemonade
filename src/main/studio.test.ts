@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { test } from 'node:test'
 import { parsePlaces, watchPlaces } from './studio.ts'
 
@@ -69,6 +69,34 @@ const LOBBY = { placeId: null, name: 'Lobby', studioId: 'b' }
 test('says when places open and close, and only then', async (t) => {
   const steps = [answer([obby]), answer([obby]), answer([lobby, obby]), answer([obby, lobby]), answer([lobby]), answer([])]
   assert.deepEqual(await watch(t, [steps], 4), [open(OBBY), open(LOBBY, OBBY), open(LOBBY), { places: [], unseen: true }])
+})
+
+test("Studio's server runs only while Studio does", async (t) => {
+  let running = false
+  let checks = 0
+  const servers: ChildProcess[] = []
+  const watcher = watchPlaces(() => {}, {
+    start: () => {
+      const server = spawn(process.execPath, ['-e', SERVER, JSON.stringify([answer([])])], { stdio: ['pipe', 'pipe', 'ignore'] })
+      servers.push(server)
+      return server
+    },
+    isRunning: async () => (checks++, running),
+    interval: 5,
+    closedInterval: 5,
+  })
+  t.after(watcher.stop)
+  const until = async (done: () => boolean) => {
+    while (!done()) await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  await until(() => checks > 3)
+  assert.equal(servers.length, 0)
+  running = true
+  await until(() => watcher.getOpen().unseen)
+  running = false
+  await until(() => servers[0]!.exitCode !== null)
+  assert.equal(servers.length, 1)
+  assert.deepEqual(watcher.getOpen(), { places: [], unseen: false })
 })
 
 for (const failure of ['end', 'hang']) {

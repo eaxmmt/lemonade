@@ -26,10 +26,10 @@ function isStudioRunning(): Promise<boolean> {
   })
 }
 
-/** Keeps asking Studio which places are open, and calls back when that changes. */
+/** Keeps asking Studio which places are open, and calls back when that changes. Its server runs only while Studio does. */
 export function watchPlaces(
   onChange: () => void,
-  { start = startServer, isRunning = isStudioRunning, interval = 2000, time = 10_000 } = {},
+  { start = startServer, isRunning = isStudioRunning, interval = 2000, closedInterval = 5000, time = 10_000 } = {},
 ) {
   let open: OpenPlaces = { places: [], unseen: false }
   let server: ReturnType<typeof connect> | undefined
@@ -53,20 +53,29 @@ export function watchPlaces(
 
   async function check(): Promise<void> {
     let places: Place[] = []
-    try {
-      places = await list()
-    } catch {
-      // The next check starts a new one.
+    let running = server !== undefined || (await isRunning())
+    if (stopped) return
+    if (running) {
+      try {
+        places = await list()
+      } catch {
+        // The next check starts a new one.
+        server?.close()
+        server = undefined
+      }
+      running = places.length > 0 || (await isRunning())
+    }
+    if (stopped) return
+    if (!running) {
       server?.close()
       server = undefined
     }
-    const next = { places, unseen: places.length === 0 && (await isRunning()) }
-    if (stopped) return
+    const next = { places, unseen: running && places.length === 0 }
     if (JSON.stringify(next) !== JSON.stringify(open)) {
       open = next
       onChange()
     }
-    timer = setTimeout(check, interval)
+    timer = setTimeout(check, running ? interval : closedInterval)
   }
   void check()
 
