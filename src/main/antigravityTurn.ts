@@ -363,16 +363,19 @@ export function answerPermissions(
     if (HARMLESS.includes(name)) return true
     const server = servers.find((server) => name.startsWith(`mcp_${server}_`))
     if (server) return mayUse(toolName(server, name.slice(`mcp_${server}_`.length)), input, signal)
-    const { CommandLine: command, Path: file } = input
+    const { CommandLine: command, Cwd } = input
+    const file = typeof input['Path'] === 'string' ? toPath(input['Path']) : undefined
     if (name === 'run_command' && typeof command === 'string') {
-      if (isReadingScript(command, turn.folder, turn.folder)) return true
-      return ask(`Antigravity wants to run a command in ${turn.folder}`, command, signal, 'exactly this command', { command })
+      // The model picks where it runs, which may be outside the thread's folder.
+      const cwd = typeof Cwd === 'string' && Cwd ? path.resolve(turn.folder, toPath(Cwd)) : turn.folder
+      if (isReadingScript(command, cwd, turn.folder)) return true
+      return ask(`Antigravity wants to run a command in ${cwd}`, command, signal, 'exactly this command', { command, cwd })
     }
-    if (name === 'read_file' && typeof file === 'string') {
+    if (name === 'read_file' && file !== undefined) {
       if (isInside(turn.folder, file) || isInside(getNotes(), file)) return true
       return ask('Antigravity wants to read a file outside the project', file, signal, 'reading this file', { read: file })
     }
-    if ((name === 'write_file' || name === 'edit_file') && typeof file === 'string') {
+    if ((name === 'write_file' || name === 'edit_file') && file !== undefined) {
       if (isInside(getNotes(), file)) return true
       const always = isInside(turn.folder, file) && !canRunThings(file) ? `all file changes in ${turn.folder}` : null
       if (turn.access === 'auto' && always !== null) return true

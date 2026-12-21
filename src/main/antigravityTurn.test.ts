@@ -51,6 +51,22 @@ test('commands and edits ask, except plain reads and what is always allowed', as
   assert.equal(await next.use('something_new'), false)
 })
 
+test('a command is judged by the folder it runs in, not only by its text', async () => {
+  const first = thread('always')
+  assert.equal(await first.use('run_command', { CommandLine: 'cat a.lua', Cwd: 'C:\\obby\\src' }), true)
+  assert.equal(await first.use('run_command', { CommandLine: 'cat a.lua', Cwd: '/C:/obby/src' }), true)
+  assert.equal(first.asked.length, 0)
+  assert.equal(await first.use('run_command', { CommandLine: 'npm test', Cwd: 'C:\\obby' }), true)
+
+  const next = thread('deny', { permissions: first.saved })
+  assert.equal(await next.use('run_command', { CommandLine: 'npm test' }), true)
+  for (const [CommandLine, Cwd] of [['npm test', 'C:\\other'], ['cat auth.json', 'C:\\Users\\me\\.codex'], ['ls', '..']]) {
+    assert.equal(await next.use('run_command', { CommandLine, Cwd }), false, Cwd)
+  }
+  assert.deepEqual(next.asked.map(({ title }) => title.split(' in ')[1]), ['C:\\other', 'C:\\Users\\me\\.codex', 'C:\\'])
+  assert.equal(await next.use('read_file', { Path: '/C:/obby/a.lua' }), true)
+})
+
 test('auto only allows edits in the folder, and full allows everything', async () => {
   const auto = thread('deny', { access: 'auto' })
   assert.equal(await auto.use('write_file', { Path: 'C:\\obby\\b.lua', Content: '' }), true)
