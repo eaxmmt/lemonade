@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
@@ -27,6 +27,7 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
   const [sending, setSending] = useState(false)
   // TODO: runTurn doesn't take a model or effort yet, so this only changes what's shown.
   const [choice, setChoice] = useState(loadChoice)
+  const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
 
   // Sending anyway would quietly use Claude, or leave the images out.
@@ -37,6 +38,21 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
         ? "Images can't be sent yet. Remove them to send."
         : null
   const ready = !working && !sending && !blocked && text.trim() !== ''
+
+  // Agents and other apps can switch branches, so look again after each turn and on coming back.
+  useEffect(() => {
+    let closed = false
+    const load = async () => {
+      const found = await window.lemonade.getBranch(folder)
+      if (!closed) setBranch(found)
+    }
+    void load()
+    window.addEventListener('focus', load)
+    return () => {
+      closed = true
+      window.removeEventListener('focus', load)
+    }
+  }, [folder, working])
 
   function change(value: string): void {
     unsent.set(threadId, value)
@@ -155,6 +171,12 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
           <Icon name="folder" />
           Current checkout
         </span>
+        {branch && (
+          <span title={branch}>
+            <Icon name="branch" />
+            <span className="truncate">{branch}</span>
+          </span>
+        )}
         <span title="Anything that needs approval is refused until Lemonade can ask you.">
           <Icon name="shield" />
           Limited access

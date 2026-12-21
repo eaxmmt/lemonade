@@ -4,6 +4,7 @@ import type { Api, TurnEvent } from '../shared.ts'
 const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
   chooseFolder: () => ipcRenderer.invoke('chooseFolder'),
+  getBranch: (folder) => ipcRenderer.invoke('getBranch', folder),
   createGroup: (name, folder) => ipcRenderer.invoke('createGroup', name, folder),
   renameGroup: (id, name) => ipcRenderer.invoke('renameGroup', id, name),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),

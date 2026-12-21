@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
+import { getBranch } from './git.ts'
 import { createTurns } from './turns.ts'
 
 let win: BrowserWindow | undefined
@@ -50,7 +51,7 @@ function start(): void {
   app.on('will-quit', db.close)
   const turns = createTurns(db, runTurn, (event) => win?.webContents.send('turn', event))
 
-  for (const [name, call] of Object.entries({ ...db, ...turns, chooseFolder })) {
+  for (const [name, call] of Object.entries({ ...db, ...turns, chooseFolder, getBranch })) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }
   createWindow()

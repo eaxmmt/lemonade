@@ -47,6 +47,8 @@ export interface State {
 export interface Api {
   getState(): Promise<State>
   chooseFolder(): Promise<string | null>
+  /** The branch checked out in a folder, if it's a Git checkout. */
+  getBranch(folder: string): Promise<string | null>
   /** Without a folder, the group gets its own inside the Lemonade folder in the user's home folder. */
   createGroup(name: string, folder: string | null): Promise<void>
   renameGroup(id: string, name: string): Promise<void>
