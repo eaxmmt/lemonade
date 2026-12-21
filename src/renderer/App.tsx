@@ -1,3 +1,74 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { State } from '../shared.ts'
+import { Icon } from './icons.tsx'
+import { Sidebar } from './Sidebar.tsx'
+
+const SELECTED_KEY = 'selectedThread'
+
 export function App() {
-  return <main>Lemonade</main>
+  const [state, setState] = useState<State>()
+  const [selectedId, setSelectedId] = useState(() => localStorage.getItem(SELECTED_KEY))
+  const [error, setError] = useState<string>()
+
+  /** Runs one change, then shows what was saved. Resolves to false if it failed. */
+  const run = useCallback(async (change?: () => Promise<unknown>): Promise<boolean> => {
+    try {
+      await change?.()
+      setState(await window.lemonade.getState())
+      setError(undefined)
+      return true
+    } catch (cause) {
+      setError(String(cause).replace(/^.*Error invoking remote method '\w+': (Error: )?/, ''))
+      return false
+    }
+  }, [])
+
+  useEffect(() => void run(), [run])
+
+  function select(id: string): void {
+    localStorage.setItem(SELECTED_KEY, id)
+    setSelectedId(id)
+  }
+
+  const thread = state?.threads.find((thread) => thread.id === selectedId)
+  const group = state?.groups.find((group) => group.id === thread?.groupId)
+
+  return (
+    <div className="app">
+      {state && <Sidebar state={state} selectedId={selectedId} onSelect={select} run={run} />}
+      <main>
+        <header className="titlebar">
+          {thread && group && (
+            <>
+              <h1>{thread.title}</h1>
+              <span className="muted truncate" title={group.folder}>
+                {group.name}
+              </span>
+              <button
+                className="text-button"
+                onClick={() => run(() => window.lemonade.setSettled(thread.id, thread.settledAt === null))}
+              >
+                <Icon name={thread.settledAt === null ? 'check' : 'undo'} />
+                {thread.settledAt === null ? 'Settle' : 'Unsettle'}
+              </button>
+            </>
+          )}
+        </header>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {state && (
+          <p className="empty">
+            {thread
+              ? 'No messages yet.'
+              : state.groups.length === 0
+                ? 'Add a place or project in the sidebar to get started.'
+                : 'Pick a thread, or start a new one.'}
+          </p>
+        )}
+      </main>
+    </div>
+  )
 }

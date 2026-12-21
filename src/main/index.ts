@@ -1,5 +1,7 @@
-import { app, BrowserWindow, dialog, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { openDb } from './db.ts'
 
 // The original Lemonade already uses %APPDATA%\lemonade.
 if (!app.commandLine.hasSwitch('user-data-dir')) {
@@ -35,7 +37,23 @@ function createWindow(): void {
   else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
 }
 
+async function chooseFolder(): Promise<string | null> {
+  if (!win) return null
+  const { filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
+  return filePaths[0] ?? null
+}
+
 function start(): void {
+  mkdirSync(app.getPath('userData'), { recursive: true })
+  const { close, ...calls } = openDb(
+    path.join(app.getPath('userData'), 'lemonade.db'),
+    path.join(app.getPath('documents'), 'Lemonade'),
+  )
+  app.on('will-quit', close)
+
+  for (const [name, call] of Object.entries({ ...calls, chooseFolder })) {
+    ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
+  }
   createWindow()
 }
 
