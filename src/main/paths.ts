@@ -10,11 +10,11 @@ export function isFolder(folder: string): boolean {
   }
 }
 
-/** Files that can make Git, agents or editors run something. A colon starts a stream, which can be the folder itself. */
-const RUNS_THINGS = /(^|[\\/])(\.(git|codex|claude|agents?|gemini|vscode|husky)[. ]*([\\/:]|$)|\.mcp\.json)/i
+/** Files that can make Git, agents, editors or GitHub run something, or that tell agents what to do. A colon starts a stream, which can be the folder itself. */
+const RUNS_THINGS = /(^|[\\/])(\.(git|github|codex|claude|agents?|gemini|vscode|cursor|windsurf|zed|idea|devcontainer|husky)[. ]*([\\/:]|$)|\.mcp\.json|\.devcontainer\.json|\.envrc|\.(cursor|windsurf)rules|(claude|agents|gemini)(\.\w+)?\.md)/i
 
 /**
- * Whether edits to a file can be allowed without asking each time: it's in the folder, and can't make anything run.
+ * Whether edits to a file can be allowed without asking each time: it's in the folder, and isn't one of those.
  * Links and short names such as GIT~1 count as what they stand for.
  */
 export function isPlainFile(folder: string, file: string): boolean {

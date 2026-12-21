@@ -22,14 +22,16 @@ test('only what is really in a folder counts as inside it', (t) => {
   for (const file of [...outside, '\\\\server\\share\\a.lua', '\\??\\UNC\\server\\share\\a.lua']) assert.equal(isInside(folder, file), false, file)
 })
 
-test("files that can make something run aren't plain, whatever name leads to them", (t) => {
+test("files that can make something run or instruct agents aren't plain, whatever name leads to them", (t) => {
   const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   mkdirSync(path.join(folder, '.git', 'hooks'), { recursive: true })
   symlinkSync(path.join(folder, '.git'), path.join(folder, 'link'), 'junction')
 
-  for (const file of ['a.lua', '.gitignore', 'src/new/a.lua', 'git/a.lua']) assert.equal(isPlainFile(folder, file), true, file)
+  for (const file of ['a.lua', '.gitignore', 'src/new/a.lua', 'git/a.lua', 'docs/agents-guide.md', 'cursor/a.lua', '.github.md']) assert.equal(isPlainFile(folder, file), true, file)
   const others = ['.git/hooks/pre-commit', '.GIT./config', 'link/hooks/pre-commit', '.git::$INDEX_ALLOCATION/config', '.claude::$INDEX_ALLOCATION/settings.json', '.claude/settings.json', '.mcp.json', '../a.lua']
+  others.push('.github/workflows/ci.yml', '.cursor/mcp.json', '.windsurf/a.json', '.zed/settings.json', '.idea/a.xml', '.devcontainer/devcontainer.json', '.devcontainer.json', '.envrc', '.cursorrules')
+  others.push('CLAUDE.md', 'src/claude.local.md', 'AGENTS.md', 'AGENTS.override.md', 'GEMINI.md')
   // Not every drive makes short names.
   if (existsSync(path.join(folder, 'GIT~1'))) others.push('GIT~1/hooks/pre-commit')
   for (const file of others) assert.equal(isPlainFile(folder, file), false, file)
