@@ -24,6 +24,11 @@ const SCHEMA = `
     role TEXT NOT NULL,
     text TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS permissions (
+    threadId TEXT NOT NULL REFERENCES threads(id),
+    permission TEXT NOT NULL,
+    PRIMARY KEY (threadId, permission)
+  ) STRICT;
   CREATE INDEX IF NOT EXISTS messagesByThread ON messages(threadId);
 `
 
@@ -82,6 +87,17 @@ export function openDb(file: string, defaultRoot: string) {
 
     setSession: (id: string, sessionId: string) =>
       update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),
+
+    /** What the user always allows in a thread, in its CLI's own format. */
+    getPermissions: (threadId: string): string[] =>
+      sql
+        .prepare('SELECT permission FROM permissions WHERE threadId = ? ORDER BY rowid')
+        .all(threadId)
+        .map((row) => String(row['permission'])),
+
+    addPermission(threadId: string, permission: string): void {
+      sql.prepare('INSERT OR IGNORE INTO permissions (threadId, permission) VALUES (?, ?)').run(threadId, permission)
+    },
 
     getMessages: (threadId: string) =>
       sql.prepare('SELECT * FROM messages WHERE threadId = ? ORDER BY id').all(threadId) as unknown as Message[],

@@ -41,7 +41,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
 
   async function work(
     threadId: string,
-    turn: Pick<Turn, 'folder' | 'message' | 'sessionId' | keyof ModelSettings>,
+    turn: Pick<Turn, 'folder' | 'message' | 'sessionId' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     try {
       await runTurn({
@@ -50,6 +50,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
         onApproval: (request, signal) => ask(threadId, request, signal),
+        onPermission: (permission) => db.addPermission(threadId, permission),
       })
     } catch (error) {
       errors.set(threadId, error instanceof Error ? error.message : String(error))
@@ -92,7 +93,8 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       errors.delete(threadId)
       setDraft(threadId, '')
       notify({ threadId })
-      void work(threadId, { folder: group.folder, message, sessionId: thread.sessionId, model, effort })
+      const permissions = db.getPermissions(threadId)
+      void work(threadId, { folder: group.folder, message, sessionId: thread.sessionId, permissions, model, effort })
     },
   }
 }

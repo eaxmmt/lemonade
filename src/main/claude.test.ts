@@ -1,8 +1,8 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { PermissionUpdate, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Answer } from '../shared.ts'
-import { askUser, readTurn } from './claude.ts'
+import { askUser, permissionOptions, readTurn } from './claude.ts'
 
 /** Feeds messages through a turn and returns what it reported, in order. */
 async function read(...messages: object[]): Promise<string[][]> {
@@ -16,10 +16,12 @@ async function read(...messages: object[]): Promise<string[][]> {
     sessionId: null,
     model: '',
     effort: 'low',
+    permissions: [],
     onSession: (id) => calls.push(['session', id]),
     onDelta: (text) => calls.push(['delta', text]),
     onText: (text) => calls.push(['text', text]),
     onApproval: async () => 'deny',
+    onPermission: () => {},
   })
   return calls
 }
@@ -62,7 +64,7 @@ test('approvals show exactly what would happen, and only Allow lets it', async (
   const signal = new AbortController().signal
   const ask = async (answer: Answer, tool: string, input: Record<string, unknown>) => {
     let detail = ''
-    const canUseTool = askUser({ onApproval: async (request) => ((detail = request.detail), answer) })
+    const canUseTool = askUser({ onApproval: async (request) => ((detail = request.detail), answer), onPermission: () => {} })
     const result = await canUseTool(tool, input, { signal, toolUseID: 'tool-1', requestId: 'request-1' })
     return [result?.behavior, detail]
   }
@@ -72,4 +74,46 @@ test('approvals show exactly what would happen, and only Allow lets it', async (
     'a.lua\n\n- one\n- two\n+ three',
   ])
   assert.deepEqual(await ask('deny', 'mcp__studio__run', { code: 'x' }), ['deny', '{\n  "code": "x"\n}'])
+})
+
+/** Answers one request with "always", and returns what was offered, allowed now, and kept for later turns. */
+async function always(suggestions: PermissionUpdate[], suppressAlwaysAllowRule = false) {
+  let offered: string | null = null
+  const kept: string[] = []
+  const canUseTool = askUser({
+    onApproval: async (request) => ((offered = request.always), 'always'),
+    onPermission: (permission) => kept.push(permission),
+  })
+  const options = { signal: new AbortController().signal, toolUseID: '1', requestId: '1' }
+  const result = await canUseTool('Bash', { command: 'x' }, { ...options, suggestions, suppressAlwaysAllowRule })
+  return { offered, now: result?.behavior === 'allow' ? result.updatedPermissions : null, kept }
+}
+
+test('always allow stays in the thread, and carries over to its next turns', async () => {
+  const rules = [{ toolName: 'Bash', ruleContent: 'node -e "f(1)" *' }, { toolName: 'mcp__studio__run' }]
+  const { offered, now, kept } = await always([
+    { type: 'addRules', rules, behavior: 'allow', destination: 'localSettings' },
+    { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+  ])
+  assert.match(offered ?? '', /node -e.*mcp__studio__run.*all file changes/)
+  assert.deepEqual(now?.map(({ destination }) => destination), ['session', 'session'])
+  assert.deepEqual(permissionOptions(kept), {
+    permissionMode: 'acceptEdits',
+    additionalDirectories: [],
+    settings: { permissions: { allow: ['Bash(node -e "f\\(1\\)" *)', 'mcp__studio__run'] } },
+  })
+  assert.equal(permissionOptions([]).permissionMode, 'default')
+})
+
+test('always allow is not offered when it would cover too much or nothing', async () => {
+  const none = { offered: null, now: undefined, kept: [] }
+  const rule: PermissionUpdate = {
+    type: 'addRules',
+    rules: [{ toolName: 'Bash' }],
+    behavior: 'allow',
+    destination: 'session',
+  }
+  assert.deepEqual(await always([]), none)
+  assert.deepEqual(await always([rule], true), none)
+  assert.deepEqual(await always([rule, { type: 'setMode', mode: 'bypassPermissions', destination: 'session' }]), none)
 })

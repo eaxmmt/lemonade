@@ -106,8 +106,8 @@ test('approvals wait for their own answer, and stop waiting when they no longer 
   const { turn, finish } = started[0]!
   const waiting = () => turns.getConversation(id).approvals
   const cancel = new AbortController()
-  const first = turn.onApproval({ title: 'Run', detail: 'npm test' }, cancel.signal)
-  const second = turn.onApproval({ title: 'Edit', detail: 'a.lua' }, new AbortController().signal)
+  const first = turn.onApproval({ title: 'Run', detail: 'npm test', always: null }, cancel.signal)
+  const second = turn.onApproval({ title: 'Edit', detail: 'a.lua', always: null }, new AbortController().signal)
   assert.deepEqual(waiting().map(({ title }) => title), ['Run', 'Edit'])
   assert.doesNotThrow(() => structuredClone(turns.getConversation(id)))
 
@@ -117,8 +117,23 @@ test('approvals wait for their own answer, and stop waiting when they no longer 
   assert.equal(await first, 'deny')
   assert.deepEqual(waiting(), [])
 
-  void turn.onApproval({ title: 'Late', detail: '' }, new AbortController().signal)
+  void turn.onApproval({ title: 'Late', detail: '', always: null }, new AbortController().signal)
   finish()
   await settle()
   assert.deepEqual(waiting(), [])
+})
+
+test('what is always allowed stays with its own thread', () => {
+  const [one, two] = [newThread(), newThread()]
+  turns.sendMessage(one, 'One', settings)
+  started[0]!.turn.onPermission('edits')
+  started[0]!.turn.onPermission('edits')
+  assert.deepEqual(db.getPermissions(one), ['edits'])
+  turns.sendMessage(two, 'Two', settings)
+  assert.deepEqual(started[1]!.turn.permissions, [])
+  started[0]!.finish()
+  return settle().then(() => {
+    turns.sendMessage(one, 'Again', settings)
+    assert.deepEqual(started[2]!.turn.permissions, ['edits'])
+  })
 })

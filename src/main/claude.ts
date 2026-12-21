@@ -1,4 +1,4 @@
-import { query, type CanUseTool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type CanUseTool, type Options, type PermissionUpdate, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -10,6 +10,8 @@ export interface Turn extends ModelSettings {
   message: string
   /** The session to carry on, or null to start one. */
   sessionId: string | null
+  /** Everything `onPermission` was given in this thread. */
+  permissions: string[]
   onSession: (sessionId: string) => void
   /** A piece of text that's still being written. */
   onDelta: (text: string) => void
@@ -17,6 +19,8 @@ export interface Turn extends ModelSettings {
   onText: (text: string) => void
   /** Asks the user. The signal aborts if the answer stops mattering. */
   onApproval: (request: Omit<Approval, 'id'>, signal: AbortSignal) => Promise<Answer>
+  /** Something to always allow in this thread from now on. */
+  onPermission: (permission: string) => void
 }
 
 /** Resolves when Claude is done, and rejects if the turn failed. */
@@ -35,7 +39,9 @@ export async function runTurn(turn: Turn): Promise<void> {
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       systemPrompt: { type: 'preset', preset: 'claude_code' },
-      permissionMode: 'default',
+      ...permissionOptions(turn.permissions),
+      // Keeps allowed commands off the command line, where other users of the PC could read them.
+      settingsDelivery: 'initialize',
       canUseTool: askUser(turn),
       // Its questions need answers that Allow and Deny can't give, so Claude asks in its reply instead.
       disallowedTools: ['AskUserQuestion'],
@@ -45,14 +51,48 @@ export async function runTurn(turn: Turn): Promise<void> {
   await readTurn(messages, turn)
 }
 
+/** Sessions don't remember what was allowed, so each turn says it again. */
+export function permissionOptions(permissions: string[]) {
+  const allow: string[] = []
+  const additionalDirectories: string[] = []
+  let permissionMode: 'default' | 'acceptEdits' = 'default'
+  for (const update of permissions.map((permission) => JSON.parse(permission) as PermissionUpdate)) {
+    if (update.type === 'addRules') {
+      for (const { toolName, ruleContent } of update.rules) {
+        // Brackets mark where a rule's content starts and ends.
+        allow.push(ruleContent === undefined ? toolName : `${toolName}(${ruleContent.replace(/[\\()]/g, '\\$&')})`)
+      }
+    } else if (update.type === 'addDirectories') additionalDirectories.push(...update.directories)
+    else if (update.type === 'setMode') permissionMode = 'acceptEdits'
+  }
+  return { permissionMode, additionalDirectories, settings: { permissions: { allow } } } satisfies Options
+}
+
+/** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
+function covers(update: PermissionUpdate): string | null {
+  if (update.type === 'addRules' && update.behavior === 'allow') {
+    return update.rules.map((rule) => [rule.toolName, rule.ruleContent].filter(Boolean).join(': ')).join(', ')
+  }
+  if (update.type === 'addDirectories') return `access to ${update.directories.join(', ')}`
+  if (update.type === 'setMode' && update.mode === 'acceptEdits') return "all file changes in this thread's folders"
+  return null
+}
+
 /** Claude Code calls this for whatever its own rules don't already allow or refuse. */
-export function askUser(turn: Pick<Turn, 'onApproval'>): CanUseTool {
-  return async (tool, input, { title, displayName, signal }) => {
+export function askUser(turn: Pick<Turn, 'onApproval' | 'onPermission'>): CanUseTool {
+  return async (tool, input, { title, displayName, signal, suggestions = [], suppressAlwaysAllowRule }) => {
+    const covered = suggestions.map(covers)
+    const always = suppressAlwaysAllowRule || covered.includes(null) ? null : covered.join(', ') || null
     const answer = await turn.onApproval(
-      { title: title ?? `Claude wants to use ${displayName ?? tool}`, detail: describe(tool, input) },
+      { title: title ?? `Claude wants to use ${displayName ?? tool}`, detail: describe(tool, input), always },
       signal,
     )
-    return answer === 'deny' ? { behavior: 'deny', message: 'The user denied this.' } : { behavior: 'allow' }
+    if (answer === 'deny') return { behavior: 'deny', message: 'The user denied this.' }
+    if (answer === 'allow' || always === null) return { behavior: 'allow' }
+    // Claude often suggests saving to the project's settings, which would reach other threads.
+    const updatedPermissions = suggestions.map((update) => ({ ...update, destination: 'session' as const }))
+    for (const update of updatedPermissions) turn.onPermission(JSON.stringify(update))
+    return { behavior: 'allow', updatedPermissions }
   }
 }
 

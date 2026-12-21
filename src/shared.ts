@@ -39,9 +39,11 @@ export interface Approval {
   title: string
   /** Exactly what would run or change. */
   detail: string
+  /** What "Always allow" would cover, or null if it can't be offered. */
+  always: string | null
 }
 
-export type Answer = 'allow' | 'deny'
+export type Answer = 'allow' | 'always' | 'deny'
 
 export interface Conversation {
   messages: Message[]
