@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isFor, type Answer, type Approval, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
+import { ACCESS, isFor, type Access, type Answer, type Approval, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import { AGENT_NAMES } from './agents.ts'
 import type { Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
@@ -88,7 +88,7 @@ export function createTurns(
   async function work(
     threadId: string,
     group: Group,
-    turn: Pick<Turn, 'message' | 'images' | 'sessionId' | 'cost' | 'permissions' | keyof ModelSettings>,
+    turn: Pick<Turn, 'message' | 'images' | 'sessionId' | 'cost' | 'access' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
     stops.set(threadId, stop)
@@ -204,6 +204,13 @@ export function createTurns(
       db.setSettled(threadId, settled)
     },
 
+    /** Replaces the database's own, which doesn't know what's working. */
+    setAccess(threadId: string, access: Access): void {
+      if (!ACCESS.includes(access)) throw new Error("That isn't a kind of access.")
+      if (drafts.has(threadId)) throw new Error('Stop this thread before changing its access.')
+      db.setAccess(threadId, access)
+    },
+
     /** Does nothing if it was already answered or the turn has ended. */
     answerApproval(threadId: string, approvalId: string, answer: Answer): void {
       if (!['allow', 'always', 'deny'].includes(answer)) throw new Error("That isn't an answer.")
@@ -237,6 +244,7 @@ export function createTurns(
         images,
         sessionId: thread.sessionId,
         cost: thread.cost,
+        access: thread.access,
         permissions,
         cli,
         model,

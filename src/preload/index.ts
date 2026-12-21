@@ -11,6 +11,7 @@ const api: Api = {
   setPinned: (groupId, pinned) => ipcRenderer.invoke('setPinned', groupId, pinned),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
+  setAccess: (id, access) => ipcRenderer.invoke('setAccess', id, access),
   moveThread: (id, beforeId) => ipcRenderer.invoke('moveThread', id, beforeId),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
   getChanges: (threadId) => ipcRenderer.invoke('getChanges', threadId),

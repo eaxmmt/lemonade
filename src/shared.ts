@@ -38,6 +38,13 @@ export interface OpenPlaces {
 /** The CLIs that threads can use. */
 export type Cli = 'claude' | 'codex'
 
+/**
+ * What a thread's agent may do by itself. Asking first is the user's call each time, auto lets a model decide
+ * what's safe, and full never asks. None of them reach another thread's place.
+ */
+export const ACCESS = ['ask', 'auto', 'full'] as const
+export type Access = (typeof ACCESS)[number]
+
 export interface Thread {
   id: string
   groupId: string
@@ -46,6 +53,7 @@ export interface Thread {
   cli: Cli
   /** The CLI's own session ID, once it has one. */
   sessionId: string | null
+  access: Access
   settledAt: number | null
   /** When it was created or last got a message. Null if that was before this was saved. */
   activeAt: number | null
@@ -239,6 +247,8 @@ export interface Api {
   setPinned(groupId: string, pinned: boolean): Promise<void>
   createThread(groupId: string): Promise<string>
   setSettled(id: string, settled: boolean): Promise<void>
+  /** Fails while the thread is working. */
+  setAccess(id: string, access: Access): Promise<void>
   /** Puts a thread right before another in its group, or last. */
   moveThread(id: string, beforeId: string | null): Promise<void>
   getConversation(threadId: string): Promise<Conversation>

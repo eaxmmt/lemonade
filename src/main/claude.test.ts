@@ -29,6 +29,7 @@ async function read(...messages: object[]): Promise<string[][]> {
   cli: 'claude',
     model: '',
     effort: 'low',
+    access: 'ask',
     permissions: [],
     stop: new AbortController().signal,
     onSession: (id) => calls.push(['session', id]),
@@ -151,12 +152,20 @@ test('always allow stays in the thread, and carries over to its next turns', asy
   ])
   assert.match(offered ?? '', /node -e.*Studio's run.*all file changes/)
   assert.deepEqual(now?.map(({ destination }) => destination), ['session', 'session'])
-  assert.deepEqual(permissionOptions(kept), {
+  assert.deepEqual(permissionOptions(kept, 'ask'), {
     permissionMode: 'acceptEdits',
     additionalDirectories: [],
     settings: { permissions: { allow: ['Bash(node -e "f\\(1\\)" *)', 'mcp__Roblox_Studio__run'] } },
   })
-  assert.equal(permissionOptions([]).permissionMode, 'default')
+  assert.equal(permissionOptions([], 'ask').permissionMode, 'default')
+})
+
+test('only full access skips asking, and auto wins over always allowing edits', () => {
+  const edits = JSON.stringify({ type: 'setMode', mode: 'acceptEdits', destination: 'session' })
+  assert.equal(permissionOptions([edits], 'auto').permissionMode, 'auto')
+  assert.equal('allowDangerouslySkipPermissions' in permissionOptions([edits], 'auto'), false)
+  const full = permissionOptions([edits], 'full')
+  assert.deepEqual([full.permissionMode, 'allowDangerouslySkipPermissions' in full], ['bypassPermissions', true])
 })
 
 test('always allow is not offered when it would cover too much or nothing', async () => {

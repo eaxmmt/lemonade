@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Change, Cli, Group, Image, Message, State, Thread } from '../shared.ts'
+import type { Access, Change, Cli, Group, Image, Message, State, Thread } from '../shared.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS groups (
@@ -17,6 +17,7 @@ const SCHEMA = `
     title TEXT NOT NULL,
     cli TEXT NOT NULL,
     sessionId TEXT,
+    access TEXT NOT NULL DEFAULT 'ask',
     settledAt INTEGER,
     activeAt INTEGER,
     cost REAL,
@@ -63,7 +64,7 @@ export function openDb(file: string, defaultRoot: string) {
   // Databases made before these columns existed.
   for (const [table, added] of [
     ['groups', ['pinned INTEGER NOT NULL DEFAULT 0']],
-    ['threads', ['activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER']],
+    ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER']],
     ['messages', ['worked INTEGER']],
   ] as const) {
     const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
@@ -154,6 +155,8 @@ export function openDb(file: string, defaultRoot: string) {
     },
 
     setCli: (id: string, cli: Cli) => update('UPDATE threads SET cli = ? WHERE id = ?', cli, id),
+
+    setAccess: (id: string, access: Access) => update('UPDATE threads SET access = ? WHERE id = ?', access, id),
 
     setSession: (id: string, sessionId: string) =>
       update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),

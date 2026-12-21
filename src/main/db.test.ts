@@ -133,7 +133,7 @@ test('a database from before activity was saved still opens', () => {
   const id = db.createThread(firstGroup().id)
   db.close()
   const old = new DatabaseSync(path.join(dir, 'test.db'))
-  for (const column of ['activeAt', 'cost', 'context', 'position']) old.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
+  for (const column of ['access', 'activeAt', 'cost', 'context', 'position']) old.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
   old.exec('ALTER TABLE messages DROP COLUMN worked')
   old.exec('ALTER TABLE groups DROP COLUMN pinned')
   old.close()

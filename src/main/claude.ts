@@ -1,6 +1,6 @@
 import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { mkdirSync } from 'node:fs'
-import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
+import type { Access, Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
 import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
@@ -25,6 +25,7 @@ export interface Turn extends ModelSettings {
   sessionId: string | null
   /** What the session cost before this turn, in dollars, if that's known. */
   cost: number | null
+  access: Access
   /** Everything `onPermission` was given in this thread. */
   permissions: string[]
   /** Aborts when the user stops the turn. It may still say a little more before it ends. */
@@ -84,7 +85,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       mcpServers: Object.assign({}, ...apps.map(({ servers }) => servers)),
       allowedTools: apps.flatMap(({ reading }) => reading),
       hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },
-      ...permissionOptions(turn.permissions),
+      ...permissionOptions(turn.permissions, turn.access),
       // Keeps allowed commands off the command line, where other users of the PC could read them.
       settingsDelivery: 'initialize',
       canUseTool: askUser(turn),
@@ -174,7 +175,7 @@ export async function* withImages({ message, images }: Pick<Turn, 'message' | 'i
 }
 
 /** Sessions don't remember what was allowed, so each turn says it again. */
-export function permissionOptions(permissions: string[]) {
+export function permissionOptions(permissions: string[], access: Access) {
   const allow: string[] = []
   const additionalDirectories: string[] = []
   let permissionMode: 'default' | 'acceptEdits' = 'default'
@@ -187,7 +188,11 @@ export function permissionOptions(permissions: string[]) {
     } else if (update.type === 'addDirectories') additionalDirectories.push(...update.directories)
     else if (update.type === 'setMode') permissionMode = 'acceptEdits'
   }
-  return { permissionMode, additionalDirectories, settings: { permissions: { allow } } } satisfies Options
+  const settings = { permissions: { allow } }
+  // `refuse` still runs before every call in both of these.
+  if (access === 'full') return { permissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true, additionalDirectories, settings } satisfies Options
+  if (access === 'auto') return { permissionMode: 'auto', additionalDirectories, settings } satisfies Options
+  return { permissionMode, additionalDirectories, settings } satisfies Options
 }
 
 export const nameTool = (tool: string) => tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's ")
