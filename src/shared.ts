@@ -15,6 +15,8 @@ export interface Thread {
   /** The CLI's own session ID, once it has one. */
   sessionId: string | null
   settledAt: number | null
+  /** When it was created or last got a message. Null if that was before this was saved. */
+  activeAt: number | null
 }
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'

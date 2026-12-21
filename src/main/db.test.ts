@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, test } from 'node:test'
 import { folderName, openDb, type Db } from './db.ts'
 
@@ -80,6 +81,30 @@ test("a thread's messages and session survive a restart", () => {
   const sessions = new Map(db.getState().threads.map((thread) => [thread.id, thread.sessionId]))
   assert.equal(sessions.get(id), 'session-1')
   assert.equal(sessions.get(other), null)
+})
+
+test('a message marks its thread as active', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  assert.equal(db.getState().threads[0]?.activeAt, 1000)
+  t.mock.timers.setTime(5000)
+  db.addMessage(id, 'user', 'Build a lobby')
+  restart()
+  assert.equal(db.getState().threads[0]?.activeAt, 5000)
+})
+
+test('a database from before activity was saved still opens', () => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  db.close()
+  const old = new DatabaseSync(path.join(dir, 'test.db'))
+  old.exec('ALTER TABLE threads DROP COLUMN activeAt')
+  old.close()
+  db = open()
+  assert.equal(db.getState().threads[0]?.activeAt, null)
+  db.addMessage(id, 'user', 'Hello')
+  assert.equal(typeof db.getState().threads[0]?.activeAt, 'number')
 })
 
 test('groups with the same name get separate default folders', () => {

@@ -16,7 +16,8 @@ const SCHEMA = `
     title TEXT NOT NULL,
     cli TEXT NOT NULL,
     sessionId TEXT,
-    settledAt INTEGER
+    settledAt INTEGER,
+    activeAt INTEGER
   ) STRICT;
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY,
@@ -38,6 +39,10 @@ export type Db = ReturnType<typeof openDb>
 export function openDb(file: string, defaultRoot: string) {
   const sql = new DatabaseSync(file)
   sql.exec(SCHEMA)
+  // Databases made before threads had this column.
+  if (!sql.prepare('PRAGMA table_info(threads)').all().some((column) => column['name'] === 'activeAt')) {
+    sql.exec('ALTER TABLE threads ADD COLUMN activeAt INTEGER')
+  }
 
   const groups = () => sql.prepare('SELECT * FROM groups ORDER BY rowid').all() as unknown as Group[]
 
@@ -74,8 +79,8 @@ export function openDb(file: string, defaultRoot: string) {
     createThread(groupId: string): string {
       const id = randomUUID()
       sql
-        .prepare("INSERT INTO threads (id, groupId, title, cli) VALUES (?, ?, 'New thread', 'claude')")
-        .run(id, groupId)
+        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt) VALUES (?, ?, 'New thread', 'claude', ?)")
+        .run(id, groupId, Date.now())
       return id
     },
 
@@ -104,6 +109,7 @@ export function openDb(file: string, defaultRoot: string) {
 
     addMessage(threadId: string, role: Message['role'], text: string): void {
       sql.prepare('INSERT INTO messages (threadId, role, text) VALUES (?, ?, ?)').run(threadId, role, text)
+      update('UPDATE threads SET activeAt = ? WHERE id = ?', Date.now(), threadId)
     },
   }
 }
