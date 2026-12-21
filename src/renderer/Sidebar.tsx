@@ -192,7 +192,12 @@ function GroupSection({ group, open, searching, onNewThread, run, children }: Gr
             <Icon name="chevron" />
             <Icon name="folder" />
             <span className="truncate">{group.name}</span>
-            {open && <StudioMark label="Open in Roblox Studio" />}
+            {open && (
+              <span className="studio-open" role="img" aria-label="Open in Roblox Studio" title="Open in Roblox Studio">
+                <span className="open-dot" />
+                <span>Studio open</span>
+              </span>
+            )}
           </>
         }
       >

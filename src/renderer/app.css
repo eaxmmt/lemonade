@@ -128,6 +128,11 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .group-header .icon-folder { color: var(--text-2); width: 16px; height: 16px; }
 .studio-mark { display: inline-flex; flex: none; color: light-dark(#175ea7, #85c4ff); }
 .roblox-mark { width: 13px; height: 13px; flex: none; }
+.studio-open { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: 3px; font-size: 11px; font-weight: 500; color: var(--open); }
+/* Without room for the words, the name matters more and the dot is enough. */
+@container (max-width: 189px) {
+  .studio-open > :last-child { display: none; }
+}
 @container (max-width: 239px) {
   .group-header:is(:hover, :focus-within) .icon-folder { display: none; }
 }
