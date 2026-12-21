@@ -154,6 +154,9 @@ export interface ClaudeAccount {
   plan: string | null
 }
 
+/** Whether Blender is installed and has the add-on that lets agents use it. */
+export type BlenderStatus = 'missing' | 'notSetUp' | 'ready'
+
 /** A Claude plan, API billing through the Anthropic Console, or an organization's single sign-on. */
 export type SignInMethod = 'claudeai' | 'console' | 'sso'
 
