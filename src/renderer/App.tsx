@@ -8,7 +8,7 @@ import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
-const SELECTED_KEY = 'selectedThread'
+export const SELECTED_KEY = 'selectedThread'
 const PANEL_KEY = 'panel'
 
 export function App() {

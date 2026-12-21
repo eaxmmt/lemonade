@@ -8,11 +8,16 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { restoreWidths } from './ResizeHandle.tsx'
 import { restorePalette } from './ThemePicker.tsx'
+import { UsageWindow } from './UsageWindow.tsx'
+
+/** Both windows load this page. */
+const isUsage = location.search === '?usage'
+if (isUsage) document.title = 'Usage'
 
 restorePalette()
 restoreWidths()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {isUsage ? <UsageWindow /> : <App />}
   </StrictMode>,
 )

@@ -1,5 +1,5 @@
 import { createVault } from './vault.ts'
-import { app, BrowserWindow, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
+import { app, BrowserWindow, type BrowserWindowConstructorOptions, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isBigNews, type Api, type BrowserAgent, type State, type TurnEvent, type UsageReport } from '../shared.ts'
@@ -27,15 +27,14 @@ type Calls = {
 }
 
 let win: BrowserWindow | undefined
+let usageWin: BrowserWindow | undefined
 // Windows removes the icon if this is garbage collected.
 let tray: Tray | undefined
 
-function createWindow(): void {
-  win = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    minWidth: 720,
-    minHeight: 480,
+/** Opens a window with Lemonade's page. `query` says what the page shows. */
+function openWindow(options: BrowserWindowConstructorOptions, query = ''): BrowserWindow {
+  const opened = new BrowserWindow({
+    ...options,
     show: false,
     icon: iconFile,
     backgroundColor: windowColors().color,
@@ -43,19 +42,47 @@ function createWindow(): void {
     titleBarOverlay: { ...windowColors(), height: 43 },
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), sandbox: true },
   })
-  win.once('ready-to-show', () => win?.show())
-  win.on('closed', () => (win = undefined))
+  opened.once('ready-to-show', () => opened.show())
 
-  // The window only ever shows Lemonade. Web links open in the browser.
-  win.webContents.on('will-navigate', (event) => event.preventDefault())
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  // A window only ever shows Lemonade. Web links open in the browser.
+  opened.webContents.on('will-navigate', (event) => event.preventDefault())
+  opened.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
+  if (!app.isPackaged && devUrl) void opened.loadURL(new URL(query, devUrl).href)
+  else void opened.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), { search: query })
+  return opened
+}
+
+function createWindow(): void {
+  win = openWindow({ width: 1200, height: 800, minWidth: 720, minHeight: 480 })
+  win.on('closed', () => (win = undefined))
+}
+
+/** Opens the usage over the main window, or brings it to the front. */
+function openUsage(): void {
+  if (usageWin) return usageWin.focus()
+  if (!win) return
+  const { x, y, width, height } = screen.getDisplayMatching(win.getBounds()).workArea
+  const size = { width: Math.min(660, width), height: Math.min(760, height) }
+  usageWin = openWindow(
+    {
+      ...size,
+      x: Math.round(x + (width - size.width) / 2),
+      y: Math.round(y + (height - size.height) / 2),
+      minWidth: 360,
+      minHeight: 320,
+      // It stays over the main window, and is minimized and closed with it.
+      parent: win,
+      minimizable: false,
+      maximizable: false,
+    },
+    '?usage',
+  )
+  usageWin.on('closed', () => (usageWin = undefined))
 }
 
 async function captureScreen() {
@@ -63,6 +90,8 @@ async function captureScreen() {
   if (!window?.isVisible()) throw new Error('Open Lemonade to capture the screen.')
   const display = screen.getDisplayMatching(window.getBounds())
   const { width, height } = display.size
+  const usage = usageWin
+  usage?.hide()
   window.hide()
   try {
     // Give the desktop compositor time to remove our window.
@@ -80,6 +109,7 @@ async function captureScreen() {
     return source.thumbnail.toPNG()
   } finally {
     if (!window.isDestroyed()) window.show()
+    if (usage && !usage.isDestroyed()) usage.showInactive()
   }
 }
 
@@ -101,7 +131,7 @@ function alertNeedsYou({ threads, needsYou }: Pick<State, 'threads' | 'needsYou'
   }
   for (const threadId of needsYou) {
     if (alerts.has(threadId)) continue
-    if (win?.isFocused()) {
+    if (BrowserWindow.getFocusedWindow()) {
       alerts.set(threadId, null)
       continue
     }
@@ -153,7 +183,7 @@ function start(): void {
   const blenderSetup = createBlenderSetup()
   app.on('will-quit', blenderSetup.stopSetup)
   const onTurn = (event: TurnEvent) => {
-    win?.webContents.send('turn', event)
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send('turn', event)
     if (isBigNews(event)) alertNeedsYou(turns.getState())
   }
   const run = (turn: Turn) => ({ claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn })[turn.cli](turn)
@@ -172,7 +202,7 @@ function start(): void {
     return accounts.signOutAgent(agent)
   }
 
-  const theme = createTheme(path.join(app.getPath('userData'), 'theme'), () => win)
+  const theme = createTheme(path.join(app.getPath('userData'), 'theme'))
 
   // One by one, so nothing else these can do is open to the window.
   const calls: Calls = {
@@ -205,6 +235,7 @@ function start(): void {
     cancelAgentSignIn: accounts.cancelAgentSignIn,
     signOutAgent,
     getUsage,
+    openUsage,
     installAgent: installer.installAgent,
     cancelInstall: installer.cancelInstall,
     signIn: setup.signIn,
@@ -219,8 +250,10 @@ function start(): void {
   }
   for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (event, ...args) => {
-      // Only Lemonade's own page, not a frame in it.
-      if (!win || event.senderFrame !== win.webContents.mainFrame) throw new Error('Only the window can ask for this.')
+      // Only Lemonade's own pages, not a frame in them.
+      if (![win, usageWin].some((window) => window && event.senderFrame === window.webContents.mainFrame)) {
+        throw new Error("Only Lemonade's windows can ask for this.")
+      }
       return (call as (...args: unknown[]) => unknown)(...args)
     })
   }
@@ -248,6 +281,7 @@ function keepWorking(countWorking: () => number, stopAll: () => Promise<void>): 
   win?.on('close', (event) => {
     if (state === 'quitting' || countWorking() === 0) return
     event.preventDefault()
+    usageWin?.close()
     win?.hide()
   })
 
@@ -274,6 +308,7 @@ function keepWorking(countWorking: () => number, stopAll: () => Promise<void>): 
       state = 'open'
       return
     }
+    usageWin?.close()
     win?.hide()
     await stopAll()
     state = 'quitting'

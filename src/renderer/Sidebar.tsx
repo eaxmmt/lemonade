@@ -149,6 +149,9 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
         <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={inSettings} onClick={onSettings}>
           <Icon name="gear" />
         </button>
+        <button className="icon-button" title="Usage" aria-label="Usage" onClick={() => run(window.lemonade.openUsage)}>
+          <Icon name="chart" />
+        </button>
       </footer>
     </nav>
   )

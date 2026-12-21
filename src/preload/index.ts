@@ -43,6 +43,7 @@ const api: Api = {
   sendSignInCode: (code) => ipcRenderer.invoke('sendSignInCode', code),
   cancelSignIn: () => ipcRenderer.invoke('cancelSignIn'),
   signOut: () => ipcRenderer.invoke('signOut'),
+  openUsage: () => ipcRenderer.invoke('openUsage'),
   getTheme: () => ipcRenderer.invoke('getTheme'),
   setTheme: (theme) => ipcRenderer.invoke('setTheme', theme),
   getBlender: () => ipcRenderer.invoke('getBlender'),

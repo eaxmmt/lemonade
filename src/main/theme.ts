@@ -1,4 +1,4 @@
-import { nativeTheme, type BrowserWindow } from 'electron'
+import { BrowserWindow, nativeTheme } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Theme } from '../shared.ts'
 
@@ -12,14 +12,15 @@ export function windowColors() {
   return COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']
 }
 
-/** Keeps the theme in a file, so the window opens in the right color. The page follows through CSS. */
-export function createTheme(file: string, getWindow: () => BrowserWindow | undefined) {
+/** Keeps the theme in a file, so the windows open in the right color. The pages follow through CSS. */
+export function createTheme(file: string) {
   nativeTheme.themeSource = read(file)
   // Windows can change its own theme at any time too.
   nativeTheme.on('updated', () => {
-    const win = getWindow()
-    win?.setBackgroundColor(windowColors().color)
-    win?.setTitleBarOverlay(windowColors())
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.setBackgroundColor(windowColors().color)
+      win.setTitleBarOverlay(windowColors())
+    }
   })
   return {
     getTheme: (): Theme => nativeTheme.themeSource,

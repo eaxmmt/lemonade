@@ -324,6 +324,8 @@ export interface Api {
   cancelSignIn(): Promise<void>
   /** Signs out everything on this PC that uses Claude Code. */
   signOut(): Promise<void>
+  /** Opens the usage in its own window, or brings it to the front. */
+  openUsage(): Promise<void>
   getTheme(): Promise<Theme>
   setTheme(theme: Theme): Promise<void>
   getBlender(): Promise<BlenderStatus>
