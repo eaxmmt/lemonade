@@ -19,7 +19,7 @@ async function read(...messages: object[]): Promise<string[][]> {
   await readTurn(stream(), {
     folder: '',
     getPlace: () => null,
-    isBlenderOpen: () => false,
+    getBlender: () => null,
     takeBlender: () => true,
     onStudio: () => {},
     message: '',
@@ -162,16 +162,15 @@ test('approvals show exactly what would happen, and only Allow lets it', async (
   assert.deepEqual(await ask('deny', 'mcp__studio__run', { code: 'x' }), ['deny', '{\n  "code": "x"\n}'])
 })
 
-test('Claude looks at the scene without asking, but not at files, and not while another thread has Blender', async () => {
-  const decide = async (tool_input: object, free = true) => {
+test('Claude is refused Blender while another thread has it', async () => {
+  const decide = async (free: boolean) => {
     const hook = refuse({ getPlace: () => null, takeBlender: () => free, onStudio: () => {} })
-    const event = { hook_event_name: 'PreToolUse', tool_name: 'mcp__blender__look', tool_input } as unknown as Parameters<typeof hook>[0]
+    const event = { hook_event_name: 'PreToolUse', tool_name: 'mcp__lemonade_blender__look', tool_input: {} } as unknown as Parameters<typeof hook>[0]
     const { hookSpecificOutput: output } = (await hook(event, undefined, { signal: new AbortController().signal })) as { hookSpecificOutput?: { permissionDecision?: string } }
     return output?.permissionDecision
   }
-  assert.equal(await decide({ mode: 'camera' }), 'allow')
-  assert.equal(await decide({ image: 'D:/a.png' }), undefined)
-  assert.equal(await decide({}, false), 'deny')
+  assert.equal(await decide(true), undefined)
+  assert.equal(await decide(false), 'deny')
 })
 
 /** Answers one request with "always", and returns what was offered, allowed now, and kept for later turns. */

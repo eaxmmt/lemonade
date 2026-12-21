@@ -3,13 +3,15 @@ import { app, BrowserWindow, type BrowserWindowConstructorOptions, desktopCaptur
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isBigNews, type Api, type BrowserAgent, type State, type TurnEvent, type UsageReport } from '../shared.ts'
+import blenderAddon from '../../resources/blender/lemonade_blender.py?raw'
 import iconFile from '../../resources/icon.png?asset'
 import blenderModels from '../../resources/skills/blender-models.md?raw'
 import robloxBuilding from '../../resources/skills/roblox-building.md?raw'
 import robloxScripts from '../../resources/skills/roblox-scripts.md?raw'
 import { createAccounts } from './accounts.ts'
 import { AGENT_NAMES } from './agents.ts'
-import { createBlenderSetup, watchBlender } from './blender.ts'
+import { createBlenderSetup } from './blender.ts'
+import { linkBlender } from './blenderLink.ts'
 import { runTurn, type Turn } from './claude.ts'
 import { runAntigravityTurn } from './antigravityTurn.ts'
 import { runCodexTurn } from './codex.ts'
@@ -188,10 +190,10 @@ function start(): void {
   const onApps = () => win?.webContents.send('apps')
   const places = watchPlaces(onApps)
   app.on('will-quit', places.stop)
-  const blender = watchBlender(onApps)
+  const blender = linkBlender(path.join(app.getPath('userData'), 'blender.json'), onApps)
   app.on('will-quit', blender.stop)
-  const blenderSetup = createBlenderSetup()
-  app.on('will-quit', blenderSetup.stopSetup)
+  const blenderSetup = createBlenderSetup(blenderAddon)
+  blenderSetup.updateBlender()
   const onTurn = (event: TurnEvent) => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send('turn', event)
     if (isBigNews(event)) alertNeedsYou(turns.getState())
@@ -211,8 +213,8 @@ function start(): void {
     if (turn.stop.aborted) return
     return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli]({ ...turn, skills: skills.describeSkills() })
   }
-  const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
-  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen(), updates: updater.getUpdates() })
+  const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.getBlender)
+  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.getBlender() !== null, updates: updater.getUpdates() })
   const countWorking = () => Object.keys(turns.getState().working).length
   function checkIdle(): void {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')

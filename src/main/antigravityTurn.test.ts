@@ -23,7 +23,7 @@ function thread(answer: Answer, { permissions = [] as string[], access = 'ask' a
   const refused = new Map<string, string>()
   const reply = answerPermissions(
     { folder: 'C:\\obby', access, skills: { folder: 'C:\\skills', about: '' }, getPlace: () => obby, takeBlender: () => true, onStudio: () => {}, permissions, onApproval: async (request) => (asked.push(request), answer), onPermission: (permission) => saved.push(permission) },
-    [robloxTools(obby)!, blenderTools(true, 'C:\\obby')!],
+    [robloxTools(obby)!, blenderTools(() => async () => ({ text: '' }), 'C:\\obby')!],
     refused,
     () => 'C:\\notes\\session',
   )
@@ -54,12 +54,12 @@ test('commands and edits ask, except plain reads and what is always allowed', as
   assert.equal(await next.use('something_new'), false)
 })
 
-test('looking at a file with Blender asks every time', async () => {
+test('looking at the scene in Blender skips asking, and scripts can always be allowed', async () => {
   const { use, asked, saved } = thread('always')
-  assert.equal(await use('mcp_blender_look'), true)
+  assert.equal(await use('mcp_lemonade_blender_look'), true)
   assert.equal(asked.length, 0)
-  for (let time = 0; time < 2; time++) assert.equal(await use('mcp_blender_look', { image: 'D:/a.png' }), true)
-  assert.deepEqual([asked.length, asked[0]!.always, saved.length], [2, null, 0])
+  for (let time = 0; time < 2; time++) assert.equal(await use('mcp_lemonade_blender_run_script', { code: 'x' }), true)
+  assert.deepEqual([asked.length, asked[0]!.detail, asked[0]!.always, saved.length], [1, 'x', "Blender's run_script", 1])
 })
 
 test('a command is judged by the folder it runs in, not only by its text', async () => {
@@ -124,7 +124,7 @@ async function run(updates: object[], more: Partial<Turn> = {}, fail?: string) {
   const sent: [string, any][] = []
   const seen = { texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[], asked: 0, sent }
   const turn = {
-    cli: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh', folder: path.join(root, 'plain'), getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true,
+    cli: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh', folder: path.join(root, 'plain'), getPlace: () => null, getBlender: () => null, takeBlender: () => true,
     onStudio: () => {}, message: 'Hi', images: [], history: null, sessionId: null, cost: 1, access: 'ask', permissions: [], stop: signal, onSession: () => {}, onDelta: () => {},
     onText: (text) => seen.texts.push(text), onStep: (...step) => seen.steps.push(step), onApproval: async () => (seen.asked++, 'deny'), onChange: (change) => seen.changes.push(change),
     onUsage: (...usage) => seen.usage.push(...usage), onPermission: () => {}, onTitle: () => {}, ...more,

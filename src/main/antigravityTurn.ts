@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Effort } from '../shared.ts'
 import { ANTIGRAVITY_HOME, startAgent } from './agents.ts'
-import { blenderTools, HIDDEN, isSceneLook, LOOK } from './blender.ts'
+import { blenderTools } from './blender.ts'
 import { readChange, readTexts } from './changes.ts'
 import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openGate } from './gate.ts'
@@ -61,7 +61,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
     if (turn.stop.aborted) return
     throw new Error("Antigravity can't leave out this project's own hooks and servers, so the thread didn't start.")
   }
-  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
+  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder)].filter((tools) => tools !== null)
   /** Why calls that Antigravity asked about won't go through, by tool. The gate tells it, because an answer can't. */
   const refused = new Map<string, string>()
   const gate = await openGate({
@@ -72,7 +72,6 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
       refused.delete(tool)
       return reason
     },
-    isHidden: (server, name) => HIDDEN.includes(toolName(server, name)),
     onResult: (server, name, input, result) => reportCall(turn, toolName(server, name), input, result),
   })
   const usage = countUsage(turn)
@@ -258,7 +257,7 @@ export function describeUpdate({ name, kind, title, status, rawInput, content }:
     // Before it ends, this can be what it's about to do.
     ...(text && (status === 'completed' || status === 'failed') && { output: text }),
   }
-  const [, server, tool] = /^mcp_(Roblox_Studio|blender)_(.+)$/.exec(name ?? title ?? '') ?? []
+  const [, server, tool] = /^mcp_(Roblox_Studio|lemonade_blender)_(.+)$/.exec(name ?? title ?? '') ?? []
   if (server && tool) return rawInput ? { ...step, ...describeCall(toolName(server, tool), rawInput, folder) } : step
   const { CommandLine: command, Path: file } = rawInput ?? {}
   const subject = typeof command === 'string' ? command : typeof file === 'string' ? shortPath(folder, toPath(file)) : title
@@ -347,10 +346,8 @@ export function answerPermissions(
       refused.set(tool, reason)
       return true
     }
-    if (reading.includes(tool) || isSceneLook(tool, input)) return true
-    // Always allowing one file would allow every other.
-    const always = tool === LOOK ? null : nameTool(tool)
-    if (!(await ask(`Antigravity wants to use ${nameTool(tool)}`, describe(tool, input), signal, always, { tool }))) return false
+    if (reading.includes(tool)) return true
+    if (!(await ask(`Antigravity wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }))) return false
     // Another place may have opened while the user was deciding.
     const late = refusal(tool, input, turn.getPlace())
     if (late !== null) refused.set(tool, late)

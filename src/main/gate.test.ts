@@ -13,7 +13,7 @@ function fakeServer() {
     for (const line of String(data).trim().split('\n')) {
       const message = JSON.parse(line)
       heard.push(message)
-      const result = message.method === 'tools/list' ? { tools: [{ name: 'run' }, { name: 'secret' }] } : { content: [], did: message.params?.name }
+      const result = message.method === 'tools/list' ? { tools: [{ name: 'run' }] } : { content: [], did: message.params?.name }
       if (message.id !== undefined) child.stdout.write(`${JSON.stringify({ id: message.id, result })}\n`)
     }
   })
@@ -27,7 +27,6 @@ async function open(servers: Parameters<typeof openGate>[0]['servers'] = { studi
     {
       servers,
       check: (_server, _tool, input) => (input['place'] === 'mine' ? null : 'Not your place.'),
-      isHidden: (_server, tool) => tool === 'secret',
       onResult: (server, tool, input) => results.push([server, tool, input]),
     },
     start,
@@ -42,7 +41,6 @@ test('only calls that pass the check reach the server', async () => {
   const { gate, heard, results, ask } = await open()
   const refused = await ask('tools/call', { name: 'run', arguments: { place: 'other' } })
   assert.deepEqual(refused.result, { isError: true, content: [{ type: 'text', text: 'Not your place.' }] })
-  assert.equal((await ask('tools/call', { name: 'secret', arguments: { place: 'mine' } })).result.isError, true)
   assert.equal(heard.length, 0)
   assert.equal((await ask('tools/call', { name: 'run', arguments: { place: 'mine', toolSummary: 'x' } })).result.did, 'run')
   assert.deepEqual(heard[0].params, { name: 'run', arguments: { place: 'mine' } })
@@ -50,7 +48,7 @@ test('only calls that pass the check reach the server', async () => {
   gate.close()
 })
 
-test('hidden tools are not listed, and other methods are not passed on', async () => {
+test('tools are listed, and other methods are not passed on', async () => {
   const { gate, heard, ask } = await open()
   // Studio's server ends if anything comes before this.
   assert.ok((await ask('server/discover')).error)

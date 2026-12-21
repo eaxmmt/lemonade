@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { BLENDER_SERVER, blenderTools, HIDDEN, isSceneLook, LOOK } from './blender.ts'
+import { BLENDER_SERVER, blenderTools } from './blender.ts'
 import { readChange, readPatch } from './changes.ts'
 import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
+import { openGate, type Gate } from './gate.ts'
 import { readInstructions } from './instructions.ts'
 import { isPlainFile } from './paths.ts'
 import { price } from './prices.ts'
@@ -16,7 +17,8 @@ const STOP_TIME = 5000
 
 /** Resolves when Codex is done, and rejects if the turn failed. */
 export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> {
-  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
+  const blender = blenderTools(turn.getBlender, turn.folder)
+  const apps = [robloxTools(turn.getPlace()), blender].filter((tools) => tools !== null)
   const answer = answerRequests(turn, apps.flatMap(({ reading }) => reading), review)
   const usage = countUsage(turn)
   /** Edits by ID, because Codex doesn't repeat them when it asks. */
@@ -79,6 +81,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
   const interrupt = () => void codex.request('turn/interrupt', { threadId, turnId }).catch(giveUp)
   // Asking lets Codex save the session properly. Ending its process is for when it doesn't answer.
   let deadline: NodeJS.Timeout | undefined
+  let gate: Gate | undefined
   const stop = () => {
     deadline = setTimeout(giveUp, STOP_TIME)
     if (turnId) interrupt()
@@ -87,6 +90,8 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
   try {
     const { account, requiresOpenaiAuth } = await codex.request('account/read')
     if (!account && requiresOpenaiAuth) throw new Error('Codex is signed out. Sign in from Settings, under Providers.')
+    // Codex can only reach Lemonade's own tools over HTTP.
+    if (blender) gate = await openGate({ servers: blender.servers, check: (server, name, input) => checkTool(turn, toolName(server, name), input), onResult: () => {} })
     const settings = {
       cwd: turn.folder,
       model: turn.model,
@@ -95,7 +100,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
       sandbox: 'danger-full-access',
-      config: { ...serverConfig(apps), ...distrust(turn.folder) },
+      config: { ...serverConfig(apps, gate?.servers), ...distrust(turn.folder) },
     }
     if (turn.access === 'auto') {
       reviewer = codex.request('thread/start', { ...settings, ephemeral: true }).then(({ thread }) => thread.id)
@@ -138,6 +143,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     turn.stop.removeEventListener('abort', stop)
     // First, because saving the usage could fail.
     codex.close()
+    gate?.close()
     usage.report()
   }
 }
@@ -228,18 +234,18 @@ function countUsage({ model, cost: before, onUsage }: Pick<Turn, 'model' | 'cost
 /**
  * Replaces whatever the user's own settings say about these servers, so that every call asks Lemonade,
  * even in threads that can't use them. Tools that were always allowed in Codex would skip the wrong-place block.
+ * `gated` are those it reaches through the gate.
  */
-export function serverConfig(apps: Pick<AppTools, 'servers'>[]): Record<string, object> {
-  const servers = Object.assign({}, ...apps.map(({ servers }) => servers)) as AppTools['servers']
+export function serverConfig(apps: Pick<AppTools, 'servers'>[], gated: Gate['servers'] = []): Record<string, object> {
+  const servers: Record<string, object> = Object.assign({}, ...apps.map(({ servers }) => servers))
+  for (const { name, url, headers } of gated) servers[name] = { url, http_headers: Object.fromEntries(headers.map(({ name, value }) => [name, value])) }
   return Object.fromEntries(
     [ROBLOX_SERVER, BLENDER_SERVER].map((name) => {
-      const prefix = toolName(name, '')
-      const hidden = HIDDEN.filter((tool) => tool.startsWith(prefix)).map((tool) => tool.slice(prefix.length))
       const server = servers[name]
       return [
         `mcp_servers.${name}`,
         server
-          ? { ...server, default_tools_approval_mode: 'prompt', disabled_tools: hidden, startup_timeout_sec: 60, tool_timeout_sec: 600 }
+          ? { ...server, default_tools_approval_mode: 'prompt', startup_timeout_sec: 60, tool_timeout_sec: 600 }
           : { command: systemProgram('cmd.exe'), enabled: false },
       ]
     }),
@@ -308,10 +314,8 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'skills' |
     const tool = toolName(server, name)
     const refused = checkTool(turn, tool, input)
     if (refused !== null) return refused
-    if (reading.includes(tool) || isSceneLook(tool, input)) return true
-    // Always allowing one file would allow every other.
-    const always = tool === LOOK ? null : nameTool(tool)
-    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, always, { tool }, { name, namespace: `mcp__${server}`, input }))) return false
+    if (reading.includes(tool)) return true
+    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }, { name, namespace: `mcp__${server}`, input }))) return false
     // Another place may have opened while the user was deciding.
     return refusal(tool, input, turn.getPlace()) ?? true
   }

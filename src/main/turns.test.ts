@@ -30,7 +30,7 @@ beforeEach(() => {
     (turn) => new Promise((finish, fail) => started.push({ turn, finish, fail })),
     (event) => events.push(event),
     () => places,
-    () => true,
+    () => null,
   )
   db.createGroup('Obby', obby)
 })
@@ -235,7 +235,7 @@ test('older threads without a title get one from their first message', () => {
   const [used, empty] = [newThread(), newThread()]
   db.addMessage(used, 'user', 'Build a lobby')
   db.addMessage(used, 'assistant', 'Done')
-  createTurns(db, async () => {}, () => {}, () => [], () => false)
+  createTurns(db, async () => {}, () => {}, () => [], () => null)
   const titles = Object.fromEntries(db.getState().threads.map(({ id, title }) => [id, title]))
   assert.deepEqual([titles[used], titles[empty]], ['Build a lobby', 'New thread'])
 })

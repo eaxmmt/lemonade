@@ -1,7 +1,8 @@
 import type { CanUseTool, HookCallback, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { Access, Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
 import { findAgent } from './agents.ts'
-import { blenderRefusal, blenderTools, HIDDEN, isSceneLook, LOOK } from './blender.ts'
+import { blenderRefusal, blenderTools } from './blender.ts'
+import type { AskBlender } from './blenderLink.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
 import { forClaude, type OwnServer } from './ownServer.ts'
@@ -14,8 +15,8 @@ export interface Turn extends ModelSettings {
   folder: string
   /** The thread's place, if it's open in Studio right now. */
   getPlace: () => Place | null
-  /** Whether agents can use Blender right now. */
-  isBlenderOpen: () => boolean
+  /** Blender, if it's open right now. */
+  getBlender: () => AskBlender | null
   /** Keeps Blender for this thread until the turn ends. False if another thread has it. */
   takeBlender: () => boolean
   /** The user's skills. A thread doesn't know them, so they're added when its turn starts. */
@@ -80,7 +81,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   if (turn.stop.aborted) return
 
   const abortController = new AbortController()
-  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
+  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder)].filter((tools) => tools !== null)
   const messages = query({
     prompt: turn.images.length > 0 || turn.history ? inParts(turn) : turn.message,
     options: {
@@ -101,7 +102,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       settingsDelivery: 'initialize',
       canUseTool: askUser(turn),
       // Its questions need answers that Allow and Deny can't give, so Claude asks in its reply instead.
-      disallowedTools: ['AskUserQuestion', ...HIDDEN],
+      disallowedTools: ['AskUserQuestion'],
       includePartialMessages: true,
       // Newer models keep their thoughts to themselves otherwise.
       extraArgs: { 'thinking-display': 'summarized' },
@@ -150,9 +151,7 @@ export function refuse(turn: Pick<Turn, 'getPlace' | 'takeBlender' | 'onStudio'>
   return async (event) => {
     if (event.hook_event_name !== 'PreToolUse') return {}
     const reason = checkTool(turn, event.tool_name, event.tool_input)
-    if (reason === null) {
-      return isSceneLook(event.tool_name, event.tool_input) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } } : {}
-    }
+    if (reason === null) return {}
     return {
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
     }
@@ -217,7 +216,7 @@ export function permissionOptions(permissions: string[], access: Access, readabl
 }
 
 export const nameTool = (tool: string) =>
-  tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's ").replace(/^mcp__(.+?)__/, "$1's ")
+  tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__lemonade_blender__/, "Blender's ").replace(/^mcp__(.+?)__/, "$1's ")
 
 /** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
 function covers(update: PermissionUpdate): string | null {
@@ -233,8 +232,7 @@ function covers(update: PermissionUpdate): string | null {
 export function askUser(turn: Pick<Turn, 'getPlace' | 'onApproval' | 'onPermission'>): CanUseTool {
   return async (tool, input, { title, displayName, signal, suggestions = [], suppressAlwaysAllowRule }) => {
     const covered = suggestions.map(covers)
-    // Always allowing one file would allow every other.
-    const always = suppressAlwaysAllowRule || tool === LOOK || covered.includes(null) ? null : covered.join(', ') || null
+    const always = suppressAlwaysAllowRule || covered.includes(null) ? null : covered.join(', ') || null
     const answer = await turn.onApproval(
       { title: title ?? `Claude wants to use ${displayName ?? tool}`, detail: describe(tool, input), always },
       signal,
@@ -261,7 +259,7 @@ export function describe(tool: string, input: Record<string, unknown>): string {
     return `${input['file_path']}\n\n${change(input)}`
   }
   if (tool.endsWith('__execute_luau')) return `${input['datamodel_type']}\n\n${input['code']}`
-  if (tool.endsWith('__execute_blender_code')) return String(input['code'])
+  if (tool.endsWith('__run_script')) return String(input['code'])
   if (tool.endsWith('__multi_edit') && Array.isArray(input['edits'])) {
     return [[input['file_path'], input['className']].filter(Boolean).join(' '), ...input['edits'].map(change)].join('\n\n')
   }

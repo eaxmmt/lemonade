@@ -31,7 +31,7 @@ function thread(answer: Answer, { place = obby as Place | null, permissions = []
       onApproval: async (request) => (asked.push(request), answer),
       onPermission: (permission) => saved.push(permission),
     },
-    robloxTools(obby)!.reading,
+    [...robloxTools(obby)!.reading, 'mcp__lemonade_blender__look'],
     async (call) => (reviewed.push(call), safe),
   )
   const decide = async (method: string, params: object, patches: any[] = []) => {
@@ -121,16 +121,16 @@ test('full access never asks, but keeps to its own place', async () => {
   assert.equal(await use('Roblox_Studio', 'execute_luau', { studio_id: 'other' }), 'decline')
   assert.equal(told.length, 1)
   assert.equal(asked.length, 0)
-  assert.equal(await thread('allow', { access: 'full', blender: false }).use('blender', 'look', {}), 'decline')
+  assert.equal(await thread('allow', { access: 'full', blender: false }).use('lemonade_blender', 'look', {}), 'decline')
 })
 
-test('looking at a file with Blender asks every time', async () => {
+test('looking at the scene in Blender skips asking, and scripts can always be allowed', async () => {
   const { use, asked, saved } = thread('always')
-  assert.equal(await use('blender', 'look', {}), 'accept')
+  assert.equal(await use('lemonade_blender', 'look', {}), 'accept')
   assert.equal(asked.length, 0)
-  for (let time = 0; time < 2; time++) assert.equal(await use('blender', 'look', { image: 'D:/a.png' }), 'accept')
-  assert.deepEqual([asked.length, asked[0]!.always, saved.length], [2, null, 0])
-  assert.equal(await thread('deny').use('blender', 'look', { image: 'D:/a.png' }), 'decline')
+  for (let time = 0; time < 2; time++) assert.equal(await use('lemonade_blender', 'run_script', { code: 'x' }), 'accept')
+  assert.deepEqual([asked.length, asked[0]!.detail, asked[0]!.always, saved.length], [1, 'x', "Blender's run_script", 1])
+  assert.equal(await thread('deny').use('lemonade_blender', 'run_script', { code: 'x' }), 'decline')
 })
 
 test("auto allows edits in the folder and what the reviewer allows, and asks about the rest", async () => {
@@ -163,7 +163,7 @@ test('anything but a clear yes is a no', async () => {
 
 test('Blender is refused while another thread has it, and unknown questions get no', async () => {
   const { use, decide, told } = thread('allow', { blender: false })
-  assert.equal(await use('blender', 'look', {}), 'decline')
+  assert.equal(await use('lemonade_blender', 'look', {}), 'decline')
   assert.match(told[0]!, /Another thread/)
   assert.equal(await decide('mcpServer/elicitation/request', { serverName: 'x', mode: 'url', _meta: null }), 'decline')
   await assert.rejects(decide('attestation/generate', {}))
@@ -172,7 +172,10 @@ test('Blender is refused while another thread has it, and unknown questions get 
 test("every call to Studio and Blender asks, whatever Codex's own settings say", () => {
   const config = serverConfig([robloxTools(obby)!]) as Record<string, any>
   assert.equal(config['mcp_servers.Roblox_Studio'].default_tools_approval_mode, 'prompt')
-  assert.equal(config['mcp_servers.blender'].enabled, false)
+  assert.equal(config['mcp_servers.lemonade_blender'].enabled, false)
+  const gated = serverConfig([], [{ type: 'http', name: 'lemonade_blender', url: 'http://127.0.0.1:1/blender', headers: [{ name: 'Authorization', value: 'Bearer x' }] }]) as Record<string, any>
+  const { url, http_headers, default_tools_approval_mode } = gated['mcp_servers.lemonade_blender']
+  assert.deepEqual([url, http_headers, default_tools_approval_mode], ['http://127.0.0.1:1/blender', { Authorization: 'Bearer x' }, 'prompt'])
   assert.equal((serverConfig([]) as Record<string, any>)['mcp_servers.Roblox_Studio'].enabled, false)
 })
 
@@ -202,7 +205,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
   })) as unknown as typeof openCodex
   const turn: Turn = {
     folder, message: 'Hi', images: [], history: null, sessionId: null, cost: null, cli: 'codex', model: 'gpt-6-luna', effort: 'low', access: 'ask', permissions: [], stop: signal,
-    getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true, onStudio: () => {},
+    getPlace: () => null, getBlender: () => null, takeBlender: () => true, onStudio: () => {},
     onSession: (id) => said.sessions.push(id), onDelta: (text) => (said.deltas += text), onText: (text) => said.texts.push(text),
     onStep: (...step) => said.steps.push(step), onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),
     onPermission: () => {}, onTitle: () => {}, ...more,

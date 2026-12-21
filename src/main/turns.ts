@@ -24,7 +24,7 @@ export function createTurns(
   runTurn: (turn: Turn) => Promise<void>,
   notify: (event: TurnEvent) => void,
   getPlaces: () => Place[],
-  isBlenderOpen: () => boolean,
+  getBlender: Turn['getBlender'],
 ) {
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
@@ -132,7 +132,7 @@ export function createTurns(
         folder: group.folder,
         getPlace,
         stop: stop.signal,
-        isBlenderOpen,
+        getBlender,
         takeBlender: () => {
           // Not once it's over, when nothing would give it back.
           if (stops.get(threadId) !== stop) return false

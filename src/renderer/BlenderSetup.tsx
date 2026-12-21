@@ -9,8 +9,8 @@ interface Props {
 
 const STATUS: Record<BlenderStatus, string> = {
   missing: 'Not installed. Install it from blender.org first.',
-  notSetUp: 'Lets threads make 3D models in Blender. Setting it up needs internet.',
-  ready: 'Set up. Open Blender to connect it.',
+  notSetUp: 'Lets threads make 3D models in Blender.',
+  ready: 'Set up. Open Blender to connect it, or restart it if it was open.',
 }
 
 /** Says how Blender is doing, and puts Lemonade's tools in it. */
@@ -35,7 +35,7 @@ export function BlenderSetup({ open, run }: Props) {
       <div>
         <p>Blender</p>
         <p className="muted" role="status">
-          {settingUp ? 'Setting up Blender. This can take a few minutes…' : open ? 'Connected' : status ? STATUS[status] : 'Checking…'}
+          {settingUp ? 'Setting up Blender…' : open ? 'Connected' : status ? STATUS[status] : 'Checking…'}
         </p>
       </div>
       {!open && status && status !== 'missing' && (

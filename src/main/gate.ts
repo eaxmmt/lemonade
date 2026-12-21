@@ -13,8 +13,6 @@ interface Options {
   servers: AppTools['servers']
   /** Why a call may not go through, or null if it may. */
   check: (server: string, tool: string, input: Record<string, unknown>) => string | null
-  /** Tools to leave out. */
-  isHidden: (server: string, tool: string) => boolean
   /** A call that went through. */
   onResult: (server: string, tool: string, input: Record<string, unknown>, result: unknown) => void
 }
@@ -27,7 +25,7 @@ const startServer = ({ command, args, env }: Server): ChildProcess => spawn(comm
  * Puts Lemonade between an agent and the MCP servers it uses. Antigravity can let calls through without asking,
  * so asking isn't enough to keep a thread to its own place. Only this PC can reach it, and only with the token.
  */
-export async function openGate({ servers, check, isHidden, onResult }: Options, start = startServer) {
+export async function openGate({ servers, check, onResult }: Options, start = startServer) {
   const token = randomBytes(32).toString('hex')
   const running = new Map<string, ReturnType<typeof openRpc>>()
 
@@ -48,15 +46,12 @@ export async function openGate({ servers, check, isHidden, onResult }: Options, 
       // Without capabilities, the server doesn't ask for anything back.
       return ask(name, 'initialize', { ...params, capabilities: {} })
     }
-    if (method === 'tools/list') {
-      const result = await ask(name, method, params)
-      return { ...result, tools: result.tools.filter((tool: { name: string }) => !isHidden(name, tool.name)) }
-    }
+    if (method === 'tools/list') return ask(name, method, params)
     if (method !== 'tools/call') throw new Error("Lemonade doesn't pass this on.")
     const input = params.arguments ?? {}
     // The agent adds this for itself.
     const { toolSummary: _, ...passed } = input
-    const refused = isHidden(name, params.name) ? "This tool isn't available." : check(name, params.name, passed)
+    const refused = check(name, params.name, passed)
     if (refused !== null) return { isError: true, content: [{ type: 'text', text: refused }] }
     const result = await ask(name, method, { name: params.name, arguments: passed })
     onResult(name, params.name, passed, result)

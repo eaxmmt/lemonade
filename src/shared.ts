@@ -366,7 +366,7 @@ export interface Api {
   getTheme(): Promise<Theme>
   setTheme(theme: Theme): Promise<void>
   getBlender(): Promise<BlenderStatus>
-  /** Adds Lemonade's tools to Blender, which has to be closed. */
+  /** Puts Lemonade's add-on in Blender, which loads it the next time it starts. */
   setUpBlender(): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
