@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { BLENDER_SERVER, blenderTools, HIDDEN } from './blender.ts'
@@ -21,10 +22,12 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
   // Windows blames codex.exe when it's really the folder that's missing.
   mkdirSync(turn.folder, { recursive: true })
   const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
-  const answer = answerRequests(turn, apps.flatMap(({ reading }) => reading))
+  const answer = answerRequests(turn, apps.flatMap(({ reading }) => reading), review)
   const usage = countUsage(turn)
   /** Edits by ID, because Codex doesn't repeat them when it asks. */
   const edits = new Map<string, Patch[]>()
+  /** The thread that reviews calls in auto. Codex can't review for one that's working, or for every call while Lemonade answers. */
+  let reviewer: Promise<string> | undefined
   let threadId = ''
   let turnId = ''
   let finish!: (turn: any) => void
@@ -55,6 +58,24 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
         codex.request('turn/steer', { threadId: params.threadId, expectedTurnId: params.turnId, input }).catch(() => {})
       }),
   })
+  /** Whether Codex's own reviewer allows a call. */
+  async function review({ name, namespace, input }: ToolCall): Promise<boolean> {
+    try {
+      const { assessment } = await codex.request('thread/guardianReview', {
+        threadId: await reviewer,
+        toolCall: { type: 'function_call', call_id: randomUUID(), name, ...(namespace && { namespace }), arguments: JSON.stringify(input) },
+        rootEvidence: {
+          messages: turn.message ? [{ role: 'user', text: turn.message }] : [],
+          missingUserInstructions: turn.sessionId !== null || turn.images.length > 0,
+          missingAssistantContext: true,
+        },
+      })
+      return assessment.outcome === 'allow'
+    } catch {
+      // The user decides instead.
+      return false
+    }
+  }
   const giveUp = () => codex.stop(new Error("Codex didn't stop by itself."))
   const interrupt = () => void codex.request('turn/interrupt', { threadId, turnId }).catch(giveUp)
   // Asking lets Codex save the session properly. Ending its process is for when it doesn't answer.
@@ -76,6 +97,11 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       approvalsReviewer: 'user',
       sandbox: 'danger-full-access',
       config: { ...serverConfig(apps), ...distrust(turn.folder) },
+    }
+    if (turn.access === 'auto') {
+      reviewer = codex.request('thread/start', { ...settings, ephemeral: true }).then(({ thread }) => thread.id)
+      // Each review finds out by itself.
+      reviewer.catch(() => {})
     }
     const { thread, serviceTier } = turn.sessionId
       ? await codex.request('thread/resume', { ...settings, threadId: turn.sessionId, excludeTurns: true })
@@ -183,15 +209,25 @@ export function distrust(folder: string): { projects: Record<string, object> } {
   return { projects: Object.fromEntries(folders.flatMap((name) => [name, name.toLowerCase()]).map((name) => [name, { trust_level: 'untrusted' }])) }
 }
 
-/** Codex asks before each command, edit and tool call. This refuses, allows or asks the user. */
-export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[]) {
+/** A call as Codex itself would make it, for its reviewer. */
+interface ToolCall {
+  name: string
+  /** The MCP server's, if it's from one. */
+  namespace?: string
+  input: Record<string, unknown>
+}
+
+/** Codex asks before each command, edit and tool call. This refuses, allows, has `review` decide or asks the user. */
+export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[], review: (call: ToolCall) => Promise<boolean>) {
   /** Codex forgets what was allowed when it ends, so Lemonade keeps it. */
   const allowed = new Set(turn.permissions)
 
-  /** `always` is what "Always allow" would cover, saved as `permission`. */
-  async function ask(title: string, detail: string, signal: AbortSignal, always: string | null, permission: object): Promise<boolean> {
+  /** `always` is what "Always allow" would cover, saved as `permission`. Without a `call`, auto leaves it to the user. */
+  async function ask(title: string, detail: string, signal: AbortSignal, always: string | null, permission: object, call?: ToolCall): Promise<boolean> {
+    if (turn.access === 'full') return true
     const key = JSON.stringify(permission)
     if (always !== null && allowed.has(key)) return true
+    if (turn.access === 'auto' && call && (await review(call))) return true
     const answer = await turn.onApproval({ title, detail, always }, signal)
     if (answer === 'always' && always !== null) {
       allowed.add(key)
@@ -204,25 +240,29 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBle
     // Anything but a plain command, such as typing into one that's running.
     const plain = kind === 'command' && Boolean(command) && !additionalPermissions && !networkApprovalContext
     if (plain && isReading(command, cwd ?? '', turn.folder)) return true
-    const detail = [command && (readScript(command) ?? command), reason, !plain && JSON.stringify({ kind, additionalPermissions, networkApprovalContext }, null, 2)]
+    const script = command && (readScript(command) ?? command)
+    const call = plain ? { name: 'exec_command', input: { cmd: script, workdir: cwd } } : undefined
+    const detail = [script, reason, !plain && JSON.stringify({ kind, additionalPermissions, networkApprovalContext }, null, 2)]
     // The folder isn't in the details, where a command could pretend to be in another.
-    return ask(`Codex wants to run a command in ${cwd ?? 'an unknown folder'}`, detail.filter(Boolean).join('\n\n'), signal, plain ? 'exactly this command' : null, { command, cwd })
+    return ask(`Codex wants to run a command in ${cwd ?? 'an unknown folder'}`, detail.filter(Boolean).join('\n\n'), signal, plain ? 'exactly this command' : null, { command, cwd }, call)
   }
 
-  function mayEdit({ reason, grantRoot }: any, patches: Patch[], signal: AbortSignal): Promise<boolean> {
+  function mayEdit({ reason, grantRoot }: any, patches: Patch[], signal: AbortSignal): Promise<boolean> | boolean {
     const files = patches.flatMap(({ path, kind }) => [path, kind.move_path ?? []].flat())
     const always = files.length > 0 && files.every((file) => isInside(turn.folder, file) && !SETTINGS.test(file)) && !grantRoot ? `all file changes in ${turn.folder}` : null
+    if (turn.access === 'auto' && always !== null) return true
     const parts = patches.map(({ path, kind, diff }) => `${kind.type} ${path}${kind.move_path ? ` → ${kind.move_path}` : ''}\n\n${diff}`)
     const detail = [reason, grantRoot && `Wants to change anything in ${grantRoot}`, ...parts].filter(Boolean).join('\n\n')
     return ask('Codex wants to change files', detail || 'It didn’t say which.', signal, always, { edits: true })
   }
 
   /** Returns why it was refused, or whether the user allowed it. */
-  async function mayUse(tool: string, input: Record<string, unknown>, signal: AbortSignal): Promise<string | boolean> {
+  async function mayUse(server: string, name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<string | boolean> {
+    const tool = toolName(server, name)
     const refused = checkTool(turn, tool, input)
     if (refused !== null) return refused
     if (reading.includes(tool)) return true
-    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }))) return false
+    if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }, { name, namespace: `mcp__${server}`, input }))) return false
     // Another place may have opened while the user was deciding.
     return refusal(tool, input, turn.getPlace()) ?? true
   }
@@ -235,7 +275,7 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBle
       const { serverName, _meta: meta } = params
       // Servers can also ask the user questions, which Lemonade can't show.
       if (meta?.codex_approval_kind !== 'mcp_tool_call' || !meta.tool_name) return { action: 'decline', content: null, _meta: null }
-      const answer = await mayUse(toolName(serverName, meta.tool_name), meta.tool_params ?? {}, signal)
+      const answer = await mayUse(serverName, meta.tool_name, meta.tool_params ?? {}, signal)
       if (typeof answer === 'string') tell(`Lemonade refused the ${meta.tool_name} call, not the user. ${answer}`)
       return answer === true ? { action: 'accept', content: {}, _meta: null } : { action: 'decline', content: null, _meta: null }
     }
