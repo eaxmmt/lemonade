@@ -45,9 +45,10 @@ async function chooseFolder(): Promise<string | null> {
 
 function start(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
+  // Not Documents: OneDrive often syncs it, and can lock files while agents work.
   const { close, ...calls } = openDb(
     path.join(app.getPath('userData'), 'lemonade.db'),
-    path.join(app.getPath('documents'), 'Lemonade'),
+    path.join(app.getPath('home'), 'Lemonade'),
   )
   app.on('will-quit', close)
 

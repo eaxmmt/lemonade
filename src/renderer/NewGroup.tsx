@@ -35,7 +35,7 @@ export function NewGroup({ run, onClose }: Props) {
       />
       <button type="button" className="folder-button" title={folder ?? undefined} onClick={choose}>
         <Icon name="folder" />
-        <span className="truncate">{folder ?? 'Documents\\Lemonade (default)'}</span>
+        <span className="truncate">{folder ?? 'Default folder'}</span>
       </button>
       <div className="form-actions">
         <button type="button" className="text-button" onClick={onClose}>
