@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import type { State, TurnEvent } from '../shared.ts'
+import type { State, TurnEvent, UsageReport } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
 import { createBlenderSetup, watchBlender } from './blender.ts'
 import { runTurn } from './claude.ts'
@@ -13,6 +13,7 @@ import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
+import createReportWorker from './report.worker.ts?nodeWorker'
 import { getLimits } from './usage.ts'
 
 let win: BrowserWindow | undefined
@@ -88,6 +89,15 @@ async function chooseFolder(defaultPath: string): Promise<string | null> {
   return filePaths[0] ?? null
 }
 
+/** Reads the agents' logs outside the main process, which would freeze the window. */
+function getUsage(days: number[]): Promise<UsageReport> {
+  return new Promise((resolve, reject) => {
+    const worker = createReportWorker({ workerData: days })
+    worker.once('message', resolve).once('error', reject)
+    worker.once('exit', () => reject(new Error("The agents' logs couldn't be read.")))
+  })
+}
+
 function start(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
   // Not Documents: OneDrive often syncs it, and can lock files while agents work.
@@ -128,6 +138,7 @@ function start(): void {
     getState,
     getLimits,
     getHistory: createHistory(),
+    getUsage,
     signOut,
     chooseFolder: () => chooseFolder(root),
     getBranch,

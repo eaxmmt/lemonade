@@ -85,6 +85,34 @@ export interface History {
   saved: number
 }
 
+/** The CLIs whose accounts and usage Lemonade shows. */
+export type Agent = 'codex' | 'claude' | 'antigravity'
+
+/** An amount for each kind of token. */
+export type TokenSplit = Record<'input' | 'cacheRead' | 'cacheWrite' | 'output', number>
+
+/** What one agent used of one model in one day. */
+export interface UsageRow {
+  /** An index into the days that were asked for. */
+  day: number
+  agent: Agent
+  model: string
+  tokens: TokenSplit
+  /** Dollars at API prices. */
+  cost: TokenSplit
+  /** What reading from the cache saved, compared to sending it all again. */
+  saved: number
+  /** Whether the model's prices are known. */
+  priced: boolean
+}
+
+/** Everything the agents did on this PC, in Lemonade or not. */
+export interface UsageReport {
+  rows: UsageRow[]
+  /** With the last day each was used. */
+  sessions: { agent: Agent; day: number }[]
+}
+
 /** One of the plan's usage limits. */
 export interface Limit {
   name: string
@@ -193,6 +221,8 @@ export interface Api {
   /** Null if no plan limits apply, as with an API key. */
   getLimits(): Promise<Limit[] | null>
   getHistory(): Promise<History>
+  /** Takes when each day started, oldest first. */
+  getUsage(days: number[]): Promise<UsageReport>
   /** Resolves once installed or cancelled. */
   installClaude(): Promise<void>
   cancelInstall(): Promise<void>

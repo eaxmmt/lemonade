@@ -21,6 +21,7 @@ const api: Api = {
   getClaude: () => ipcRenderer.invoke('getClaude'),
   getLimits: () => ipcRenderer.invoke('getLimits'),
   getHistory: () => ipcRenderer.invoke('getHistory'),
+  getUsage: (days) => ipcRenderer.invoke('getUsage', days),
   installClaude: () => ipcRenderer.invoke('installClaude'),
   cancelInstall: () => ipcRenderer.invoke('cancelInstall'),
   signIn: (method, inTerminal) => ipcRenderer.invoke('signIn', method, inTerminal),
