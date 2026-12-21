@@ -41,7 +41,8 @@ export function Composer({ thread, folder, working, onSend, onStop }: Props) {
   useEffect(() => {
     let closed = false
     const load = async () => {
-      const found = await window.lemonade.getBranch(folder)
+      // Not worth an error. It's only shown.
+      const found = await window.lemonade.getBranch(folder).catch(() => null)
       if (!closed) setBranch(found)
     }
     void load()

@@ -32,6 +32,11 @@ export function App() {
     }
   }, [])
 
+  /** Shows what changed by itself. It leaves an error that's shown alone, because it's about something else. */
+  const refresh = useCallback(() => {
+    window.lemonade.getState().then(setState, (cause: unknown) => setError(describeError(cause)))
+  }, [])
+
   const checkClaude = useCallback(async (): Promise<ClaudeStatus> => {
     const account = await window.lemonade.getClaude()
     setClaude(account)
@@ -42,12 +47,12 @@ export function App() {
   // Threads start and finish working on their own. Drafts don't change the sidebar.
   useEffect(
     () =>
-      window.lemonade.onTurn(async ({ draft }) => {
-        if (draft === undefined) setState(await window.lemonade.getState())
+      window.lemonade.onTurn(({ draft }) => {
+        if (draft === undefined) refresh()
       }),
-    [],
+    [refresh],
   )
-  useEffect(() => window.lemonade.onApps(async () => setState(await window.lemonade.getState())), [])
+  useEffect(() => window.lemonade.onApps(refresh), [refresh])
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
   useEffect(() => window.lemonade.onOpenThread(select), [])
