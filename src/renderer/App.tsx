@@ -93,13 +93,6 @@ export function App() {
               <span className="muted truncate" title={group.folder}>
                 {group.name}
               </span>
-              <button
-                className="text-button"
-                onClick={() => run(() => window.lemonade.setSettled(thread.id, thread.settledAt === null))}
-              >
-                <Icon name={thread.settledAt === null ? 'check' : 'undo'} />
-                {thread.settledAt === null ? 'Settle' : 'Unsettle'}
-              </button>
             </>
           )}
           <button
