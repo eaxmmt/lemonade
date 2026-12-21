@@ -208,6 +208,8 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .panel .muted { padding: 2px 8px; }
 .panel > .titlebar { padding: 0 8px; }
 .vault { overflow-wrap: anywhere; font-size: 13px; }
+/* The line shows how deep a note is, as in Obsidian. */
+.note-folder { margin-left: 15px; padding-left: 5px; border-left: 1px solid var(--border); }
 .vault-preview { overflow: auto; max-height: 65vh; }
 .vault-preview img { display: block; }
 .vault .markdown { padding: 8px; line-height: 1.55; user-select: text; }

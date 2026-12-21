@@ -2,6 +2,7 @@
 import { Segmented } from './Segmented.tsx'
 import { Icon } from './icons.tsx'
 import { MessageText } from './MessageText.tsx'
+import { NoteTree } from './NoteTree.tsx'
 import { attachNote, notesFor, subscribeNotes, type Note } from './notes.ts'
 
 interface Props {
@@ -80,6 +81,8 @@ export function Vault({ threadId, run }: Props) {
   )
 
   const matches = vault?.files.filter(file => file.toLowerCase().includes(query.trim().toLowerCase())) ?? []
+  // Folders that are closed keep the full list short.
+  const searching = query.trim() !== ''
   return (
     <section className="vault">
       <div className="vault-tools">
@@ -116,12 +119,8 @@ export function Vault({ threadId, run }: Props) {
                   value={query} onChange={event => { setQuery(event.target.value); setLimit(100) }} /></label>
               </div>
               {!matches.length && <p className="muted">{query ? 'No matching notes.' : 'No Markdown notes found.'}</p>}
-              {matches.slice(0, limit).map(file => (
-                <button key={file} className="file" title={file} onClick={() => open(vault.root, file)}>
-                  <Icon name="file" /><span className="truncate">{file.slice(0, -3)}</span>
-                </button>
-              ))}
-              {matches.length > limit && <button className="text-button" onClick={() => setLimit(limit + 100)}>Show more</button>}
+              <NoteTree files={searching ? matches.slice(0, limit) : matches} searching={searching} onOpen={file => open(vault.root, file)} />
+              {searching && matches.length > limit && <button className="text-button" onClick={() => setLimit(limit + 100)}>Show more</button>}
             </>
           )}
         </>
