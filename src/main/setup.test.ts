@@ -1,41 +1,38 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
-import { createSetup } from './setup.ts'
+import { createSetup, findSignInPage } from './setup.ts'
 
 const page = 'https://claude.ai/oauth/authorize?abc'
 
-/** Sets up with a script in place of Claude Code. */
+/** Sets up with a script in place of Claude Code. It gets the same arguments. */
 function setupWith(script: string) {
   const opened: string[] = []
   const setup = createSetup(
-    (url) => opened.push(url),
-    () => spawn(process.execPath, ['-e', script]),
+    async (url) => void opened.push(url),
+    (args) => spawn(process.execPath, ['-e', script, '--', ...args]),
   )
   return { ...setup, opened }
 }
 
-/** Waits for the page, then accepts only the code "good#code". */
-const login = `
-  console.log("If the browser didn't open, visit:\\n${page}\\nPaste code here")
-  process.stdin.on('data', (code) => {
-    if (String(code) === 'good#code\\n') process.exit(0)
-    console.error("That code wasn't accepted.")
-    process.exit(1)
-  })`
+/** Shows the page, then accepts only the code "good". */
+const login = (loggedIn = true) => `
+  if (process.argv.includes('status')) console.log('{"loggedIn": ${loggedIn}}')
+  else {
+    console.log("If the browser didn't open, visit:\\n${page}\\nPaste code here")
+    process.stdin.on('data', (code) => {
+      if (String(code) === 'good\\n') process.exit(0)
+      console.error("That code wasn't accepted.")
+      process.exit(1)
+    })
+  }`
 
-async function openPage(setup: ReturnType<typeof setupWith>): Promise<void> {
-  while (!setup.opened.length) {
-    try {
-      setup.openSignInPage()
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-  }
+async function untilOpened(setup: ReturnType<typeof setupWith>): Promise<void> {
+  while (!setup.opened.length) await new Promise((resolve) => setTimeout(resolve, 10))
 }
 
 test('Claude is missing, signed out or ready', async () => {
-  assert.equal(await createSetup(() => {}, () => null).getClaudeStatus(), 'missing')
+  assert.equal(await createSetup(async () => {}, () => null).getClaudeStatus(), 'missing')
   // Claude Code also exits with 1 when signed out.
   const signedOut = setupWith(`console.log('{"loggedIn": false}'); process.exitCode = 1`)
   assert.equal(await signedOut.getClaudeStatus(), 'signedOut')
@@ -43,27 +40,48 @@ test('Claude is missing, signed out or ready', async () => {
   assert.equal(await setupWith(`console.log('unknown command')`).getClaudeStatus(), 'ready')
 })
 
-test('signing in opens the page again and takes its code', async () => {
-  const setup = setupWith(login)
+test('only a whole link to an Anthropic page is a sign-in page', () => {
+  assert.equal(findSignInPage(`visit: \x1b[4m${page}\x1b[0m.\n`), page)
+  assert.equal(findSignInPage(`\x1b]8;;${page}\x07${page}\x1b]8;;\x07\n`), page)
+  assert.equal(findSignInPage(`https://example.com/help\n${page}\n`), page)
+  assert.equal(findSignInPage(page), undefined)
+  assert.equal(findSignInPage('https://notclaude.ai/oauth\n'), undefined)
+  assert.equal(findSignInPage('https://claude.ai.example.com/oauth\n'), undefined)
+  assert.equal(findSignInPage('https://claude.ai@example.com/oauth\n'), undefined)
+})
+
+test('signing in opens the page and takes its code once', async () => {
+  const setup = setupWith(login())
   const signedIn = setup.signIn()
-  await openPage(setup)
-  assert.deepEqual(setup.opened, [page])
-  assert.throws(() => setup.sendSignInCode('good'), /whole code/)
-  setup.sendSignInCode(' good#code ')
+  await untilOpened(setup)
+  await setup.openSignInPage()
+  assert.deepEqual(setup.opened, [page, page])
+  assert.throws(() => setup.sendSignInCode('two words'), /Copy the code/)
+  setup.sendSignInCode(' good ')
+  assert.throws(() => setup.sendSignInCode('good'), /already sent/)
   await signedIn
+  assert.throws(() => setup.sendSignInCode('good'), /has ended/)
 })
 
 test('a refused code rejects with the reason', async () => {
-  const setup = setupWith(login)
+  const setup = setupWith(login())
   const signedIn = setup.signIn()
-  setup.sendSignInCode('bad#code')
+  setup.sendSignInCode('bad')
   await assert.rejects(signedIn, /wasn't accepted/)
 })
 
-test('cancelling a sign-in is not a failure', async () => {
-  const setup = setupWith(login)
+test('finishing without being signed in is a failure', async () => {
+  const setup = setupWith(login(false))
   const signedIn = setup.signIn()
+  setup.sendSignInCode('good')
+  await assert.rejects(signedIn, /still isn't signed in/)
+})
+
+test('cancelling a sign-in is not a failure', async () => {
+  const setup = setupWith(login())
+  const signedIn = setup.signIn()
+  await untilOpened(setup)
   setup.cancelSignIn()
   await signedIn
-  assert.throws(() => setup.openSignInPage(), /isn't ready/)
+  await assert.rejects(setup.openSignInPage(), /isn't ready/)
 })

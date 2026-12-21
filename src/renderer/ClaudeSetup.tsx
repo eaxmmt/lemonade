@@ -12,6 +12,7 @@ interface Props {
 export function ClaudeSetup({ status, run, check }: Props) {
   const [step, setStep] = useState<'installing' | 'signingIn'>()
   const [code, setCode] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
 
   async function setUp(): Promise<void> {
     await run(async () => {
@@ -23,6 +24,7 @@ export function ClaudeSetup({ status, run, check }: Props) {
           if ((await check()) === 'ready') return
         }
         setCode('')
+        setCodeSent(false)
         setStep('signingIn')
         await window.lemonade.signIn()
         await check()
@@ -34,20 +36,23 @@ export function ClaudeSetup({ status, run, check }: Props) {
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault()
-    await run(() => window.lemonade.sendSignInCode(code))
+    if (await run(() => window.lemonade.sendSignInCode(code))) setCodeSent(true)
   }
 
   if (step === 'signingIn') {
     return (
       <form className="setup" onSubmit={submit}>
         <p>Finish signing in in your browser</p>
-        <p className="muted">If it shows you a code, paste it here.</p>
+        <p className="muted" role="status">
+          {codeSent ? 'Checking your code…' : 'It ends by showing you a code. Paste it here.'}
+        </p>
         <input
           autoFocus
           aria-label="Sign-in code"
           placeholder="Code"
           autoComplete="off"
           spellCheck={false}
+          disabled={codeSent}
           value={code}
           onChange={(event) => setCode(event.target.value)}
         />
@@ -58,7 +63,7 @@ export function ClaudeSetup({ status, run, check }: Props) {
           <button type="button" className="text-button" onClick={() => run(() => window.lemonade.cancelSignIn())}>
             Cancel
           </button>
-          <button className="primary" disabled={!code.trim()}>
+          <button className="primary" disabled={codeSent || !code.trim()}>
             Use code
           </button>
         </div>

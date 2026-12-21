@@ -93,9 +93,9 @@ export interface Api {
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
   getClaudeStatus(): Promise<ClaudeStatus>
   installClaude(): Promise<void>
-  /** Opens the browser. Resolves once signed in or cancelled. */
+  /** Opens a page that ends by showing a code for `sendSignInCode`. Resolves once signed in or cancelled. */
   signIn(): Promise<void>
-  /** Opens the page again while signing in. It ends by showing a code. */
+  /** Opens the page again while signing in. */
   openSignInPage(): Promise<void>
   sendSignInCode(code: string): Promise<void>
   cancelSignIn(): Promise<void>
