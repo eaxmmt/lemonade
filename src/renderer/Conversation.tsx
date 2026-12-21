@@ -4,11 +4,12 @@ import { Composer } from './Composer.tsx'
 
 interface Props {
   threadId: string
+  folder: string
   run: (change: () => Promise<unknown>) => Promise<boolean>
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ threadId, run }: Props) {
+export function Conversation({ threadId, folder, run }: Props) {
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
   /** Follow new text, unless the user has scrolled up to read. */
@@ -74,7 +75,7 @@ export function Conversation({ threadId, run }: Props) {
           )}
         </div>
       </div>
-      <Composer threadId={threadId} working={draft !== null} onSend={send} />
+      <Composer threadId={threadId} folder={folder} working={draft !== null} onSend={send} />
     </>
   )
 }

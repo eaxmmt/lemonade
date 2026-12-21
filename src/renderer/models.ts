@@ -1,0 +1,79 @@
+import type { Thread } from '../shared.ts'
+
+export type Provider = Thread['cli']
+
+export interface Model {
+  id: string
+  name: string
+  provider: Provider
+  /** Hidden until "Show more". */
+  older?: boolean
+}
+
+export const PROVIDERS: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' }
+
+export const MODELS: Model[] = [
+  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'claude' },
+  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'claude' },
+  { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', provider: 'claude' },
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', provider: 'claude' },
+  { id: 'claude-opus-5', name: 'Claude Opus 5', provider: 'claude', older: true },
+  { id: 'claude-sonnet-5', name: 'Claude Sonnet 5', provider: 'claude', older: true },
+  { id: 'claude-fable-5', name: 'Claude Fable 5', provider: 'claude', older: true },
+  { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', provider: 'codex' },
+  { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'codex' },
+  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', provider: 'codex' },
+  { id: 'gpt-6-luna', name: 'GPT-6 Luna', provider: 'codex' },
+  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', provider: 'codex', older: true },
+  { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', provider: 'codex', older: true },
+  { id: 'gpt-6-astra', name: 'GPT-6 Astra', provider: 'codex', older: true },
+  { id: 'gpt-6-sol', name: 'GPT-6 Sol', provider: 'codex', older: true },
+]
+
+export const EFFORTS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra High', max: 'Max' }
+export type Effort = keyof typeof EFFORTS
+
+export interface Choice {
+  model: Model
+  effort: Effort
+}
+
+const CHOICE_KEY = 'model'
+const STARRED_KEY = 'starredModels'
+
+function read(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** The model picked last, which new composers start with. */
+export function loadChoice(): Choice {
+  const saved = read(CHOICE_KEY) as { model?: string; effort?: string } | null
+  return {
+    model: MODELS.find((model) => model.id === saved?.model) ?? MODELS[0]!,
+    effort: saved?.effort && saved.effort in EFFORTS ? (saved.effort as Effort) : 'medium',
+  }
+}
+
+export function saveChoice({ model, effort }: Choice): void {
+  localStorage.setItem(CHOICE_KEY, JSON.stringify({ model: model.id, effort }))
+}
+
+export function loadStarred(): string[] {
+  const saved = read(STARRED_KEY)
+  return Array.isArray(saved) ? saved : []
+}
+
+export function saveStarred(ids: string[]): void {
+  localStorage.setItem(STARRED_KEY, JSON.stringify(ids))
+}
+
+/** Models matching a search look in every provider. Otherwise it's one tab's models. */
+export function listModels(tab: Provider | 'starred', search: string, starred: string[]): Model[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length > 0) return MODELS.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+  return MODELS.filter((model) => (tab === 'starred' ? starred.includes(model.id) : model.provider === tab))
+}
