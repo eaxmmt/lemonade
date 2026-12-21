@@ -4,6 +4,7 @@ import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../s
 import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
+import { readInstructions } from './instructions.ts'
 import { refusal, robloxTools } from './roblox.ts'
 
 /** One message to an agent, and what to do with what it says back. */
@@ -76,7 +77,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       model: turn.model,
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
-      systemPrompt: { type: 'preset', preset: 'claude_code', append: [LINKS, ...apps.map(({ about }) => about)].join('\n\n') },
+      ...contextOptions(turn.folder, apps),
       mcpServers: Object.assign({}, ...apps.map(({ servers }) => servers)),
       allowedTools: apps.flatMap(({ reading }) => reading),
       hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },
@@ -110,6 +111,12 @@ export async function runTurn(turn: Turn): Promise<void> {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
   }
+}
+
+/** The project's own settings are left out, because their hooks and servers would run without asking. Its instructions aren't. */
+export function contextOptions(folder: string, apps: Pick<AppTools, 'about'>[]) {
+  const append = [LINKS, ...apps.map(({ about }) => about), readInstructions('claude', folder) ?? []].flat().join('\n\n')
+  return { systemPrompt: { type: 'preset', preset: 'claude_code', append }, settingSources: ['user'] } satisfies Options
 }
 
 /** Runs before every call, even ones that are always allowed or come from a subagent. */

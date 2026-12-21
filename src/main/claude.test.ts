@@ -1,8 +1,11 @@
 import type { PermissionUpdate, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import type { Answer } from '../shared.ts'
-import { askUser, permissionOptions, readTurn, withImages } from './claude.ts'
+import { askUser, contextOptions, permissionOptions, readTurn, withImages } from './claude.ts'
 
 /** How full the context is. */
 let getContext = async () => 9.4
@@ -60,6 +63,15 @@ test('a turn reports its session, then text as it streams and once finished', as
     ['text', 'Hello'],
     ['usage', '0.5 9'],
   ])
+})
+
+test("a project's instructions reach Claude, but not its settings", (t) => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  writeFileSync(path.join(folder, 'CLAUDE.md'), 'Use tabs.')
+  const { systemPrompt, settingSources } = contextOptions(folder, [{ about: 'Studio is open.' }])
+  assert.deepEqual(settingSources, ['user'])
+  assert.match(systemPrompt.append, /Studio is open\.[^]*Use tabs\./)
 })
 
 test('images go to Claude before the text, which is left out when empty', async () => {
