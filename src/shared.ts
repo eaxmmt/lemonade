@@ -7,6 +7,19 @@ export interface Group {
   placeId: string | null
 }
 
+/** A place that's open in Roblox Studio. */
+export interface Place {
+  /** Null for a local file. */
+  placeId: string | null
+  name: string
+}
+
+export interface OpenPlaces {
+  places: Place[]
+  /** Studio is running, but doesn't say what's open. */
+  unseen: boolean
+}
+
 export interface Thread {
   id: string
   groupId: string
