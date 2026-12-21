@@ -68,11 +68,29 @@ export interface Message {
   images: number[]
 }
 
+export const TOKEN_KINDS = ['input', 'cacheRead', 'cacheWrite', 'thinking', 'output'] as const
+
+/** An amount for each kind of token. Output leaves out thinking. */
+export type ByKind = Record<(typeof TOKEN_KINDS)[number], number>
+
+/** Everything Claude Code did on this PC in the last 24 hours, in Lemonade or not. */
+export interface History {
+  sessions: number
+  models: { model: string; tokens: ByKind; /** Null if its prices aren't known. */ cost: ByKind | null }[]
+  /** Oldest first, with empty hours too. */
+  hours: { start: number; tokens: number; cost: number }[]
+  /** What reading from the cache saved, compared to sending it all again. */
+  saved: number
+}
+
 /** One of the plan's usage limits. */
 export interface Limit {
   name: string
+  /** How much is used. */
   percent: number
   resetsAt: number | null
+  /** How long it takes from one reset to the next. */
+  hours: number
 }
 
 /** One edit an agent made. */
@@ -163,6 +181,7 @@ export interface Api {
   getClaude(): Promise<ClaudeAccount>
   /** Null if no plan limits apply, as with an API key. */
   getLimits(): Promise<Limit[] | null>
+  getHistory(): Promise<History>
   /** Resolves once installed or cancelled. */
   installClaude(): Promise<void>
   cancelInstall(): Promise<void>

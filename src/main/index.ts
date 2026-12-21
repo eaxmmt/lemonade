@@ -6,6 +6,7 @@ import iconFile from '../../resources/icon.png?asset'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
 import { getBranch } from './git.ts'
+import { createHistory } from './history.ts'
 import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
 import { createTurns } from './turns.ts'
@@ -109,7 +110,7 @@ function start(): void {
     return setup.signOut()
   }
 
-  const calls = { ...db, ...turns, ...setup, ...installer, getState, getLimits, signOut, chooseFolder, getBranch }
+  const calls = { ...db, ...turns, ...setup, ...installer, getState, getLimits, getHistory: createHistory(), signOut, chooseFolder, getBranch }
   for (const [name, call] of Object.entries(calls)) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }

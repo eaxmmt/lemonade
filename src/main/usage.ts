@@ -29,17 +29,17 @@ export async function getLimits(): Promise<Limit[] | null> {
 
 export function readLimits({ rate_limits: limits }: Pick<SDKControlGetUsageResponse, 'rate_limits'>): Limit[] | null {
   if (!limits) return null
-  const windows = [
-    { name: '5-hour limit', window: limits.five_hour },
-    { name: 'Weekly limit', window: limits.seven_day },
-    ...(limits.model_scoped?.map((window) => ({ name: `Weekly ${window.display_name} limit`, window })) ?? [
-      { name: 'Weekly Opus limit', window: limits.seven_day_opus },
-      { name: 'Weekly Sonnet limit', window: limits.seven_day_sonnet },
+  const windows: { name: string; window: { utilization: number | null; resets_at: string | null } | null | undefined; hours?: number }[] = [
+    { name: 'Session', window: limits.five_hour, hours: 5 },
+    { name: 'Weekly', window: limits.seven_day },
+    ...(limits.model_scoped?.map((window) => ({ name: `Weekly ${window.display_name}`, window })) ?? [
+      { name: 'Weekly Opus', window: limits.seven_day_opus },
+      { name: 'Weekly Sonnet', window: limits.seven_day_sonnet },
     ]),
   ]
-  return windows.flatMap(({ name, window }) =>
+  return windows.flatMap(({ name, window, hours = 7 * 24 }) =>
     typeof window?.utilization === 'number'
-      ? [{ name, percent: window.utilization, resetsAt: window.resets_at ? Date.parse(window.resets_at) : null }]
+      ? [{ name, percent: window.utilization, resetsAt: window.resets_at ? Date.parse(window.resets_at) : null, hours }]
       : [],
   )
 }

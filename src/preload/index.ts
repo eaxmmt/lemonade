@@ -20,6 +20,7 @@ const api: Api = {
     ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),
   getClaude: () => ipcRenderer.invoke('getClaude'),
   getLimits: () => ipcRenderer.invoke('getLimits'),
+  getHistory: () => ipcRenderer.invoke('getHistory'),
   installClaude: () => ipcRenderer.invoke('installClaude'),
   cancelInstall: () => ipcRenderer.invoke('cancelInstall'),
   signIn: (method, inTerminal) => ipcRenderer.invoke('signIn', method, inTerminal),
