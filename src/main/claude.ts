@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Answer, Approval, Image, ModelSettings, Place } from '../shared.ts'
+import { refusal, robloxOptions } from './roblox.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
@@ -47,6 +48,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       systemPrompt: { type: 'preset', preset: 'claude_code' },
+      ...robloxOptions(turn.getPlace),
       ...permissionOptions(turn.permissions),
       // Keeps allowed commands off the command line, where other users of the PC could read them.
       settingsDelivery: 'initialize',
@@ -113,7 +115,7 @@ export function permissionOptions(permissions: string[]) {
 /** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
 function covers(update: PermissionUpdate): string | null {
   if (update.type === 'addRules' && update.behavior === 'allow') {
-    return update.rules.map((rule) => [rule.toolName, rule.ruleContent].filter(Boolean).join(': ')).join(', ')
+    return update.rules.map((rule) => [rule.toolName.replace(/^mcp__Roblox_Studio__/, "Studio's "), rule.ruleContent].filter(Boolean).join(': ')).join(', ')
   }
   if (update.type === 'addDirectories') return `access to ${update.directories.join(', ')}`
   if (update.type === 'setMode' && update.mode === 'acceptEdits') return "all file changes in this thread's folders"
@@ -121,7 +123,7 @@ function covers(update: PermissionUpdate): string | null {
 }
 
 /** Claude Code calls this for whatever its own rules don't already allow or refuse. */
-export function askUser(turn: Pick<Turn, 'onApproval' | 'onPermission'>): CanUseTool {
+export function askUser(turn: Pick<Turn, 'getPlace' | 'onApproval' | 'onPermission'>): CanUseTool {
   return async (tool, input, { title, displayName, signal, suggestions = [], suppressAlwaysAllowRule }) => {
     const covered = suggestions.map(covers)
     const always = suppressAlwaysAllowRule || covered.includes(null) ? null : covered.join(', ') || null
@@ -130,6 +132,9 @@ export function askUser(turn: Pick<Turn, 'onApproval' | 'onPermission'>): CanUse
       signal,
     )
     if (answer === 'deny') return { behavior: 'deny', message: 'The user denied this.' }
+    // Another place may have opened while the user was deciding.
+    const refused = refusal(tool, input, turn.getPlace())
+    if (refused !== null) return { behavior: 'deny', message: refused }
     if (answer === 'allow' || always === null) return { behavior: 'allow' }
     // Claude often suggests saving to the project's settings, which would reach other threads.
     const updatedPermissions = suggestions.map((update) => ({ ...update, destination: 'session' as const }))
@@ -140,11 +145,16 @@ export function askUser(turn: Pick<Turn, 'onApproval' | 'onPermission'>): CanUse
 
 function describe(tool: string, input: Record<string, unknown>): string {
   const lines = (sign: string, text: unknown) => String(text).replace(/^/gm, sign)
+  const change = (edit: Record<string, unknown>) =>
+    `${edit['replace_all'] ? '(every match)\n' : ''}${lines('- ', edit['old_string'])}\n${lines('+ ', edit['new_string'])}`
   if (tool === 'Bash' || tool === 'PowerShell') return String(input['command'])
   if (tool === 'Write') return `${input['file_path']}\n\n${input['content']}`
   if (tool === 'Edit') {
-    const every = input['replace_all'] ? ' (every match)' : ''
-    return `${input['file_path']}${every}\n\n${lines('- ', input['old_string'])}\n${lines('+ ', input['new_string'])}`
+    return `${input['file_path']}\n\n${change(input)}`
+  }
+  if (tool.endsWith('__execute_luau')) return `${input['datamodel_type']}\n\n${input['code']}`
+  if (tool.endsWith('__multi_edit') && Array.isArray(input['edits'])) {
+    return [[input['file_path'], input['className']].filter(Boolean).join(' '), ...input['edits'].map(change)].join('\n\n')
   }
   return JSON.stringify(input, null, 2)
 }

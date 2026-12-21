@@ -75,7 +75,7 @@ test('approvals show exactly what would happen, and only Allow lets it', async (
   const signal = new AbortController().signal
   const ask = async (answer: Answer, tool: string, input: Record<string, unknown>) => {
     let detail = ''
-    const canUseTool = askUser({ onApproval: async (request) => ((detail = request.detail), answer), onPermission: () => {} })
+    const canUseTool = askUser({ getPlace: () => null, onApproval: async (request) => ((detail = request.detail), answer), onPermission: () => {} })
     const result = await canUseTool(tool, input, { signal, toolUseID: 'tool-1', requestId: 'request-1' })
     return [result?.behavior, detail]
   }
@@ -84,6 +84,18 @@ test('approvals show exactly what would happen, and only Allow lets it', async (
     'deny',
     'a.lua\n\n- one\n- two\n+ three',
   ])
+  const studio = 'mcp__Roblox_Studio__'
+  assert.deepEqual(await ask('deny', `${studio}execute_luau`, { code: 'print(1)\nprint(2)', datamodel_type: 'Edit' }), [
+    'deny',
+    'Edit\n\nprint(1)\nprint(2)',
+  ])
+  const edits = [{ old_string: '', new_string: 'x' }, { old_string: 'a', new_string: 'b', replace_all: true }]
+  assert.deepEqual(await ask('deny', `${studio}multi_edit`, { file_path: 'game.Jump', className: 'Script', edits }), [
+    'deny',
+    'game.Jump Script\n\n- \n+ x\n\n(every match)\n- a\n+ b',
+  ])
+  // Its place closed while the user was deciding.
+  assert.equal((await ask('allow', `${studio}execute_luau`, { code: 'x', studio_id: 'a' }))[0], 'deny')
   assert.deepEqual(await ask('deny', 'mcp__studio__run', { code: 'x' }), ['deny', '{\n  "code": "x"\n}'])
 })
 
@@ -92,6 +104,7 @@ async function always(suggestions: PermissionUpdate[], suppressAlwaysAllowRule =
   let offered: string | null = null
   const kept: string[] = []
   const canUseTool = askUser({
+    getPlace: () => null,
     onApproval: async (request) => ((offered = request.always), 'always'),
     onPermission: (permission) => kept.push(permission),
   })
@@ -101,17 +114,17 @@ async function always(suggestions: PermissionUpdate[], suppressAlwaysAllowRule =
 }
 
 test('always allow stays in the thread, and carries over to its next turns', async () => {
-  const rules = [{ toolName: 'Bash', ruleContent: 'node -e "f(1)" *' }, { toolName: 'mcp__studio__run' }]
+  const rules = [{ toolName: 'Bash', ruleContent: 'node -e "f(1)" *' }, { toolName: 'mcp__Roblox_Studio__run' }]
   const { offered, now, kept } = await always([
     { type: 'addRules', rules, behavior: 'allow', destination: 'localSettings' },
     { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
   ])
-  assert.match(offered ?? '', /node -e.*mcp__studio__run.*all file changes/)
+  assert.match(offered ?? '', /node -e.*Studio's run.*all file changes/)
   assert.deepEqual(now?.map(({ destination }) => destination), ['session', 'session'])
   assert.deepEqual(permissionOptions(kept), {
     permissionMode: 'acceptEdits',
     additionalDirectories: [],
-    settings: { permissions: { allow: ['Bash(node -e "f\\(1\\)" *)', 'mcp__studio__run'] } },
+    settings: { permissions: { allow: ['Bash(node -e "f\\(1\\)" *)', 'mcp__Roblox_Studio__run'] } },
   })
   assert.equal(permissionOptions([]).permissionMode, 'default')
 })
