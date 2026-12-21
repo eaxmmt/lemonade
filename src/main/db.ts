@@ -8,7 +8,8 @@ const SCHEMA = `
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     folder TEXT NOT NULL,
-    placeId TEXT UNIQUE
+    placeId TEXT UNIQUE,
+    pinned INTEGER NOT NULL DEFAULT 0
   ) STRICT;
   CREATE TABLE IF NOT EXISTS threads (
     id TEXT PRIMARY KEY,
@@ -60,6 +61,7 @@ export function openDb(file: string, defaultRoot: string) {
   sql.exec(SCHEMA)
   // Databases made before these columns existed.
   for (const [table, added] of [
+    ['groups', ['pinned INTEGER NOT NULL DEFAULT 0']],
     ['threads', ['activeAt INTEGER', 'cost REAL', 'context INTEGER']],
     ['messages', ['worked INTEGER']],
   ] as const) {
@@ -69,7 +71,11 @@ export function openDb(file: string, defaultRoot: string) {
     }
   }
 
-  const groups = () => sql.prepare('SELECT * FROM groups ORDER BY rowid').all() as unknown as Group[]
+  const groups = () =>
+    sql
+      .prepare('SELECT * FROM groups ORDER BY rowid')
+      .all()
+      .map((group) => ({ ...group, pinned: group['pinned'] === 1 }) as unknown as Group)
 
   /** Two groups called "Obby" must not end up working in the same folder. */
   function defaultFolder(name: string): string {
@@ -92,14 +98,19 @@ export function openDb(file: string, defaultRoot: string) {
       threads: sql.prepare('SELECT * FROM threads ORDER BY rowid DESC').all() as unknown as Thread[],
     }),
 
-    createGroup(name: string, folder: string | null, placeId: string | null = null): void {
+    createGroup(name: string, folder: string | null, placeId: string | null = null): string {
+      const id = randomUUID()
       const title = required(name)
       sql
         .prepare('INSERT INTO groups (id, name, folder, placeId) VALUES (?, ?, ?, ?)')
-        .run(randomUUID(), title, folder ?? defaultFolder(title), placeId)
+        .run(id, title, folder ?? defaultFolder(title), placeId)
+      return id
     },
 
     renameGroup: (id: string, name: string) => update('UPDATE groups SET name = ? WHERE id = ?', required(name), id),
+
+    setPinned: (id: string, pinned: boolean) =>
+      update('UPDATE groups SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id),
 
     createThread(groupId: string): string {
       const id = randomUUID()

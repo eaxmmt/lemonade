@@ -6,6 +6,7 @@ const PATHS = {
   plus: 'M8 3.25v9.5M3.25 8h9.5',
   chevron: 'M6 4l4 4-4 4',
   pencil: 'M10.5 3.5l2 2L6 12l-2.6.6L4 10z',
+  pin: 'M5.5 2.5h5M6.25 2.5v4L4 9.5h8L9.75 6.5v-4M8 9.5v4.25',
   check: 'M3.5 8.5l3 3 6-7',
   undo: 'M6 3.5L3 6.5l3 3M3 6.5h6.5a3 3 0 010 6H7',
   send: 'M8 12.75v-9.5M4 7.25l4-4 4 4',

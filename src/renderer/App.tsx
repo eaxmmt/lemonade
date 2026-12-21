@@ -63,6 +63,14 @@ export function App() {
     setInSettings(false)
   }
 
+  /** Starts a thread in a group, which may have to be added first, and shows it. */
+  async function startThread(getGroupId: () => string | Promise<string>): Promise<boolean> {
+    let id = ''
+    const created = await run(async () => (id = await window.lemonade.createThread(await getGroupId())))
+    if (created) select(id)
+    return created
+  }
+
   function toggleSettings(): void {
     setInSettings(!inSettings)
     // The login may have changed outside Lemonade.
@@ -89,6 +97,7 @@ export function App() {
           inSettings={inSettings}
           onSelect={select}
           onSettings={toggleSettings}
+          onNewThread={startThread}
           run={run}
         />
       )}
@@ -141,7 +150,7 @@ export function App() {
           </p>
         )}
       </main>
-      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} />}
+      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} onNewThread={startThread} />}
     </div>
   )
 }

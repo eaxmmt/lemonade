@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { isFor, type Group, type State, type Thread } from '../shared.ts'
+import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
 import { Icon, Lemon, OpenDot, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
@@ -15,11 +15,12 @@ interface Props {
   onSelect: (threadId: string) => void
   /** Opens or closes the settings. */
   onSettings: () => void
+  onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
   run: Run
 }
 
 /** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
-export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, run }: Props) {
+export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, onNewThread, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
@@ -39,18 +40,16 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
     .sort((a, b) => (b.settledAt ?? 0) - (a.settledAt ?? 0))
   const active = found.filter((thread) => !isWorking(thread) && thread.settledAt === null)
   const shownGroups = state.groups.filter(
-    (group) => matches(group.name) || active.some((thread) => thread.groupId === group.id),
+    (group) =>
+      (query ? matches(group.name) : isListed(group, state.threads)) ||
+      active.some((thread) => thread.groupId === group.id),
   )
   const nothingFound = query !== '' && found.length === 0 && shownGroups.length === 0
 
-  async function newThread(group: Group): Promise<boolean> {
-    let id = ''
-    const created = await run(async () => (id = await window.lemonade.createThread(group.id)))
-    if (created) {
-      // The search would probably hide it.
-      setSearch('')
-      onSelect(id)
-    }
+  async function newThread(getGroupId: () => string | Promise<string>): Promise<boolean> {
+    const created = await onNewThread(getGroupId)
+    // The search would probably hide it.
+    if (created) setSearch('')
     return created
   }
 
@@ -90,7 +89,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
           <Icon name="newGroup" />
         </button>
       </div>
-      {adding && <NewGroup run={run} onClose={() => setAdding(false)} />}
+      {adding && <NewGroup run={run} onNewThread={newThread} onClose={() => setAdding(false)} />}
       <div className="threads">
         {needsYou.length > 0 && (
           <Section name="Needs you" count={needsYou.length}>
@@ -103,7 +102,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
             group={group}
             open={state.open.places.some((place) => isFor(group, place))}
             searching={query !== ''}
-            onNewThread={() => newThread(group)}
+            onNewThread={() => newThread(() => group.id)}
             run={run}
           >
             {active.filter((thread) => thread.groupId === group.id).map((thread) => row(thread, false))}
@@ -165,6 +164,15 @@ function GroupSection({ group, open, searching, onNewThread, run, children }: Gr
           </>
         }
       >
+        <button
+          className={`icon-button${group.pinned ? ' always' : ''}`}
+          title={group.pinned ? 'Unpin' : 'Pin, to keep it here without active threads'}
+          aria-label={`Pin ${group.name}`}
+          aria-pressed={group.pinned}
+          onClick={() => run(() => window.lemonade.setPinned(group.id, !group.pinned))}
+        >
+          <Icon name="pin" />
+        </button>
         <button
           className="icon-button always"
           title="New thread"

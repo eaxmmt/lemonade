@@ -3,10 +3,12 @@ import { Icon } from './icons.tsx'
 
 interface Props {
   run: (change: () => Promise<unknown>) => Promise<boolean>
+  onNewThread: (getGroupId: () => Promise<string>) => Promise<boolean>
   onClose: () => void
 }
 
-export function NewGroup({ run, onClose }: Props) {
+/** Adds a group with its first thread, because empty ones aren't listed. */
+export function NewGroup({ run, onNewThread, onClose }: Props) {
   const [name, setName] = useState('')
   const [folder, setFolder] = useState<string | null>(null)
 
@@ -21,7 +23,7 @@ export function NewGroup({ run, onClose }: Props) {
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault()
-    if (await run(() => window.lemonade.createGroup(name, folder))) onClose()
+    if (await onNewThread(() => window.lemonade.createGroup(name, folder))) onClose()
   }
 
   return (

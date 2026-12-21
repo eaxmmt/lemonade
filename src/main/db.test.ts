@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, test } from 'node:test'
+import { isListed } from '../shared.ts'
 import { folderName, openDb, type Db } from './db.ts'
 
 let dir: string
@@ -134,8 +135,10 @@ test('a database from before activity was saved still opens', () => {
   const old = new DatabaseSync(path.join(dir, 'test.db'))
   for (const column of ['activeAt', 'cost', 'context']) old.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
   old.exec('ALTER TABLE messages DROP COLUMN worked')
+  old.exec('ALTER TABLE groups DROP COLUMN pinned')
   old.close()
   db = open()
+  assert.equal(firstGroup().pinned, false)
   assert.equal(db.getState().threads[0]?.activeAt, null)
   db.addMessage(id, 'user', 'Hello')
   assert.equal(typeof db.getState().threads[0]?.activeAt, 'number')
@@ -144,6 +147,23 @@ test('a database from before activity was saved still opens', () => {
   db.setUsage(id, null, 12)
   restart()
   assert.deepEqual([db.getState().threads[0]?.cost, db.getState().threads[0]?.context], [0.5, 12])
+})
+
+test('a group is listed while it has an active thread or is pinned', () => {
+  const id = db.createGroup('Obby', null)
+  const other = db.createGroup('Shop', null)
+  db.createThread(other)
+  const listed = () => isListed(firstGroup(), db.getState().threads)
+  assert.equal(listed(), false)
+  const thread = db.createThread(id)
+  assert.equal(listed(), true)
+  db.setSettled(thread, true)
+  assert.equal(listed(), false)
+  db.setPinned(id, true)
+  restart()
+  assert.equal(listed(), true)
+  db.setPinned(id, false)
+  assert.equal(listed(), false)
 })
 
 test('groups with the same name get separate default folders', () => {

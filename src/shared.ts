@@ -5,6 +5,8 @@ export interface Group {
   folder: string
   /** Roblox place ID, when the group is a published place. */
   placeId: string | null
+  /** Stays in the sidebar without active threads. */
+  pinned: boolean
 }
 
 /** A place that's open in Roblox Studio. */
@@ -20,6 +22,11 @@ export interface Place {
 export function isFor(group: Group, place: Place): boolean {
   if (group.placeId || place.placeId) return group.placeId === place.placeId
   return group.name.toLowerCase() === place.name.toLowerCase()
+}
+
+/** Groups without active threads are only found by searching, unless they're pinned. */
+export function isListed(group: Group, threads: Thread[]): boolean {
+  return group.pinned || threads.some((thread) => thread.groupId === group.id && thread.settledAt === null)
 }
 
 export interface OpenPlaces {
@@ -220,9 +227,10 @@ export interface Api {
   getBranch(folder: string): Promise<string | null>
   /** Opens a file an agent linked to, from `folder` unless it's a full path. */
   openFile(folder: string, file: string, line: number | null): Promise<void>
-  /** Without a folder, the group gets its own inside the Lemonade folder in the user's home folder. */
-  createGroup(name: string, folder: string | null, placeId?: string | null): Promise<void>
+  /** Resolves to its ID. Without a folder, it gets its own inside the Lemonade folder in the user's home folder. */
+  createGroup(name: string, folder: string | null, placeId?: string | null): Promise<string>
   renameGroup(id: string, name: string): Promise<void>
+  setPinned(groupId: string, pinned: boolean): Promise<void>
   createThread(groupId: string): Promise<string>
   setSettled(id: string, settled: boolean): Promise<void>
   getConversation(threadId: string): Promise<Conversation>

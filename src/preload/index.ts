@@ -8,6 +8,7 @@ const api: Api = {
   openFile: (folder, file, line) => ipcRenderer.invoke('openFile', folder, file, line),
   createGroup: (name, folder, placeId) => ipcRenderer.invoke('createGroup', name, folder, placeId),
   renameGroup: (id, name) => ipcRenderer.invoke('renameGroup', id, name),
+  setPinned: (groupId, pinned) => ipcRenderer.invoke('setPinned', groupId, pinned),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),

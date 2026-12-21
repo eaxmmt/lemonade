@@ -155,6 +155,7 @@ function start(): void {
     openFile,
     createGroup: db.createGroup,
     renameGroup: db.renameGroup,
+    setPinned: db.setPinned,
     createThread: db.createThread,
     setSettled: turns.setSettled,
     getConversation: turns.getConversation,
