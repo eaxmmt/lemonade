@@ -97,6 +97,7 @@ test("a thread's changes survive a restart, in order", () => {
     { ...change, id: 2, file: 'game.Jump', inStudio: true },
   ])
   assert.deepEqual(db.getChanges(other), [])
+  assert.deepEqual(db.getState().threads.map(t => t.editCount), [0, 2])
 })
 
 test("a message's images survive a restart, in order", () => {

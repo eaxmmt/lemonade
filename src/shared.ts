@@ -46,6 +46,7 @@ export const ACCESS = ['ask', 'auto', 'full'] as const
 export type Access = (typeof ACCESS)[number]
 
 export interface Thread {
+  editCount?: number
   id: string
   groupId: string
   title: string

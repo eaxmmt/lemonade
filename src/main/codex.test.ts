@@ -235,6 +235,20 @@ test('a turn streams, reports its edits and usage, and leaves out subagents', as
   assert.deepEqual(calls['thread/resume'].config.projects, distrust(folder).projects)
 })
 
+test('Codex records completed Studio edits and skips failed calls', async () => {
+  const args = { file_path: 'game.Jump', edits: [{ old_string: 'before', new_string: 'after' }] }
+  const item = { type: 'mcpToolCall', status: 'completed', server: 'Roblox_Studio', tool: 'multi_edit', arguments: args }
+  const { said } = await play([
+    begun,
+    ['item/completed', { item }],
+    ['item/completed', { item: { ...item, arguments: JSON.stringify(args) } }],
+    ['item/completed', { item: { ...item, status: 'failed' } }],
+    done,
+  ])
+  const change = { file: 'game.Jump', inStudio: true, added: 1, removed: 1, lines: ['-before', '+after'] }
+  assert.deepEqual(said.changes, [change, change])
+})
+
 test('Codex is closed even if its usage can’t be saved', async () => {
   // `play` checks that it was closed.
   await assert.rejects(play([begun, done], { onUsage: () => { throw new Error('disk is full') } }), /disk is full/)

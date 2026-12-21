@@ -349,7 +349,7 @@ interface RowProps {
 /** One line for a settled thread, and a card for the others. */
 function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
   const settled = thread.settledAt !== null
-  const title = <span className="thread-title truncate">{thread.title}</span>
+  const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
   const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
 
   return (

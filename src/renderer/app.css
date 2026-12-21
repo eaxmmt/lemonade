@@ -158,6 +158,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .drop-last::after { bottom: 0; }
 .dropping { border-radius: 8px; background: var(--selected); }
 .card-provider { display: inline-flex; flex: none; color: var(--text-2); }
+.edit-count { float: right; margin-left: 6px; font-size: 11px; color: var(--text-2); }
 .card-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .card-group { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
 .card-group.studio span:last-child { flex: none; }

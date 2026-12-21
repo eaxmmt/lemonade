@@ -60,6 +60,7 @@ export function robloxTools(place: Place | null): AppTools | null {
     reading: READING.map((name) => PREFIX + name),
     about:
       `This conversation is about the Roblox place ${JSON.stringify(place.name)}, which is open in Roblox Studio. ` +
-      `Work on it with the ${ROBLOX_SERVER} tools, with studio_id ${place.studioId}. They refuse any other Studio.`,
+      `Work on it with the ${ROBLOX_SERVER} tools, with studio_id ${place.studioId}. They refuse any other Studio. ` +
+      'Use multi_edit for script creation and source changes whenever possible so Lemonade can show the diff.',
   }
 }

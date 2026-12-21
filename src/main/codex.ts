@@ -146,7 +146,7 @@ function readItem(item: any) {
   if (item.type === 'fileChange') return (item.changes as Patch[]).map(readPatch)
   if (item.type !== 'mcpToolCall' || item.result?.isError) return []
   try {
-    return [readChange(toolName(item.server, item.tool), item.arguments, item.result)].filter((change) => change !== null)
+    return [readChange(toolName(item.server, item.tool), typeof item.arguments === 'string' ? JSON.parse(item.arguments) : item.arguments, item.result)].filter((change) => change !== null)
   } catch {
     // The tool took something Lemonade doesn't know. Only its diff is missing.
     return []

@@ -81,7 +81,7 @@ export function openDb(file: string, defaultRoot: string) {
 
   /** Newest first, except where they were moved. A new thread's rowid puts it above every position. */
   const threads = () =>
-    sql.prepare('SELECT * FROM threads ORDER BY coalesce(position, rowid) DESC').all() as unknown as Thread[]
+    sql.prepare('SELECT threads.*, (SELECT count(*) FROM changes WHERE threadId = threads.id) AS editCount FROM threads ORDER BY coalesce(position, rowid) DESC').all() as unknown as Thread[]
 
   /** Two groups called "Obby" must not end up working in the same folder. */
   function defaultFolder(name: string): string {
