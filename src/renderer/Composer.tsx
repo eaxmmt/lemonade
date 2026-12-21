@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
@@ -10,23 +10,54 @@ interface Props {
   onSend: (text: string) => Promise<boolean>
 }
 
-/** What's typed but not sent in each thread, so switching threads doesn't lose it. */
+interface Attachment {
+  file: File
+  /** Shows the image. It lasts until it's revoked. */
+  url: string
+}
+
+/** What's typed and attached but not sent in each thread, so switching threads doesn't lose it. */
 const unsent = new Map<string, string>()
+const unsentImages = new Map<string, Attachment[]>()
 
 export function Composer({ threadId, folder, working, onSend }: Props) {
   const [text, setText] = useState(unsent.get(threadId) ?? '')
+  const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
+  const filePicker = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
   // TODO: runTurn doesn't take a model or effort yet, so this only changes what's shown.
   const [choice, setChoice] = useState(loadChoice)
   const provider = PROVIDERS[choice.model.provider]
 
-  // Sending anyway would quietly use Claude.
-  const blocked = choice.model.provider === 'codex' ? "Codex isn't connected yet. Pick a Claude model to send." : null
+  // Sending anyway would quietly use Claude, or leave the images out.
+  const blocked =
+    choice.model.provider === 'codex'
+      ? "Codex isn't connected yet. Pick a Claude model to send."
+      : images.length > 0
+        ? "Images can't be sent yet. Remove them to send."
+        : null
   const ready = !working && !sending && !blocked && text.trim() !== ''
 
   function change(value: string): void {
     unsent.set(threadId, value)
     setText(value)
+  }
+
+  function changeImages(next: Attachment[]): void {
+    unsentImages.set(threadId, next)
+    setImages(next)
+  }
+
+  /** Returns whether there were any images to attach. */
+  function attach(files: FileList): boolean {
+    const added = [...files].filter((file) => file.type.startsWith('image/'))
+    if (added.length > 0) changeImages([...images, ...added.map((file) => ({ file, url: URL.createObjectURL(file) }))])
+    return added.length > 0
+  }
+
+  function detach(image: Attachment): void {
+    URL.revokeObjectURL(image.url)
+    changeImages(images.filter((other) => other !== image))
   }
 
   function choose(next: Choice): void {
@@ -51,6 +82,23 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
   return (
     <form className="composer" onSubmit={submit}>
       <div className="composer-box">
+        {images.length > 0 && (
+          <div className="attachments">
+            {images.map((image) => (
+              <div key={image.url} title={image.file.name}>
+                <img src={image.url} alt={image.file.name} />
+                <button
+                  type="button"
+                  title="Remove"
+                  aria-label={`Remove ${image.file.name}`}
+                  onClick={() => detach(image)}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <textarea
           autoFocus
           rows={1}
@@ -60,8 +108,30 @@ export function Composer({ threadId, folder, working, onSend }: Props) {
           readOnly={sending}
           onChange={(event) => change(event.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={(event) => attach(event.clipboardData.files) && event.preventDefault()}
         />
         <div className="composer-tools">
+          <input
+            ref={filePicker}
+            hidden
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={({ target }) => {
+              if (target.files) attach(target.files)
+              // Lets the same file be picked again after it's removed.
+              target.value = ''
+            }}
+          />
+          <button
+            type="button"
+            className="icon-button"
+            title="Attach images"
+            aria-label="Attach images"
+            onClick={() => filePicker.current?.click()}
+          >
+            <Icon name="attach" />
+          </button>
           <span className="composer-note" role="status">
             {blocked}
           </span>
