@@ -121,4 +121,6 @@ export interface Api {
   signOut(): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
+  /** Calls back when a thread should be shown, as when its notification is clicked. Returns the same. */
+  onOpenThread(listener: (threadId: string) => void): () => void
 }

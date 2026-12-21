@@ -1,6 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
+import type { State } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
@@ -46,6 +47,33 @@ function showWindow(): void {
   win?.focus()
 }
 
+/** The notification of each thread that needs an answer, or null if you were looking when it asked. */
+const alerts = new Map<string, Notification | null>()
+
+/** Notifies once for each thread that starts needing an answer while you're not in Lemonade. */
+function alertNeedsYou({ threads, needsYou }: State): void {
+  for (const [threadId, alert] of alerts) {
+    if (needsYou.includes(threadId)) continue
+    alert?.close()
+    alerts.delete(threadId)
+  }
+  for (const threadId of needsYou) {
+    if (alerts.has(threadId)) continue
+    if (win?.isFocused()) {
+      alerts.set(threadId, null)
+      continue
+    }
+    const title = threads.find((thread) => thread.id === threadId)?.title ?? 'A thread'
+    const alert = new Notification({ title: `${title} needs you`, body: 'Claude is waiting for your approval.', icon: iconFile })
+    alert.on('click', () => {
+      showWindow()
+      win?.webContents.send('openThread', threadId)
+    })
+    alerts.set(threadId, alert)
+    alert.show()
+  }
+}
+
 async function chooseFolder(): Promise<string | null> {
   if (!win) return null
   const { filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
@@ -64,7 +92,11 @@ function start(): void {
   app.on('will-quit', setup.cancelSignIn)
   const installer = createInstaller()
   app.on('will-quit', installer.cancelInstall)
-  const turns = createTurns(db, runTurn, (event) => win?.webContents.send('turn', event))
+  const turns = createTurns(db, runTurn, (event) => {
+    win?.webContents.send('turn', event)
+    // Drafts come many times a second and never change who needs an answer.
+    if (event.draft === undefined) alertNeedsYou(turns.getState())
+  })
   const countWorking = () => Object.keys(turns.getState().working).length
   function signOut(): Promise<void> {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
@@ -133,6 +165,8 @@ function keepWorking(countWorking: () => number, stopAll: () => Promise<void>): 
 }
 
 if (app.requestSingleInstanceLock()) {
+  // Windows files notifications under this. The installer has to use the same one.
+  app.setAppUserModelId('com.lemonade.app')
   app.on('second-instance', showWindow)
   app.on('window-all-closed', () => app.quit())
   app.whenReady().then(start).catch((error: unknown) => {

@@ -28,6 +28,11 @@ const api: Api = {
     ipcRenderer.on('turn', receive)
     return () => ipcRenderer.off('turn', receive)
   },
+  onOpenThread: (listener) => {
+    const receive = (_event: IpcRendererEvent, threadId: string) => listener(threadId)
+    ipcRenderer.on('openThread', receive)
+    return () => ipcRenderer.off('openThread', receive)
+  },
 }
 
 contextBridge.exposeInMainWorld('lemonade', api)

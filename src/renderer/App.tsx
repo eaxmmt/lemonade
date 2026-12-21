@@ -45,6 +45,8 @@ export function App() {
   )
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
+  useEffect(() => window.lemonade.onOpenThread(select), [])
+
   function select(id: string): void {
     localStorage.setItem(SELECTED_KEY, id)
     setSelectedId(id)
