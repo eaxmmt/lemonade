@@ -20,8 +20,8 @@ export function ClaudeSetup({ status, run, check }: Props) {
         if (status === 'missing') {
           setStep('installing')
           await window.lemonade.installClaude()
-          // It may still be signed in from an earlier install.
-          if ((await check()) === 'ready') return
+          // It's still missing if this was cancelled, and may still be signed in from an earlier install.
+          if ((await check()) !== 'signedOut') return
         }
         setCode('')
         setCodeSent(false)
@@ -83,6 +83,11 @@ export function ClaudeSetup({ status, run, check }: Props) {
             : 'This opens your browser. Claude Code keeps you signed in.'}
       </p>
       <div className="form-actions">
+        {step === 'installing' && (
+          <button className="text-button" onClick={() => run(() => window.lemonade.cancelInstall())}>
+            Cancel
+          </button>
+        )}
         <button className="primary" disabled={step !== undefined} onClick={setUp}>
           {missing ? 'Install and sign in' : 'Sign in'}
         </button>

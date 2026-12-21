@@ -17,6 +17,7 @@ const api: Api = {
     ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),
   getClaudeStatus: () => ipcRenderer.invoke('getClaudeStatus'),
   installClaude: () => ipcRenderer.invoke('installClaude'),
+  cancelInstall: () => ipcRenderer.invoke('cancelInstall'),
   signIn: () => ipcRenderer.invoke('signIn'),
   openSignInPage: () => ipcRenderer.invoke('openSignInPage'),
   sendSignInCode: (code) => ipcRenderer.invoke('sendSignInCode', code),

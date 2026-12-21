@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
-import { createSetup, findSignInPage } from './setup.ts'
+import { createInstaller, createSetup, findSignInPage } from './setup.ts'
 
 const page = 'https://claude.ai/oauth/authorize?abc'
 
@@ -84,4 +84,26 @@ test('cancelling a sign-in is not a failure', async () => {
   setup.cancelSignIn()
   await signedIn
   await assert.rejects(setup.openSignInPage(), /isn't ready/)
+})
+
+const node = (script: string) => () => spawn(process.execPath, ['-e', script])
+const forever = node('setInterval(() => {}, 1000)')
+
+test('an install has to leave a Claude Code that starts', async () => {
+  // More output than a pipe holds, so it only ends if all of it is read.
+  const noisy = node(`process.stdout.write('x'.repeat(2_000_000))`)
+  await createInstaller(noisy, node('')).installClaude()
+  await assert.rejects(createInstaller(noisy, () => null).installClaude(), /isn't there/)
+  await assert.rejects(createInstaller(noisy, node('process.exit(1)')).installClaude(), /doesn't start/)
+  const offline = node(`console.error('No internet.'); process.exitCode = 1`)
+  await assert.rejects(createInstaller(offline, node('')).installClaude(), /couldn't be installed. No internet./)
+})
+
+test('an install can be cancelled, and stops when it takes too long', async () => {
+  const installer = createInstaller(forever, () => null)
+  const installed = installer.installClaude()
+  await assert.rejects(installer.installClaude(), /already being installed/)
+  installer.cancelInstall()
+  await installed
+  await assert.rejects(createInstaller(forever, () => null, 50).installClaude(), /took too long/)
 })

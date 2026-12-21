@@ -1,10 +1,11 @@
-import { execFile, spawn, spawnSync, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
 import type { ClaudeStatus } from '../shared.ts'
 import { findClaude } from './claude.ts'
 
 /** How long Claude Code gets to answer a question about itself. */
 const ANSWER_TIME = 30_000
+const INSTALL_TIME = 15 * 60_000
 
 function startClaude(args: string[]): ChildProcessWithoutNullStreams | null {
   const claude = findClaude()
@@ -19,13 +20,26 @@ function stop(child: ChildProcess): void {
   spawnSync('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
 }
 
+interface Finished {
+  code: number | null
+  output: string
+  errors: string
+  /** It was stopped for taking too long. */
+  late: boolean
+}
+
 /** Waits for a process to end, stopping it if it takes too long. Rejects if it couldn't start. */
-function finish(child: ChildProcess, time?: number): Promise<{ code: number | null; output: string; errors: string }> {
+function finish(child: ChildProcess, time?: number): Promise<Finished> {
   let output = ''
   let errors = ''
   child.stdout?.setEncoding('utf8').on('data', (chunk: string) => (output += chunk))
   child.stderr?.setEncoding('utf8').on('data', (chunk: string) => (errors += chunk))
-  const timer = time === undefined ? undefined : setTimeout(() => stop(child), time)
+  let late = false
+  const stopLate = () => {
+    late = true
+    stop(child)
+  }
+  const timer = time === undefined ? undefined : setTimeout(stopLate, time)
   return new Promise((resolve, reject) => {
     child.on('error', (error) => {
       clearTimeout(timer)
@@ -33,7 +47,7 @@ function finish(child: ChildProcess, time?: number): Promise<{ code: number | nu
     })
     child.on('close', (code) => {
       clearTimeout(timer)
-      resolve({ code, output, errors: errors.trim() })
+      resolve({ code, output, errors: errors.trim(), late })
     })
   })
 }
@@ -130,12 +144,42 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
 }
 
 /** Runs Anthropic's own installer, which needs no admin rights. */
-export function installClaude(): Promise<void> {
-  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex']
-  return new Promise((resolve, reject) => {
-    execFile('powershell.exe', args, { windowsHide: true }, (error, _stdout, stderr) => {
-      if (!error && findClaude()) resolve()
-      else reject(new Error(`Claude Code couldn't be installed. ${stderr.trim()}`.trim()))
-    })
-  })
+function startInstaller(): ChildProcess {
+  const script = 'irm https://claude.ai/install.ps1 | iex'
+  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]
+  return spawn('powershell.exe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+export function createInstaller(
+  start = startInstaller,
+  startVersion = (): ChildProcess | null => startClaude(['--version']),
+  time = INSTALL_TIME,
+) {
+  let installing: ChildProcess | undefined
+
+  return {
+    /** Resolves once installed or cancelled, and rejects if it failed. */
+    async installClaude(): Promise<void> {
+      if (installing) throw new Error('Claude Code is already being installed.')
+      const installer = start()
+      installing = installer
+      try {
+        const { code, errors, late } = await finish(installer, time)
+        if (installing !== installer) return
+        if (late) throw new Error('Installing Claude Code took too long, so it was stopped. Try again.')
+        if (code !== 0) throw new Error(`Claude Code couldn't be installed. ${errors}`.trim())
+        const claude = startVersion()
+        if (!claude) throw new Error("The installer finished, but Claude Code isn't there.")
+        const version = await finish(claude, ANSWER_TIME).catch(() => null)
+        if (version?.code !== 0) throw new Error("Claude Code was installed, but it doesn't start.")
+      } finally {
+        if (installing === installer) installing = undefined
+      }
+    },
+
+    cancelInstall(): void {
+      if (installing) stop(installing)
+      installing = undefined
+    },
+  }
 }

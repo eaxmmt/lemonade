@@ -92,7 +92,9 @@ export interface Api {
   stopTurn(threadId: string): Promise<void>
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
   getClaudeStatus(): Promise<ClaudeStatus>
+  /** Resolves once installed or cancelled. */
   installClaude(): Promise<void>
+  cancelInstall(): Promise<void>
   /** Opens a page that ends by showing a code for `sendSignInCode`. Resolves once signed in or cancelled. */
   signIn(): Promise<void>
   /** Opens the page again while signing in. */
