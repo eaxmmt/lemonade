@@ -1,0 +1,80 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Conversation as Saved } from '../shared.ts'
+import { Composer } from './Composer.tsx'
+
+interface Props {
+  threadId: string
+  run: (change: () => Promise<unknown>) => Promise<boolean>
+}
+
+/** One thread's messages and composer. Give it the thread's ID as its key. */
+export function Conversation({ threadId, run }: Props) {
+  const [conversation, setConversation] = useState<Saved>()
+  const scroller = useRef<HTMLDivElement>(null)
+  /** Follow new text, unless the user has scrolled up to read. */
+  const atBottom = useRef(true)
+
+  useEffect(() => {
+    let closed = false
+    const load = () =>
+      run(async () => {
+        const loaded = await window.lemonade.getConversation(threadId)
+        if (!closed) setConversation(loaded)
+      })
+    const stop = window.lemonade.onTurn((event) => {
+      if (event.threadId !== threadId) return
+      const { draft } = event
+      if (draft === undefined) void load()
+      else setConversation((current) => current && { ...current, draft })
+    })
+    void load()
+    return () => {
+      closed = true
+      stop()
+    }
+  }, [threadId, run])
+
+  useLayoutEffect(() => {
+    if (atBottom.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
+  }, [conversation])
+
+  function send(text: string): Promise<boolean> {
+    atBottom.current = true
+    return run(() => window.lemonade.sendMessage(threadId, text))
+  }
+
+  if (!conversation) return null
+  const { messages, draft, error } = conversation
+
+  return (
+    <>
+      <div
+        className="conversation"
+        ref={scroller}
+        onScroll={({ currentTarget: el }) => {
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+        }}
+      >
+        <div className="messages">
+          {messages.map((message) => (
+            <p key={message.id} className={`message ${message.role}`}>
+              {message.text}
+            </p>
+          ))}
+          {draft && <p className="message assistant">{draft}</p>}
+          {draft === '' && (
+            <p className="muted" role="status">
+              Working…
+            </p>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+      <Composer threadId={threadId} working={draft !== null} onSend={send} />
+    </>
+  )
+}

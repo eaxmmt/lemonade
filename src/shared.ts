@@ -24,6 +24,20 @@ export interface Message {
   text: string
 }
 
+export interface Conversation {
+  messages: Message[]
+  /** The text being written now. Null when the thread isn't working. */
+  draft: string | null
+  /** Why the last turn failed. */
+  error: string | null
+}
+
+/** News from a working thread: its latest draft or, without one, a conversation worth loading again. */
+export interface TurnEvent {
+  threadId: string
+  draft?: string
+}
+
 export interface State {
   groups: Group[]
   threads: Thread[]
@@ -39,4 +53,9 @@ export interface Api {
   createThread(groupId: string): Promise<string>
   renameThread(id: string, title: string): Promise<void>
   setSettled(id: string, settled: boolean): Promise<void>
+  getConversation(threadId: string): Promise<Conversation>
+  /** Resolves once the message is saved. The reply arrives through `onTurn`. */
+  sendMessage(threadId: string, text: string): Promise<void>
+  /** Returns a function that stops listening. */
+  onTurn(listener: (event: TurnEvent) => void): () => void
 }

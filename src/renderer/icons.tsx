@@ -4,6 +4,7 @@ const PATHS = {
   pencil: 'M10.5 3.5l2 2L6 12l-2.6.6L4 10z',
   check: 'M3.5 8.5l3 3 6-7',
   undo: 'M6 3.5L3 6.5l3 3M3 6.5h6.5a3 3 0 010 6H7',
+  send: 'M8 12.75v-9.5M4 7.25l4-4 4 4',
   folder: 'M2 4.5h4l1.5 1.5H14v6.5H2z',
 }
 

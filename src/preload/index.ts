@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import type { Api } from '../shared.ts'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { Api, TurnEvent } from '../shared.ts'
 
 const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
@@ -9,6 +9,13 @@ const api: Api = {
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),
   renameThread: (id, title) => ipcRenderer.invoke('renameThread', id, title),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
+  getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
+  sendMessage: (threadId, text) => ipcRenderer.invoke('sendMessage', threadId, text),
+  onTurn: (listener) => {
+    const receive = (_event: IpcRendererEvent, event: TurnEvent) => listener(event)
+    ipcRenderer.on('turn', receive)
+    return () => ipcRenderer.off('turn', receive)
+  },
 }
 
 contextBridge.exposeInMainWorld('lemonade', api)

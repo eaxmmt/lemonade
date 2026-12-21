@@ -24,7 +24,7 @@ body {
   user-select: none;
 }
 
-button, input { font: inherit; color: inherit; background: none; border: none; }
+button, input, textarea { font: inherit; color: inherit; background: none; border: none; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.42; cursor: default; }
 :focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
@@ -96,3 +96,18 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .empty { margin: auto; color: var(--text-3); }
 .error { margin: 12px; padding: 8px 12px; border: 1px solid var(--error); border-radius: 8px; color: var(--error); user-select: text; }
+
+.conversation { flex: 1; min-height: 0; overflow-y: auto; }
+.messages { max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.messages .error { margin: 0; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.message.user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 10px; background: var(--surface); }
+
+.composer {
+  width: calc(100% - 48px); max-width: 712px; margin: 0 auto 20px; padding: 6px; flex: none;
+  display: flex; align-items: flex-end; gap: 6px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+}
+.composer:focus-within { border-color: var(--border-hover); }
+.composer textarea { flex: 1; min-width: 0; max-height: 200px; padding: 4px 6px; resize: none; outline: none; field-sizing: content; }
+.send { width: 28px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; }

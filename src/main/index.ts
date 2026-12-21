@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
+import { createTurns } from './turns.ts'
 
 let win: BrowserWindow | undefined
 
@@ -41,13 +43,14 @@ async function chooseFolder(): Promise<string | null> {
 function start(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
   // Not Documents: OneDrive often syncs it, and can lock files while agents work.
-  const { close, ...calls } = openDb(
+  const db = openDb(
     path.join(app.getPath('userData'), 'lemonade.db'),
     path.join(app.getPath('home'), 'Lemonade'),
   )
-  app.on('will-quit', close)
+  app.on('will-quit', db.close)
+  const turns = createTurns(db, runTurn, (event) => win?.webContents.send('turn', event))
 
-  for (const [name, call] of Object.entries({ ...calls, chooseFolder })) {
+  for (const [name, call] of Object.entries({ ...db, ...turns, chooseFolder })) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }
   createWindow()

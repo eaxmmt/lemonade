@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { State } from '../shared.ts'
+import { Conversation } from './Conversation.tsx'
 import { Icon } from './icons.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
@@ -59,13 +60,12 @@ export function App() {
             {error}
           </p>
         )}
-        {state && (
+        {thread && <Conversation key={thread.id} threadId={thread.id} run={run} />}
+        {state && !thread && (
           <p className="empty">
-            {thread
-              ? 'No messages yet.'
-              : state.groups.length === 0
-                ? 'Add a place or project in the sidebar to get started.'
-                : 'Pick a thread, or start a new one.'}
+            {state.groups.length === 0
+              ? 'Add a place or project in the sidebar to get started.'
+              : 'Pick a thread, or start a new one.'}
           </p>
         )}
       </main>
