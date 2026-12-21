@@ -28,11 +28,15 @@ export interface OpenPlaces {
   unseen: boolean
 }
 
+/** The CLIs that threads can use. */
+export type Cli = 'claude' | 'codex'
+
 export interface Thread {
   id: string
   groupId: string
   title: string
-  cli: 'claude' | 'codex'
+  /** Settled once it has a session, because no other CLI can carry that on. */
+  cli: Cli
   /** The CLI's own session ID, once it has one. */
   sessionId: string | null
   settledAt: number | null
@@ -48,6 +52,7 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 /** What answers a message. */
 export interface ModelSettings {
+  cli: Cli
   /** The model's ID, as its CLI knows it. */
   model: string
   effort: Effort

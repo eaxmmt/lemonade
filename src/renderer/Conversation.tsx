@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
+import type { Conversation as Saved, Group, ModelSettings, Thread } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
 import { duration } from './duration.ts'
@@ -9,7 +9,7 @@ import { MessageText, OpenFile } from './MessageText.tsx'
 import { SavedImage } from './SavedImage.tsx'
 
 interface Props {
-  threadId: string
+  thread: Thread
   group: Group
   run: (change: () => Promise<unknown>) => Promise<boolean>
   /** The last turn failed, perhaps because Claude is signed out. */
@@ -17,7 +17,8 @@ interface Props {
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ threadId, group, run, onFailed }: Props) {
+export function Conversation({ thread, group, run, onFailed }: Props) {
+  const threadId = thread.id
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
   /** Follow new text, unless the user has scrolled up to read. */
@@ -134,7 +135,7 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
           onAnswer={(answer) => run(() => window.lemonade.answerApproval(threadId, approval.id, answer))}
         />
       )}
-      <Composer threadId={threadId} folder={group.folder} working={draft !== null} onSend={send} onStop={() => run(() => window.lemonade.stopTurn(threadId))} />
+      <Composer thread={thread} folder={group.folder} working={draft !== null} onSend={send} onStop={() => run(() => window.lemonade.stopTurn(threadId))} />
     </div>
   )
 }

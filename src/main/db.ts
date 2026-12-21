@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Change, Group, Image, Message, State, Thread } from '../shared.ts'
+import type { Change, Cli, Group, Image, Message, State, Thread } from '../shared.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS groups (
@@ -114,6 +114,8 @@ export function openDb(file: string, defaultRoot: string) {
 
     setSettled: (id: string, settled: boolean) =>
       update('UPDATE threads SET settledAt = ? WHERE id = ?', settled ? Date.now() : null, id),
+
+    setCli: (id: string, cli: Cli) => update('UPDATE threads SET cli = ? WHERE id = ?', cli, id),
 
     setSession: (id: string, sessionId: string) =>
       update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),

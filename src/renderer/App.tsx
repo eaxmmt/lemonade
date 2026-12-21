@@ -115,7 +115,7 @@ export function App() {
             {error}
           </p>
         )}
-        {claude && claude.status !== 'ready' && !inSettings && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
+        {claude && claude.status !== 'ready' && !inSettings && thread?.cli !== 'codex' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
         {inSettings && state && (
           <Settings
             working={Object.keys(state.working).join()}
@@ -126,7 +126,7 @@ export function App() {
           />
         )}
         {thread && group && (
-          <Conversation key={thread.id} threadId={thread.id} group={group} run={run} onFailed={checkClaude} />
+          <Conversation key={thread.id} thread={thread} group={group} run={run} onFailed={checkClaude} />
         )}
         {state && !inSettings && !thread && (
           <p className="empty">

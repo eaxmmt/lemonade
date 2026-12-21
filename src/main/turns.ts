@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isFor, type Answer, type Approval, type Conversation, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
+import { AGENT_NAMES } from './agents.ts'
 import type { Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 
@@ -153,7 +154,7 @@ export function createTurns(
     },
 
     /** Returns once the message is saved. The reply arrives through `notify`. */
-    sendMessage(threadId: string, text: string, { model, effort }: ModelSettings, images: Image[] = []): void {
+    sendMessage(threadId: string, text: string, { cli, model, effort }: ModelSettings, images: Image[] = []): void {
       const message = text.trim()
       if (!message && images.length === 0) throw new Error('A message is required.')
       if (drafts.has(threadId)) throw new Error('This thread is still working.')
@@ -161,6 +162,10 @@ export function createTurns(
       const thread = threads.find((thread) => thread.id === threadId)
       const group = groups.find((group) => group.id === thread?.groupId)
       if (!thread || !group) throw new Error('That thread no longer exists.')
+      if (thread.cli !== cli) {
+        if (thread.sessionId !== null) throw new Error(`This thread uses ${AGENT_NAMES[thread.cli]}. Start a new one to use ${AGENT_NAMES[cli]}.`)
+        db.setCli(threadId, cli)
+      }
 
       db.addMessage(threadId, 'user', message, images)
       if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
@@ -178,6 +183,7 @@ export function createTurns(
         sessionId: thread.sessionId,
         cost: thread.cost,
         permissions,
+        cli,
         model,
         effort,
       })

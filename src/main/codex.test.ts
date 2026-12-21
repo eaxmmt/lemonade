@@ -137,7 +137,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
     },
   })) as unknown as typeof openCodex
   const turn: Turn = {
-    folder, message: 'Hi', images: [], sessionId: null, cost: null, model: 'gpt-6-luna', effort: 'low', permissions: [], stop: signal,
+    folder, message: 'Hi', images: [], sessionId: null, cost: null, cli: 'codex', model: 'gpt-6-luna', effort: 'low', permissions: [], stop: signal,
     getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true,
     onSession: (id) => said.sessions.push(id), onDelta: (text) => (said.deltas += text), onText: (text) => said.texts.push(text),
     onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
-import type { ModelSettings } from '../shared.ts'
+import type { ModelSettings, Thread } from '../shared.ts'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
 
 interface Props {
-  threadId: string
+  thread: Thread
   folder: string
   working: boolean
   onSend: (text: string, settings: ModelSettings, images: File[]) => Promise<boolean>
@@ -22,19 +22,18 @@ interface Attachment {
 const unsent = new Map<string, string>()
 const unsentImages = new Map<string, Attachment[]>()
 
-export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
+export function Composer({ thread, folder, working, onSend, onStop }: Props) {
+  const threadId = thread.id
+  const only = thread.sessionId === null ? null : thread.cli
   const [text, setText] = useState(unsent.get(threadId) ?? '')
   const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
   const filePicker = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
-  const [choice, setChoice] = useState(loadChoice)
+  const [choice, setChoice] = useState(() => loadChoice(only))
   const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
 
-  // Sending anyway would quietly use Claude.
-  const blocked =
-    choice.model.provider === 'codex' ? "Codex isn't connected yet. Pick a Claude model to send." : null
-  const ready = !working && !sending && !blocked && (text.trim() !== '' || images.length > 0)
+  const ready = !working && !sending && (text.trim() !== '' || images.length > 0)
 
   // Agents and other apps can switch branches, so look again after each turn and on coming back.
   useEffect(() => {
@@ -83,7 +82,7 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
     if (!ready) return
     setSending(true)
     const files = images.map((image) => image.file)
-    if (await onSend(text, { model: choice.model.id, effort: choice.effort }, files)) {
+    if (await onSend(text, { cli: choice.model.provider, model: choice.model.id, effort: choice.effort }, files)) {
       change('')
       for (const image of images) URL.revokeObjectURL(image.url)
       changeImages([])
@@ -152,10 +151,8 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
           >
             <Icon name="attach" />
           </button>
-          <span className="composer-note" role="status">
-            {blocked}
-          </span>
-          <ModelPicker choice={choice} onChange={choose} />
+          <span className="composer-gap" />
+          <ModelPicker choice={choice} only={only} onChange={choose} />
           <button
             type="button"
             className="icon-button"
@@ -187,7 +184,7 @@ export function Composer({ threadId, folder, working, onSend, onStop }: Props) {
             <span className="truncate">{branch}</span>
           </span>
         )}
-        <span title="Claude can read files here. It asks before editing or running commands, unless your Claude Code settings allow it.">
+        <span title={`${provider} can read files here. It asks before editing or running commands, unless your own ${provider} settings allow it.`}>
           <Icon name="shield" />
           Asks first
         </span>

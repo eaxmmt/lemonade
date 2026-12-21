@@ -1,11 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import type { State, TurnEvent, UsageReport } from '../shared.ts'
+import type { BrowserAgent, State, TurnEvent, UsageReport } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
 import { createAccounts } from './accounts.ts'
+import { AGENT_NAMES } from './agents.ts'
 import { createBlenderSetup, watchBlender } from './blender.ts'
-import { runTurn } from './claude.ts'
+import { runTurn, type Turn } from './claude.ts'
+import { runCodexTurn } from './codex.ts'
 import { openDb } from './db.ts'
 import { getAgentDetails } from './details.ts'
 import { openFile } from './files.ts'
@@ -70,8 +72,8 @@ function alertNeedsYou({ threads, needsYou }: Pick<State, 'threads' | 'needsYou'
       alerts.set(threadId, null)
       continue
     }
-    const title = threads.find((thread) => thread.id === threadId)?.title ?? 'A thread'
-    const alert = new Notification({ title: `${title} needs you`, body: 'Claude is waiting for your approval.', icon: iconFile })
+    const { title, cli } = threads.find((thread) => thread.id === threadId)!
+    const alert = new Notification({ title: `${title} needs you`, body: `${AGENT_NAMES[cli]} is waiting for your approval.`, icon: iconFile })
     alert.on('click', () => {
       showWindow()
       win?.webContents.send('openThread', threadId)
@@ -122,12 +124,20 @@ function start(): void {
     // Drafts come many times a second and never change who needs an answer.
     if (event.draft === undefined) alertNeedsYou(turns.getState())
   }
-  const turns = createTurns(db, runTurn, onTurn, () => places.getOpen().places, blender.isOpen)
+  const run = (turn: Turn) => (turn.cli === 'codex' ? runCodexTurn(turn) : runTurn(turn))
+  const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
   const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen() })
   const countWorking = () => Object.keys(turns.getState().working).length
-  function signOut(): Promise<void> {
+  function checkIdle(): void {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
+  }
+  function signOut(): Promise<void> {
+    checkIdle()
     return setup.signOut()
+  }
+  function signOutAgent(agent: BrowserAgent): Promise<void> {
+    if (agent === 'codex') checkIdle()
+    return accounts.signOutAgent(agent)
   }
 
   const calls = {
@@ -142,6 +152,7 @@ function start(): void {
     getAgentDetails,
     getUsage,
     signOut,
+    signOutAgent,
     chooseFolder: () => chooseFolder(root),
     getBranch,
     openFile,

@@ -29,7 +29,7 @@ beforeEach(() => {
 
 afterEach(() => db.close())
 
-const settings: ModelSettings = { model: 'claude-opus-5-5', effort: 'medium' }
+const settings: ModelSettings = { cli: 'claude', model: 'claude-opus-5-5', effort: 'medium' }
 const newThread = () => db.createThread(db.getState().groups[0]!.id)
 const saved = (id: string) => turns.getConversation(id).messages.map(({ role, text }) => [role, text])
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -55,7 +55,7 @@ test('a reply streams, is saved, and the next message resumes the session with i
 
   assert.deepEqual(turns.getConversation(id).draft, null)
   assert.deepEqual(saved(id), [['user', 'Build a lobby'], ['assistant', 'Done']])
-  turns.sendMessage(id, 'Now a shop', { model: 'claude-haiku-5-5', effort: 'low' })
+  turns.sendMessage(id, 'Now a shop', { cli: 'claude', model: 'claude-haiku-5-5', effort: 'low' })
   const next = started[1]!.turn
   assert.equal(next.sessionId, 'session-1')
   assert.deepEqual([next.model, next.effort], ['claude-haiku-5-5', 'low'])
@@ -75,6 +75,22 @@ test("how long a turn took is saved with its last reply, and never with an earli
   started[1]!.fail(new Error('Usage limit reached'))
   await settle()
   assert.deepEqual(turns.getConversation(id).messages.map(({ worked }) => worked), [null, null, 3000, null])
+})
+
+test('a thread keeps its CLI once it has a session', async () => {
+  const id = newThread()
+  const codex: ModelSettings = { cli: 'codex', model: 'gpt-6-luna', effort: 'low' }
+  turns.sendMessage(id, 'Hello', settings)
+  started[0]!.fail(new Error('Signed out'))
+  await settle()
+  turns.sendMessage(id, 'Hello', codex)
+  assert.equal(started[1]!.turn.cli, 'codex')
+  assert.equal(db.getState().threads[0]!.cli, 'codex')
+  started[1]!.turn.onSession('session-1')
+  started[1]!.finish()
+  await settle()
+  assert.throws(() => turns.sendMessage(id, 'Hello', settings), /uses Codex/)
+  assert.equal(saved(id).length, 2)
 })
 
 test('a thread is named after its first message, then by its CLI, but never over a rename', () => {
