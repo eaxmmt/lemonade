@@ -1,7 +1,7 @@
 import { useEffect, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import { EditableName } from './EditableName.tsx'
-import { Icon, Lemon, OpenDot, ProviderIcon } from './icons.tsx'
+import { Icon, Lemon, ProviderIcon } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { ResizeHandle } from './ResizeHandle.tsx'
@@ -133,6 +133,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
       thread={thread}
       group={showGroup ? groups.get(thread.groupId) : undefined}
       workingSince={state.working[thread.id]}
+      usedStudio={state.usingStudio.includes(thread.id)}
       needsYou={state.needsYou.includes(thread.id)}
       selected={thread.id === selectedId}
       onSelect={() => onSelect(thread.id)}
@@ -160,14 +161,16 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
         </button>
       </header>
       <div className="search">
-        <Icon name="search" />
-        <input
-          aria-label="Search threads"
-          placeholder="Search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
-        />
+        <label>
+          <Icon name="search" />
+          <input
+            aria-label="Search threads"
+            placeholder="Search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
+          />
+        </label>
         <button className="icon-button" title="New group" aria-label="New group" onClick={() => setAdding(true)}>
           <Icon name="newGroup" />
         </button>
@@ -258,9 +261,15 @@ function GroupSection({ group, open, searching, onNewThread, dropLast, dropTarge
         onRename={(name) => run(() => window.lemonade.renameGroup(group.id, name))}
         label={
           <>
-            <span className="truncate">{group.name}</span>
-            {open && <OpenDot />}
             <Icon name="chevron" />
+            <Icon name="folder" />
+            <span className="truncate">{group.name}</span>
+            {open && (
+              <span className="studio-badge" role="img" aria-label="Open in Roblox Studio" title="Open in Roblox Studio">
+                <RobloxMark />
+                <span>Studio open</span>
+              </span>
+            )}
           </>
         }
       >
@@ -290,7 +299,7 @@ function GroupSection({ group, open, searching, onNewThread, dropLast, dropTarge
 }
 
 interface SectionProps {
-  name: string
+  name: 'Needs you' | 'Working' | 'Settled'
   count: number
   /** Whether a dragged thread would go here. */
   dropping?: boolean
@@ -303,11 +312,20 @@ function Section({ name, count, dropping = false, dropTarget, children }: Sectio
   return (
     <section className={dropping ? 'dropping' : undefined} aria-label={name} {...dropTarget}>
       <button className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {name} <span>{count}</span>
         <Icon name="chevron" />
+        <Icon name={name === 'Working' ? 'working' : name === 'Settled' ? 'check' : 'attention'} />
+        {name} <span>{count}</span>
       </button>
       {open && children}
     </section>
+  )
+}
+
+function RobloxMark() {
+  return (
+    <svg className="roblox-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" fillRule="evenodd" d="M5 0L24 5L19 24L0 19Z M9.8 8.2L15.8 9.8L14.2 15.8L8.2 14.2Z" />
+    </svg>
   )
 }
 
@@ -317,6 +335,7 @@ interface RowProps {
   group: Group | undefined
   workingSince: number | undefined
   /** Whether it's waiting for an approval. */
+  usedStudio: boolean
   needsYou: boolean
   selected: boolean
   onSelect: () => void
@@ -328,7 +347,7 @@ interface RowProps {
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
+function ThreadRow({ thread, group, workingSince, usedStudio, needsYou, selected, onSelect, dropBefore, onDragStart, onDragEnd, run }: RowProps) {
   const settled = thread.settledAt !== null
   const title = <span className="thread-title truncate">{thread.title}</span>
   const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
@@ -358,25 +377,26 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
           </>
         ) : (
           <>
-            <span className="card-line">
+            <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
+              <ProviderIcon provider={thread.cli} />
+            </span>
+            <span className="card-copy">
               {title}
-              {needsYou ? (
-                <span className="time needs-you">Needs you</span>
-              ) : workingSince === undefined ? (
-                time
-              ) : (
-                <span className="time working">
-                  <Icon name="working" />
-                  Working{age(workingSince) !== 'now' && ` ${age(workingSince)}`}
+              {group && (
+                <span className={usedStudio ? 'card-group studio' : 'card-group'}>
+                  {usedStudio && <RobloxMark />}
+                  <span className="truncate">{group.name}</span>
+                  {usedStudio && <span>&middot; Used Studio</span>}
                 </span>
               )}
             </span>
-            <span className="card-line">
-              {group && <span className="truncate">{group.name}</span>}
-              <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
-                <ProviderIcon provider={thread.cli} />
-              </span>
-            </span>
+            {needsYou ? (
+              <span className="time needs-you">Approval</span>
+            ) : workingSince === undefined ? (
+              time
+            ) : (
+              <span className="time">{age(workingSince)}</span>
+            )}
           </>
         )}
       </button>

@@ -71,7 +71,7 @@ button:disabled { opacity: 0.42; cursor: default; }
 /* The Windows buttons are over the panel while it's open. */
 .app:not(.panel-open) main > .titlebar { padding-right: 150px; }
 h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brand { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; }
+.brand { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
 
 .icon-button {
   width: 26px; height: 26px; flex: none; border-radius: 6px;
@@ -85,12 +85,17 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .icon-button:hover, .text-button:hover { background: var(--hover); color: var(--text); }
 .primary { height: 28px; padding: 0 10px; border-radius: 6px; background: var(--text); color: var(--canvas); font-size: 12px; font-weight: 500; }
 
-.sidebar { position: relative; width: min(var(--sidebar-width, 256px), 33vw); min-height: 0; display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--border); }
-.search { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 8px 0 14px; color: var(--text-2); }
+.sidebar { container-type: inline-size; --rail: light-dark(#526684, #bfcee6); position: relative; width: min(var(--sidebar-width, 288px), 33vw); min-height: 0; display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--border); }
+.sidebar .titlebar { border-bottom: none; }
+.sidebar .lemon { width: 22px; height: 22px; }
+.search { display: flex; align-items: center; gap: 6px; padding: 6px 8px 12px 12px; color: var(--text-2); }
+.search label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 34px; padding: 0 9px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border); }
+.search label:focus-within { border-color: var(--accent); }
 .search input { flex: 1; min-width: 0; outline: none; color: var(--text); user-select: text; }
 .search input::placeholder { color: var(--text-2); }
 .threads { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 8px; display: flex; flex-direction: column; }
 .threads > * { flex: none; }
+.threads > section:not(.group) { margin-bottom: 10px; }
 .group { position: relative; margin-bottom: 10px; }
 /* Working and settled threads stay at the bottom until the groups need the room. */
 .bottom-sections { margin-top: auto; }
@@ -105,7 +110,17 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .row input, .new-group input { border: 1px solid var(--border-hover); border-radius: 6px; background: var(--surface); user-select: text; }
 .time { margin-left: auto; padding-left: 4px; flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); }
 
-.group-header { color: var(--text-2); font-weight: 500; }
+.group-header { font-weight: 600; margin-bottom: 4px; }
+.group-header .row-name { container-type: inline-size; gap: 5px; }
+.group-header .icon-folder { color: var(--text-2); width: 16px; height: 16px; }
+.studio-badge, .card-group.studio { color: light-dark(#175ea7, #85c4ff); }
+.studio-badge { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 5px; background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 6px; font-size: 11px; font-weight: 500; }
+.roblox-mark { width: 13px; height: 13px; flex: none; }
+@container (max-width: 214px) { .studio-badge span { display: none; } }
+@container (max-width: 239px) {
+  .card-group.studio span:last-child { display: none; }
+  .group-header:is(:hover, :focus-within) .icon-folder { display: none; }
+}
 .group-header [aria-pressed='true'] .icon { fill: currentColor; }
 .group-header:hover { color: var(--text); }
 
@@ -120,23 +135,21 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .places summary { cursor: pointer; }
 .places .muted { padding: 4px 0 0; }
 
-.card { height: 54px; margin-bottom: 2px; }
-.card .row-name { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
-/* Settle takes the time's place. Working threads don't have it. */
-.card .row-action { position: absolute; top: 5px; right: 2px; }
-.card:has(.row-action):is(:hover, :has(:focus-visible)) .card-line:first-child { padding-right: 64px; }
+.card { height: 38px; margin-bottom: 2px; }
+.card:has(.card-group) { height: 54px; background: var(--surface); }
+.card:has(.needs-you) { background: color-mix(in srgb, var(--attention) 7%, transparent); border: 1px solid color-mix(in srgb, var(--attention) 26%, transparent); }
+.card .row-action { margin-right: 2px; }
 .card:has(.row-action):is(:hover, :has(:focus-visible)) .time { display: none; }
 /* Where a dragged thread would go. */
 .drop-before::before, .drop-last::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
 .drop-before::before { top: -2px; }
 .drop-last::after { bottom: 0; }
 .dropping { border-radius: 8px; background: var(--selected); }
-.card-provider { display: inline-flex; flex: none; margin-left: auto; }
-.card-line { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--text-2); }
-.card-line .provider { width: 14px; height: 14px; }
-.card .thread-title { flex: 1; font-size: 13.5px; color: var(--text); }
-.card.selected .thread-title { font-weight: 500; }
-.time.working { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.card-provider { display: inline-flex; flex: none; color: var(--text-2); }
+.card-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.card-group { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.card-group.studio span:last-child { flex: none; }
+.card.selected .thread-title { font-weight: 600; }
 .time.needs-you { font-weight: 500; color: var(--attention); }
 .icon-working { stroke-dasharray: 2.4 1.92; animation: turn 6s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
@@ -146,12 +159,14 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .settled .row-action { margin-right: 2px; }
 .settled:is(:hover, :has(:focus-visible)) .time { display: none; }
 .card:hover, .settled:hover { background: var(--hover); }
-.row.selected { background: var(--selected); }
+.sidebar .row.selected { background: color-mix(in srgb, var(--rail) 14%, transparent); box-shadow: inset 3px 0 var(--rail); }
 
 .section-toggle, .show-more-threads { width: 100%; height: 32px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 8px; font-size: 12px; color: var(--text-2); }
-.section-toggle { font-weight: 500; }
+.section-toggle { margin: 8px 0 4px; font-weight: 600; font-size: 13px; gap: 6px; }
+.section-toggle:has(.icon-working) { color: var(--accent); }
+.section-toggle:has(.icon-attention) { color: var(--attention); }
 .section-toggle:hover, .show-more-threads:hover { color: var(--text); }
-.section-toggle span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.section-toggle span { padding: 0 5px; border-radius: 5px; background: var(--hover); font-size: 11px; font-variant-numeric: tabular-nums; }
 .show-more-threads .icon-chevron { width: 18px; transform: rotate(90deg); }
 
 .new-group { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-bottom: 1px solid var(--border); font-size: 12px; }

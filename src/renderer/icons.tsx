@@ -3,6 +3,7 @@ import antigravity from './antigravity.svg'
 import type { Provider } from './models.ts'
 
 const PATHS = {
+  attention: 'M8 2a6 6 0 100 12A6 6 0 008 2zM8 5v3.5M8 11v.1',
   plus: 'M8 3.25v9.5M3.25 8h9.5',
   chevron: 'M6 4l4 4-4 4',
   pencil: 'M10.5 3.5l2 2L6 12l-2.6.6L4 10z',
