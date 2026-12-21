@@ -229,8 +229,7 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
         ) : (
           <>
             <span className="card-line">
-              <ProviderIcon provider={thread.cli} />
-              <span className="truncate">{group?.name ?? PROVIDERS[thread.cli]}</span>
+              {title}
               {needsYou ? (
                 <span className="time needs-you">Needs you</span>
               ) : workingSince === undefined ? (
@@ -242,7 +241,12 @@ function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, 
                 </span>
               )}
             </span>
-            <span className="card-line">{title}</span>
+            <span className="card-line">
+              <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
+                <ProviderIcon provider={thread.cli} />
+              </span>
+              {group && <span className="truncate">{group.name}</span>}
+            </span>
           </>
         )
       }
