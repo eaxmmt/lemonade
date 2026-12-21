@@ -17,6 +17,13 @@ export interface Thread {
   settledAt: number | null
 }
 
+export interface Message {
+  id: number
+  threadId: string
+  role: 'user' | 'assistant'
+  text: string
+}
+
 export interface State {
   groups: Group[]
   threads: Thread[]

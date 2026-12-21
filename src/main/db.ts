@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Group, State, Thread } from '../shared.ts'
+import type { Group, Message, State, Thread } from '../shared.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS groups (
@@ -18,6 +18,13 @@ const SCHEMA = `
     sessionId TEXT,
     settledAt INTEGER
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY,
+    threadId TEXT NOT NULL REFERENCES threads(id),
+    role TEXT NOT NULL,
+    text TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS messagesByThread ON messages(threadId);
 `
 
 export type Db = ReturnType<typeof openDb>
@@ -72,6 +79,16 @@ export function openDb(file: string, defaultRoot: string) {
 
     setSettled: (id: string, settled: boolean) =>
       update('UPDATE threads SET settledAt = ? WHERE id = ?', settled ? Date.now() : null, id),
+
+    setSession: (id: string, sessionId: string) =>
+      update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),
+
+    getMessages: (threadId: string) =>
+      sql.prepare('SELECT * FROM messages WHERE threadId = ? ORDER BY id').all(threadId) as unknown as Message[],
+
+    addMessage(threadId: string, role: Message['role'], text: string): void {
+      sql.prepare('INSERT INTO messages (threadId, role, text) VALUES (?, ?, ?)').run(threadId, role, text)
+    },
   }
 }
 

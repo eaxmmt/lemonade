@@ -60,6 +60,28 @@ test('unsettling survives a restart', () => {
   assert.equal(db.getState().threads[0]?.settledAt, null)
 })
 
+test("a thread's messages and session survive a restart", () => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  const other = db.createThread(firstGroup().id)
+  db.setSession(id, 'session-1')
+  db.addMessage(id, 'user', 'Build a lobby')
+  db.addMessage(other, 'user', 'Fix the shop')
+  db.addMessage(id, 'assistant', 'Done.\n\nIt has 4 spawns 🍋')
+
+  restart()
+
+  const saved = db.getMessages(id).map(({ role, text }) => [role, text])
+  assert.deepEqual(saved, [
+    ['user', 'Build a lobby'],
+    ['assistant', 'Done.\n\nIt has 4 spawns 🍋'],
+  ])
+  assert.equal(db.getMessages(other).length, 1)
+  const sessions = new Map(db.getState().threads.map((thread) => [thread.id, thread.sessionId]))
+  assert.equal(sessions.get(id), 'session-1')
+  assert.equal(sessions.get(other), null)
+})
+
 test('groups with the same name get separate default folders', () => {
   db.createGroup('Obby', null)
   db.createGroup('obby', null)
@@ -75,6 +97,7 @@ test('bad input is refused instead of saved', () => {
   assert.throws(() => db.renameThread(id, ' '))
   assert.throws(() => db.renameThread('missing', 'Name'))
   assert.throws(() => db.createThread('missing'))
+  assert.throws(() => db.addMessage('missing', 'user', 'Hello'))
   assert.equal(db.getState().threads.length, 1)
   assert.equal(db.getState().threads[0]?.title, 'New thread')
 })
