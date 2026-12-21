@@ -14,7 +14,8 @@ export default defineConfig({
   },
   renderer: {
     // Less script for the window to keep in memory.
-    build: { minify: true },
+    // Images stay files, because the page's policy blocks ones that are part of the script.
+    build: { minify: true, assetsInlineLimit: 0 },
     plugins: [
       react(),
       {
