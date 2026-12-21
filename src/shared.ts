@@ -62,7 +62,7 @@ export interface Thread {
   continuesId: string | null
   /** Estimated dollars so far at API prices, whatever actually pays. Null until its first turn ends. */
   cost: number | null
-  /** The part of its cost from before its current CLI took over. */
+  /** The part of its cost from before its current session. */
   earlierCost: number
   /** How full its context is, as a percentage. */
   context: number | null

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { BLENDER_SERVER, blenderTools, HIDDEN } from './blender.ts'
 import { readChange, readPatch } from './changes.ts'
-import { checkTool, describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
+import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
 import { readInstructions } from './instructions.ts'
 import { isPlainFile } from './paths.ts'
@@ -103,7 +103,9 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       reviewer.catch(() => {})
     }
     const { thread, serviceTier } = turn.sessionId
-      ? await codex.request('thread/resume', { ...settings, threadId: turn.sessionId, excludeTurns: true })
+      ? await codex.request('thread/resume', { ...settings, threadId: turn.sessionId, excludeTurns: true }).catch((error: Error) => {
+          throw /no rollout found/i.test(error.message) ? new LostSession(error.message) : error
+        })
       : await codex.request('thread/start', settings)
     threadId = thread.id
     usage.fast = ['fast', 'priority'].includes(serviceTier)

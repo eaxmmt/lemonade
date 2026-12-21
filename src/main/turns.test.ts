@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import type { Access, Answer, ModelSettings, Place, TurnEvent } from '../shared.ts'
-import type { Turn } from './claude.ts'
+import { LostSession, type Turn } from './claude.ts'
 import { openDb, type Db } from './db.ts'
 import { createTurns, titleFrom } from './turns.ts'
 
@@ -171,6 +171,37 @@ test('history is sent again if the agent stopped before it did anything', async 
   turns.sendMessage(id, 'Try again', codex)
   assert.equal(started[2]!.turn.sessionId, null)
   assert.match(started[2]!.turn.history!, /Build a lobby[^]*Now a shop/)
+})
+
+test("a thread whose session is gone goes on in a new one, which knows what was said", async () => {
+  const id = newThread()
+  turns.sendMessage(id, 'Build a lobby', settings)
+  started[0]!.turn.onSession('old')
+  started[0]!.turn.onPermission('edits')
+  started[0]!.turn.onText('Built')
+  started[0]!.turn.onUsage(2, 50)
+  started[0]!.finish()
+  await settle()
+
+  turns.sendMessage(id, 'Now a shop', settings)
+  assert.equal(started[1]!.turn.sessionId, 'old')
+  started[1]!.fail(new LostSession('gone'))
+  await settle()
+  const { turn, finish } = started[2]!
+  assert.deepEqual([turn.message, turn.sessionId, turn.cost], ['Now a shop', null, null])
+  assert.match(turn.history!, /Build a lobby[^]*Built/)
+  assert.doesNotMatch(turn.history!, /Now a shop/)
+  turn.onSession('new')
+  turn.onText('Added')
+  turn.onUsage(1, 10)
+  finish()
+  await settle()
+
+  assert.equal(turns.getConversation(id).error, null)
+  assert.deepEqual(saved(id).map(([, text]) => text), ['Build a lobby', 'Built', 'Now a shop', 'Added'])
+  const [thread] = db.getState().threads
+  assert.deepEqual([thread!.sessionId, thread!.cost, thread!.context], ['new', 3, 10])
+  assert.deepEqual(db.getPermissions(id), ['edits'])
 })
 
 test('a thread can be handed off, and that one handed off again', async () => {

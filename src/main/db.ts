@@ -193,10 +193,14 @@ export function openDb(file: string, defaultRoot: string) {
 
     setAccess: (id: string, access: Access) => update('UPDATE threads SET access = ? WHERE id = ?', access, id),
 
-    setSession: (id: string, sessionId: string | null) =>
-      update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),
+    setSession: (id: string, sessionId: string) => update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),
 
-    /** Leaves alone what isn't known. The cost is only the current CLI's. */
+    /** For when the next message has to start a new session, whose cost starts again too. */
+    dropSession(id: string): void {
+      sql.prepare('UPDATE threads SET sessionId = NULL, context = NULL, earlierCost = coalesce(cost, 0) WHERE id = ?').run(id)
+    },
+
+    /** Leaves alone what isn't known. The cost is only the current session's. */
     setUsage(id: string, cost: number | null, context: number | null): void {
       sql
         .prepare('UPDATE threads SET cost = coalesce(? + earlierCost, cost), context = coalesce(?, context) WHERE id = ?')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { test } from 'node:test'
 import type { Access, Answer, Approval, Change, Place } from '../shared.ts'
-import type { Turn } from './claude.ts'
+import { LostSession, type Turn } from './claude.ts'
 import { answerRequests, distrust, runCodexTurn, serverConfig } from './codex.ts'
 import type { openCodex } from './codexServer.ts'
 import { robloxTools } from './roblox.ts'
@@ -295,6 +295,15 @@ test('only auto starts a second thread, which is never saved, to review calls', 
 test('images go along, without empty text', async () => {
   const { calls } = await play([begun, done], { message: '', images: [{ type: 'image/png', data: new Uint8Array([1]) }] })
   assert.deepEqual(calls['turn/start'].input, [{ type: 'image', url: 'data:image/png;base64,AQ==' }])
+})
+
+test("a session that's gone is told apart from other failures, before anything is sent", async () => {
+  const resume = (message: string) => play([begun, done], { sessionId: 'old' }, {}, (method) => {
+    assert.notEqual(method, 'turn/start')
+    if (method === 'thread/resume') throw new Error(message)
+  })
+  await assert.rejects(resume('no rollout found for thread id old'), LostSession)
+  await assert.rejects(resume('offline'), (error) => !(error instanceof LostSession))
 })
 
 test('a turn that fails or is signed out says why, and one that is stopped ends', async () => {

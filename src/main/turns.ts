@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ACCESS, isFor, type Access, type Answer, type Approval, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
-import type { Turn } from './claude.ts'
+import { LostSession, type Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 import { describeHistory } from './history.ts'
 import { isFolder } from './paths.ts'
@@ -54,12 +54,12 @@ export function createTurns(
     if (first) db.renameThread(id, titleFrom(first.text))
   }
 
-  /** What was said in a thread, and in those it was handed off from, for a session that doesn't have it. */
-  function getHistory(threadId: string): string | null {
+  /** What was said in a thread, and in those it was handed off from, for a session that doesn't have it. `sent` leaves out the last message, which goes along by itself. */
+  function getHistory(threadId: string, sent = false): string | null {
     const { threads } = db.getState()
     const chain: string[] = []
     for (let id: string | null = threadId; id !== null; id = threads.find((thread) => thread.id === id)?.continuesId ?? null) chain.unshift(id)
-    return describeHistory(chain.flatMap(db.getMessages), chain.flatMap(db.getChanges))
+    return describeHistory(chain.flatMap(db.getMessages).slice(0, sent ? -1 : undefined), chain.flatMap(db.getChanges))
   }
 
   /** Whether the agent has answered or done anything since the last message. */
@@ -127,7 +127,7 @@ export function createTurns(
         threadPlaces.set(threadId, getPlace)
         notify({ threadId })
       }
-      await runTurn({
+      const start = () => runTurn({
         ...turn,
         folder: group.folder,
         getPlace,
@@ -166,6 +166,14 @@ export function createTurns(
         onPermission: (permission) => db.addPermission(threadId, permission),
         onTitle: (title) => improveTitle(threadId, title),
       })
+      try {
+        await start()
+      } catch (error) {
+        if (!(error instanceof LostSession) || stop.signal.aborted) throw error
+        db.dropSession(threadId)
+        turn = { ...turn, sessionId: null, cost: null, history: getHistory(threadId, true) }
+        await start()
+      }
     } catch (error) {
       // CLIs report being stopped as a failure.
       if (!stop.signal.aborted) errors.set(threadId, error instanceof Error ? error.message : String(error))
@@ -176,7 +184,7 @@ export function createTurns(
         if (draft) saveReply(threadId, draft)
         db.stopSteps(threadId)
         // It may have ended before the session got the history, so the next message sends it again.
-        if (turn.history !== null && !hasResponse(threadId)) db.setSession(threadId, null)
+        if (turn.history !== null && !hasResponse(threadId)) db.dropSession(threadId)
         db.setWorked(threadId, Date.now() - started.get(threadId)!)
       } catch (error) {
         // The thread still has to end, or nothing could use it or Blender again.

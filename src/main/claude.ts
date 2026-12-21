@@ -51,6 +51,9 @@ export interface Turn extends ModelSettings {
   onTitle: (title: string) => void
 }
 
+/** The CLI no longer has the turn's session, so the message wasn't sent. Claude Code deletes sessions that weren't used for a month. */
+export class LostSession extends Error {}
+
 /** What an app that's open lets an agent do. */
 export interface AppTools {
   servers: Record<string, { command: string; args: string[]; env?: Record<string, string> }>
@@ -115,6 +118,8 @@ export async function runTurn(turn: Turn): Promise<void> {
     // Claude Code names sessions by itself, but not those that only say something like "test".
     const info = session === null ? undefined : await getSessionInfo(session, { dir: turn.folder }).catch(() => undefined)
     if (info?.customTitle) turn.onTitle(info.customTitle)
+  } catch (error) {
+    throw turn.sessionId && /^Error: (Claude Code returned an error result: )?No conversation found with session ID/.test(String(error)) ? new LostSession(String(error)) : error
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)

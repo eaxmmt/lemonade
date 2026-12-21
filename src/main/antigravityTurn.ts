@@ -5,7 +5,7 @@ import type { Effort } from '../shared.ts'
 import { ANTIGRAVITY_HOME, startAgent } from './agents.ts'
 import { blenderTools, HIDDEN } from './blender.ts'
 import { readChange, readTexts } from './changes.ts'
-import { checkTool, describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
+import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openGate } from './gate.ts'
 import { readGlobalInstructions } from './instructions.ts'
 import { foldersUpToCheckout, isInside, isPlainFile } from './paths.ts'
@@ -133,7 +133,8 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
       ? antigravity.request('session/resume', { ...settings, sessionId: turn.sessionId })
       : antigravity.request('session/new', settings)
     ).catch((error: Error) => {
-      throw /authentication required/i.test(error.message) ? new Error('Antigravity is signed out. Sign in from Settings, under Providers.') : error
+      if (/authentication required/i.test(error.message)) throw new Error('Antigravity is signed out. Sign in from Settings, under Providers.')
+      throw turn.sessionId && /not found/i.test(error.message) ? new LostSession(error.message) : error
     })
     const id: string = turn.sessionId ?? session.sessionId
     await configure(antigravity, id, session, turn)
