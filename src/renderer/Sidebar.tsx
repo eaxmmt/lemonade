@@ -53,22 +53,18 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
     return created
   }
 
-  const row = (thread: Thread, showGroup: boolean) => {
-    const index = state.groups.findIndex((group) => group.id === thread.groupId)
-    return (
-      <ThreadRow
-        key={thread.id}
-        thread={thread}
-        group={showGroup ? state.groups[index] : undefined}
-        groupIndex={index}
-        workingSince={state.working[thread.id]}
-        needsYou={state.needsYou.includes(thread.id)}
-        selected={thread.id === selectedId}
-        onSelect={() => onSelect(thread.id)}
-        run={run}
-      />
-    )
-  }
+  const row = (thread: Thread, showGroup: boolean) => (
+    <ThreadRow
+      key={thread.id}
+      thread={thread}
+      group={showGroup ? groups.get(thread.groupId) : undefined}
+      workingSince={state.working[thread.id]}
+      needsYou={state.needsYou.includes(thread.id)}
+      selected={thread.id === selectedId}
+      onSelect={() => onSelect(thread.id)}
+      run={run}
+    />
+  )
 
   return (
     <nav className="sidebar" aria-label="Threads">
@@ -103,7 +99,6 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
           <GroupSection
             key={group.id}
             group={group}
-            index={state.groups.indexOf(group)}
             open={state.open.places.some((place) => isFor(group, place))}
             searching={query !== ''}
             onNewThread={() => newThread(group)}
@@ -138,7 +133,6 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, r
 
 interface GroupProps {
   group: Group
-  index: number
   /** Whether its place is open in Studio. */
   open: boolean
   /** Shows what was found even if the group is closed. */
@@ -148,7 +142,7 @@ interface GroupProps {
   children: ReactNode
 }
 
-function GroupSection({ group, index, open, searching, onNewThread, run, children }: GroupProps) {
+function GroupSection({ group, open, searching, onNewThread, run, children }: GroupProps) {
   const [shown, setShown] = useState(true)
   const expanded = shown || searching
 
@@ -163,7 +157,6 @@ function GroupSection({ group, index, open, searching, onNewThread, run, childre
         onRename={(name) => run(() => window.lemonade.renameGroup(group.id, name))}
         label={
           <>
-            <Badge name={group.name} index={index} />
             <span className="truncate">{group.name}</span>
             {open && <OpenDot />}
             <Icon name="chevron" />
@@ -203,7 +196,6 @@ interface RowProps {
   thread: Thread
   /** Set outside the group's own section, to say where the thread belongs. */
   group: Group | undefined
-  groupIndex: number
   workingSince: number | undefined
   /** Whether it's waiting for an approval. */
   needsYou: boolean
@@ -213,9 +205,8 @@ interface RowProps {
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ thread, group, groupIndex, workingSince, needsYou, selected, onSelect, run }: RowProps) {
+function ThreadRow({ thread, group, workingSince, needsYou, selected, onSelect, run }: RowProps) {
   const settled = thread.settledAt !== null
-  const badge = group && <Badge name={group.name} index={groupIndex} />
   const title = <span className="thread-title truncate">{thread.title}</span>
   const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
 
@@ -230,14 +221,13 @@ function ThreadRow({ thread, group, groupIndex, workingSince, needsYou, selected
       label={
         settled ? (
           <>
-            {badge}
             {title}
             {time}
           </>
         ) : (
           <>
             <span className="card-line">
-              {badge ?? <ProviderIcon provider={thread.cli} />}
+              <ProviderIcon provider={thread.cli} />
               <span className="truncate">{group?.name ?? PROVIDERS[thread.cli]}</span>
               {needsYou ? (
                 <span className="time needs-you">Needs you</span>
@@ -250,10 +240,7 @@ function ThreadRow({ thread, group, groupIndex, workingSince, needsYou, selected
                 </span>
               )}
             </span>
-            <span className="card-line">
-              {title}
-              {group && <ProviderIcon provider={thread.cli} />}
-            </span>
+            <span className="card-line">{title}</span>
           </>
         )
       }
@@ -281,23 +268,6 @@ function ThreadRow({ thread, group, groupIndex, workingSince, needsYou, selected
         )
       )}
     </EditableName>
-  )
-}
-
-/** A group's initials, in a color of its own. */
-function Badge({ name, index }: { name: string; index: number }) {
-  const words = name.match(/[\p{L}\p{N}]+/gu) ?? []
-  const letters = words.length > 1 ? words.slice(0, 2).map((word) => [...word][0]) : [...(words[0] ?? '?')].slice(0, 2)
-  // Turning by the golden angle keeps neighbors' colors apart.
-  const hue = (315 + index * 137.5) % 360
-  return (
-    <span
-      className="badge"
-      aria-hidden="true"
-      style={{ background: `hsl(${hue} 60% 22%)`, color: `hsl(${hue} 85% 78%)` }}
-    >
-      {letters.join('').toUpperCase()}
-    </span>
   )
 }
 
