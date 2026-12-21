@@ -1,4 +1,5 @@
 import type { Agent } from '../shared.ts'
+import lemon from '../../resources/icon.png'
 import antigravity from './antigravity.svg'
 import type { Provider } from './models.ts'
 
@@ -62,13 +63,5 @@ export function OpenDot({ label = 'Open in Studio' }) {
 }
 
 export function Lemon() {
-  return (
-    <svg className="lemon" viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        className="lemon-peel"
-        d="M2.2 10.6C3.5 13 6 14.3 8.8 14C11.9 13.7 14.2 11 14 7.9C13.9 5.8 12.8 4 11.2 2.9L2.2 10.6Z"
-      />
-      <path d="M6.7 6.8L10.9 11.5M9.1 4.7L12.7 8.4M6.7 6.8L6.2 12.6" />
-    </svg>
-  )
+  return <img className="lemon" src={lemon} alt="" draggable={false} />
 }
