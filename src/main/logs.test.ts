@@ -44,6 +44,17 @@ test("reads Claude Code's replies, with advice from other models", () => {
   assert.equal(readClaude(log(reply('claude-haiku-4-5-20251001')))[0]!.model, 'claude-haiku-4-5')
 })
 
+test('an odd record is left out, and the others still count', () => {
+  const reply = (message: object, more = {}) => ({ type: 'assistant', timestamp, requestId: 'r', sessionId: 's', message: { id: 'm', model: 'claude-opus-5-5', usage: { input_tokens: 1 }, ...message }, ...more })
+  const odd = [null, 5, reply({ model: 5 }), reply({ usage: { input_tokens: 'many' } }), reply({ usage: { output_tokens: -1 } }), reply({}, { timestamp: 'today' }), reply({ usage: { iterations: 1 } })]
+  // The last is only odd in what Lemonade can do without.
+  assert.equal(readClaude(log(...odd.map((line) => (line === null ? 'null "usage":' : line)), 'null', reply({}))).length, 2)
+
+  const record = (usage: object) => ({ timestamp, type: 'token_usage_record', payload: { response_id: 'a', usage } })
+  const requests = readCodex(log({ type: 'turn_context', payload: { model: 'gpt-6-sol' } }, record({ input_tokens: 5 }), record({ input_tokens: 5, output_tokens: 1 })))
+  assert.deepEqual(requests.map(({ tokens }) => tokens.output), [1])
+})
+
 test('counts each Codex request once', () => {
   const turn = (model: string) => ({ timestamp, type: 'turn_context', payload: { model } })
   const count = (total: number, last: number) => ({

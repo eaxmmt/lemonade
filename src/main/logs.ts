@@ -75,24 +75,30 @@ function* parseLines(log: Buffer, markers: string[]): Generator<any> {
     if (end === -1) end = log.length
     const line = log.subarray(start, end)
     if (!markers.some((marker) => line.includes(marker))) continue
+    let record: unknown
     try {
-      yield JSON.parse(line.toString())
+      record = JSON.parse(line.toString())
     } catch {
       // Still being written.
     }
+    if (record) yield record
   }
 }
+
+/** One odd record shouldn't spoil the totals. */
+const isSound = ({ model, at, tokens, hourLong }: Request) =>
+  typeof model === 'string' && [at, hourLong, ...Object.values(tokens)].every((amount) => Number.isFinite(amount) && amount >= 0)
 
 export function readClaude(log: Buffer): Request[] {
   const requests: Request[] = []
   for (const { type, timestamp, requestId, sessionId, message } of parseLines(log, ['"usage":'])) {
-    if (type !== 'assistant' || !message?.usage || !message.model || message.model === '<synthetic>') continue
+    if (type !== 'assistant' || !message?.usage || typeof message.model !== 'string' || message.model === '<synthetic>') continue
     const add = (model: string, usage: any, part: number) =>
       requests.push({
         key: `${message.id}/${requestId}/${part}`,
         session: sessionId,
         at: Date.parse(timestamp),
-        model: model.replace(/\[.*$/, '').replace(/-\d{8}$/, ''),
+        model: String(model).replace(/\[.*$/, '').replace(/-\d{8}$/, ''),
         tokens: {
           input: usage.input_tokens ?? 0,
           cacheRead: usage.cache_read_input_tokens ?? 0,
@@ -104,11 +110,12 @@ export function readClaude(log: Buffer): Request[] {
       })
     add(message.model, message.usage, 0)
     // Advice from another model is only counted here.
-    for (const [index, extra] of (message.usage.iterations ?? []).entries()) {
-      if (extra.type === 'advisor_message') add(extra.model, extra, index + 1)
+    const { iterations } = message.usage
+    for (const [index, extra] of (Array.isArray(iterations) ? iterations : []).entries()) {
+      if (extra?.type === 'advisor_message') add(extra.model, extra, index + 1)
     }
   }
-  return requests
+  return requests.filter(isSound)
 }
 
 const CODEX_MARKERS = ['"token_count"', '"token_usage_record"', '"turn_context"', '"thread_settings_applied"', '"session_meta"']
@@ -150,7 +157,7 @@ export function readCodex(log: Buffer): Request[] {
       if (!itemized && !repeated && payload.info.last_token_usage) add(timestamp, `${total}/${model}`, payload.info.last_token_usage)
     }
   }
-  return requests
+  return requests.filter(isSound)
 }
 
 function readAntigravity(file: string): Request[] {
