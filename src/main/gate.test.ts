@@ -20,12 +20,12 @@ function fakeServer() {
   return { heard, start: () => child as unknown as ChildProcess }
 }
 
-async function open() {
+async function open(servers: Parameters<typeof openGate>[0]['servers'] = { studio: { command: '', args: [] } }) {
   const { heard, start } = fakeServer()
   const results: unknown[] = []
   const gate = await openGate(
     {
-      servers: { studio: { command: '', args: [] } },
+      servers,
       check: (_server, _tool, input) => (input['place'] === 'mine' ? null : 'Not your place.'),
       isHidden: (_server, tool) => tool === 'secret',
       onResult: (server, tool, input) => results.push([server, tool, input]),
@@ -65,6 +65,16 @@ test('nothing gets in without the token', async () => {
   const call = { id: 1, method: 'tools/call', params: { name: 'run', arguments: { place: 'mine' } } }
   assert.equal((await post(call, 'Bearer guess')).status, 403)
   assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 403)
+  assert.equal(heard.length, 0)
+  gate.close()
+})
+
+test("Lemonade's own servers answer without a program, after the same check", async () => {
+  const { gate, heard, ask } = await open({ own: { tools: [{ name: 'run', description: '', inputSchema: {} }], call: async (tool, input) => ({ text: `${tool} ${input['place']}` }) } })
+  assert.equal((await ask('initialize', { protocolVersion: '1' })).result.protocolVersion, '1')
+  assert.equal((await ask('tools/list')).result.tools.length, 1)
+  assert.deepEqual((await ask('tools/call', { name: 'run', arguments: { place: 'mine' } })).result.content, [{ type: 'text', text: 'run mine' }])
+  assert.equal((await ask('tools/call', { name: 'run', arguments: { place: 'other' } })).result.isError, true)
   assert.equal(heard.length, 0)
   gate.close()
 })

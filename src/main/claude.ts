@@ -4,6 +4,7 @@ import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools, HIDDEN, isSceneLook, LOOK } from './blender.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
+import { forClaude, type OwnServer } from './ownServer.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
 import type { Skills } from './skills.ts'
 import { describeCall, describeThought, readOutput, type StepReport } from './steps.ts'
@@ -59,7 +60,7 @@ export class LostSession extends Error {}
 
 /** What an app that's open lets an agent do. */
 export interface AppTools {
-  servers: Record<string, { command: string; args: string[]; env?: Record<string, string> }>
+  servers: Record<string, { command: string; args: string[]; env?: Record<string, string> } | OwnServer>
   /** The tools that don't ask first. */
   reading: string[]
   /** What to tell the agent. */
@@ -90,7 +91,9 @@ export async function runTurn(turn: Turn): Promise<void> {
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
       ...contextOptions(turn.folder, [...apps, ...(turn.skills ? [turn.skills] : [])]),
-      mcpServers: Object.assign({}, ...apps.map(({ servers }) => servers)),
+      mcpServers: Object.fromEntries(
+        apps.flatMap(({ servers }) => Object.entries(servers)).map(([name, server]) => [name, 'call' in server ? forClaude(name, server) : server]),
+      ),
       allowedTools: apps.flatMap(({ reading }) => reading),
       hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },
       ...permissionOptions(turn.permissions, turn.access, turn.skills?.folder),

@@ -3,10 +3,11 @@ import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { AppTools } from './claude.ts'
+import { answerOwn, type OwnServer } from './ownServer.ts'
 import { limitedEnv } from './processes.ts'
 import { openRpc } from './rpc.ts'
 
-type Server = AppTools['servers'][string]
+type Server = Exclude<AppTools['servers'][string], OwnServer>
 
 interface Options {
   servers: AppTools['servers']
@@ -30,10 +31,12 @@ export async function openGate({ servers, check, isHidden, onResult }: Options, 
   const token = randomBytes(32).toString('hex')
   const running = new Map<string, ReturnType<typeof openRpc>>()
 
-  function connect(name: string): ReturnType<typeof openRpc> {
-    const open = running.get(name) ?? openRpc(start(servers[name]!), { name })
+  function ask(name: string, method: string, params: object): Promise<any> {
+    const server = servers[name]!
+    if ('call' in server) return answerOwn(server, method, params)
+    const open = running.get(name) ?? openRpc(start(server), { name })
     running.set(name, open)
-    return open
+    return open.request(method, params)
   }
 
   async function answer(name: string, method: string, params: any): Promise<unknown> {
@@ -43,10 +46,10 @@ export async function openGate({ servers, check, isHidden, onResult }: Options, 
       running.get(name)?.close()
       running.delete(name)
       // Without capabilities, the server doesn't ask for anything back.
-      return connect(name).request('initialize', { ...params, capabilities: {} })
+      return ask(name, 'initialize', { ...params, capabilities: {} })
     }
     if (method === 'tools/list') {
-      const result = await connect(name).request(method, params)
+      const result = await ask(name, method, params)
       return { ...result, tools: result.tools.filter((tool: { name: string }) => !isHidden(name, tool.name)) }
     }
     if (method !== 'tools/call') throw new Error("Lemonade doesn't pass this on.")
@@ -55,7 +58,7 @@ export async function openGate({ servers, check, isHidden, onResult }: Options, 
     const { toolSummary: _, ...passed } = input
     const refused = isHidden(name, params.name) ? "This tool isn't available." : check(name, params.name, passed)
     if (refused !== null) return { isError: true, content: [{ type: 'text', text: refused }] }
-    const result = await connect(name).request(method, { name: params.name, arguments: passed })
+    const result = await ask(name, method, { name: params.name, arguments: passed })
     onResult(name, params.name, passed, result)
     return result
   }
