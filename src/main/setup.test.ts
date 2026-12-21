@@ -52,7 +52,7 @@ test('only a whole link to an Anthropic page is a sign-in page', () => {
 
 test('signing in opens the page and takes its code once', async () => {
   const setup = setupWith(login())
-  const signedIn = setup.signIn()
+  const signedIn = setup.signIn('claudeai', false)
   await untilOpened(setup)
   await setup.openSignInPage()
   assert.deepEqual(setup.opened, [page, page])
@@ -65,21 +65,40 @@ test('signing in opens the page and takes its code once', async () => {
 
 test('a refused code rejects with the reason', async () => {
   const setup = setupWith(login())
-  const signedIn = setup.signIn()
+  const signedIn = setup.signIn('claudeai', false)
   setup.sendSignInCode('bad')
   await assert.rejects(signedIn, /wasn't accepted/)
 })
 
 test('finishing without being signed in is a failure', async () => {
   const setup = setupWith(login(false))
-  const signedIn = setup.signIn()
+  const signedIn = setup.signIn('claudeai', false)
   setup.sendSignInCode('good')
   await assert.rejects(signedIn, /still isn't signed in/)
 })
 
+test('signing in passes on the method and the terminal', async () => {
+  const started: unknown[] = []
+  const setup = createSetup(
+    async () => {},
+    (args, inTerminal) => {
+      started.push([args.join(' '), inTerminal])
+      return spawn(process.execPath, ['-e', `console.log('{"loggedIn": true}')`])
+    },
+  )
+  await setup.signIn('console', true)
+  await setup.signIn('sso', false)
+  assert.deepEqual(started, [
+    ['auth login --console', true],
+    ['auth status --json', undefined],
+    ['auth login --sso', false],
+    ['auth status --json', undefined],
+  ])
+})
+
 test('cancelling a sign-in is not a failure', async () => {
   const setup = setupWith(login())
-  const signedIn = setup.signIn()
+  const signedIn = setup.signIn('claudeai', false)
   await untilOpened(setup)
   setup.cancelSignIn()
   await signedIn

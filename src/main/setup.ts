@@ -1,14 +1,20 @@
-import { spawn, spawnSync, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
-import type { ClaudeStatus } from '../shared.ts'
+import type { ClaudeStatus, SignInMethod } from '../shared.ts'
 import { findClaude } from './claude.ts'
 
 /** How long Claude Code gets to answer a question about itself. */
 const ANSWER_TIME = 30_000
 const INSTALL_TIME = 15 * 60_000
 
-function startClaude(args: string[]): ChildProcessWithoutNullStreams | null {
+function startClaude(args: string[], inTerminal = false): ChildProcess | null {
   const claude = findClaude()
+  if (claude && inTerminal) {
+    // Only "start" opens a window. With "/wait", ending cmd.exe's process tree closes it too.
+    const command = `"start "Sign in to Claude" /wait "${claude}" ${args.join(' ')}"`
+    const options = { windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore' } as const
+    return spawn('cmd.exe', ['/d', '/s', '/c', command], options)
+  }
   // To Claude Code, this browser means none: it prints the sign-in page and leaves opening it to Lemonade.
   const env = { ...process.env, BROWSER: 'true' }
   return claude ? spawn(claude, args, { windowsHide: true, env }) : null
@@ -68,7 +74,7 @@ export function findSignInPage(output: string): string | undefined {
 /** Gets Claude Code installed and signed in. Claude Code keeps the login, so Lemonade never sees it. */
 export function createSetup(openUrl: (url: string) => Promise<void>, start = startClaude) {
   /** The sign-in that's waiting on the browser, and the page it's waiting for. */
-  let signingIn: { process: ChildProcessWithoutNullStreams; url?: string; codeSent?: boolean } | undefined
+  let signingIn: { process: ChildProcess; url?: string; codeSent?: boolean } | undefined
 
   function cancelSignIn(): void {
     if (signingIn) stop(signingIn.process)
@@ -94,15 +100,15 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
     },
 
     /** Resolves once signed in or cancelled, and rejects if it failed. */
-    async signIn(): Promise<void> {
+    async signIn(method: SignInMethod, inTerminal: boolean): Promise<void> {
       cancelSignIn()
-      const claude = start(['auth', 'login', '--claudeai'])
+      const claude = start(['auth', 'login', `--${method}`], inTerminal)
       if (!claude) throw new Error("Claude Code isn't installed.")
       const attempt: NonNullable<typeof signingIn> = { process: claude }
       signingIn = attempt
 
       let output = ''
-      claude.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      claude.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
         if (attempt.url || signingIn !== attempt) return
         output += chunk
         attempt.url = findSignInPage(output)
@@ -110,7 +116,7 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
         if (attempt.url) openUrl(attempt.url).catch(() => {})
       })
       // It can end just as a code is sent. Its exit already says what happened.
-      claude.stdin.on('error', () => {})
+      claude.stdin?.on('error', () => {})
 
       try {
         const { code, errors } = await finish(claude)
@@ -136,7 +142,7 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
       if (!signingIn) throw new Error('That sign-in has ended. Start again.')
       if (signingIn.codeSent) throw new Error('A code was already sent.')
       signingIn.codeSent = true
-      signingIn.process.stdin.write(`${code}\n`)
+      signingIn.process.stdin?.write(`${code}\n`)
     },
 
     cancelSignIn,

@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import type { ClaudeStatus } from '../shared.ts'
+import type { ClaudeStatus, SignInMethod } from '../shared.ts'
 
 interface Props {
   status: Exclude<ClaudeStatus, 'ready'>
@@ -8,13 +8,20 @@ interface Props {
   check: () => Promise<ClaudeStatus>
 }
 
+const METHODS: Record<SignInMethod, string> = {
+  claudeai: 'Claude plan',
+  console: 'Anthropic Console (API billing)',
+  sso: 'Single sign-on',
+}
+
 /** Installs Claude Code and signs in to it. */
 export function ClaudeSetup({ status, run, check }: Props) {
-  const [step, setStep] = useState<'installing' | 'signingIn'>()
+  const [step, setStep] = useState<'installing' | 'browser' | 'terminal'>()
+  const [method, setMethod] = useState<SignInMethod>('claudeai')
   const [code, setCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
 
-  async function setUp(): Promise<void> {
+  async function setUp(signInWith: 'browser' | 'terminal'): Promise<void> {
     await run(async () => {
       try {
         if (status === 'missing') {
@@ -25,8 +32,8 @@ export function ClaudeSetup({ status, run, check }: Props) {
         }
         setCode('')
         setCodeSent(false)
-        setStep('signingIn')
-        await window.lemonade.signIn()
+        setStep(signInWith)
+        await window.lemonade.signIn(method, signInWith === 'terminal')
         await check()
       } finally {
         setStep(undefined)
@@ -39,7 +46,23 @@ export function ClaudeSetup({ status, run, check }: Props) {
     if (await run(() => window.lemonade.sendSignInCode(code))) setCodeSent(true)
   }
 
-  if (step === 'signingIn') {
+  if (step === 'terminal') {
+    return (
+      <section className="setup" aria-label="Set up Claude">
+        <p>Finish signing in in the terminal</p>
+        <p className="muted" role="status">
+          Claude Code opened in its own window. Lemonade carries on when it's done.
+        </p>
+        <div className="form-actions">
+          <button className="text-button" onClick={() => run(() => window.lemonade.cancelSignIn())}>
+            Cancel
+          </button>
+        </div>
+      </section>
+    )
+  }
+
+  if (step === 'browser') {
     return (
       <form className="setup" onSubmit={submit}>
         <p>Finish signing in in your browser</p>
@@ -88,7 +111,25 @@ export function ClaudeSetup({ status, run, check }: Props) {
             Cancel
           </button>
         )}
-        <button className="primary" disabled={step !== undefined} onClick={setUp}>
+        {!missing && (
+          <>
+            <select
+              aria-label="Sign in with"
+              value={method}
+              onChange={(event) => setMethod(event.target.value as SignInMethod)}
+            >
+              {Object.entries(METHODS).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <button className="text-button" onClick={() => setUp('terminal')}>
+              Use a terminal
+            </button>
+          </>
+        )}
+        <button className="primary" disabled={step !== undefined} onClick={() => setUp('browser')}>
           {missing ? 'Install and sign in' : 'Sign in'}
         </button>
       </div>

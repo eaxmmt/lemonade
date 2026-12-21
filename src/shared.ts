@@ -73,6 +73,9 @@ export interface State {
 /** Whether Claude Code is installed and signed in. */
 export type ClaudeStatus = 'missing' | 'signedOut' | 'ready'
 
+/** A Claude plan, API billing through the Anthropic Console, or an organization's single sign-on. */
+export type SignInMethod = 'claudeai' | 'console' | 'sso'
+
 /** Everything the window can ask the main process to do. */
 export interface Api {
   getState(): Promise<State>
@@ -95,8 +98,11 @@ export interface Api {
   /** Resolves once installed or cancelled. */
   installClaude(): Promise<void>
   cancelInstall(): Promise<void>
-  /** Opens a page that ends by showing a code for `sendSignInCode`. Resolves once signed in or cancelled. */
-  signIn(): Promise<void>
+  /**
+   * Resolves once signed in or cancelled. It opens a page that ends by showing a code for
+   * `sendSignInCode`, or a terminal where Claude Code asks for everything itself.
+   */
+  signIn(method: SignInMethod, inTerminal: boolean): Promise<void>
   /** Opens the page again while signing in. */
   openSignInPage(): Promise<void>
   sendSignInCode(code: string): Promise<void>
