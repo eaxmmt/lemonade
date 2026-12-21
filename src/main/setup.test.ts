@@ -130,18 +130,18 @@ const forever = node('setInterval(() => {}, 1000)')
 test('an install has to leave a Claude Code that starts', async () => {
   // More output than a pipe holds, so it only ends if all of it is read.
   const noisy = node(`process.stdout.write('x'.repeat(2_000_000))`)
-  await createInstaller(noisy, node('')).installClaude()
-  await assert.rejects(createInstaller(noisy, () => null).installClaude(), /isn't there/)
-  await assert.rejects(createInstaller(noisy, node('process.exit(1)')).installClaude(), /doesn't start/)
+  await createInstaller(noisy, node('')).installAgent('claude')
+  await assert.rejects(createInstaller(noisy, () => null).installAgent('claude'), /isn't there/)
+  await assert.rejects(createInstaller(noisy, node('process.exit(1)')).installAgent('claude'), /doesn't start/)
   const offline = node(`console.error('No internet.'); process.exitCode = 1`)
-  await assert.rejects(createInstaller(offline, node('')).installClaude(), /couldn't be installed. No internet./)
+  await assert.rejects(createInstaller(offline, node('')).installAgent('claude'), /couldn't be installed. No internet./)
 })
 
 test('an install can be cancelled, and stops when it takes too long', async () => {
   const installer = createInstaller(forever, () => null)
-  const installed = installer.installClaude()
-  await assert.rejects(installer.installClaude(), /already being installed/)
+  const installed = installer.installAgent('claude')
+  await assert.rejects(installer.installAgent('claude'), /already being installed/)
   installer.cancelInstall()
   await installed
-  await assert.rejects(createInstaller(forever, () => null, 50).installClaude(), /took too long/)
+  await assert.rejects(createInstaller(forever, () => null, 50).installAgent('claude'), /took too long/)
 })

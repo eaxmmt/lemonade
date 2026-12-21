@@ -26,7 +26,7 @@ export function ClaudeSetup({ status, run, check }: Props) {
       try {
         if (status === 'missing') {
           setStep('installing')
-          await window.lemonade.installClaude()
+          await window.lemonade.installAgent('claude')
           // It's still missing if this was cancelled, and may still be signed in from an earlier install.
           if ((await check()) !== 'signedOut') return
         }

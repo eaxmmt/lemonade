@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
-import type { ClaudeAccount, SignInMethod } from '../shared.ts'
-import { findClaude } from './claude.ts'
+import type { Agent, ClaudeAccount, SignInMethod } from '../shared.ts'
+import { AGENT_NAMES, findAgent, startAgent } from './agents.ts'
 import { finish, stop } from './processes.ts'
 
 /** How long Claude Code gets to answer a question about itself. */
@@ -9,7 +9,7 @@ const ANSWER_TIME = 30_000
 const INSTALL_TIME = 15 * 60_000
 
 function startClaude(args: string[], inTerminal = false): ChildProcess | null {
-  const claude = findClaude()
+  const claude = findAgent('claude')
   if (claude && inTerminal) {
     // Only "start" opens a window. With "/wait", ending cmd.exe's process tree closes it too.
     const command = `"start "Sign in to Claude" /wait "${claude}" ${args.join(' ')}"`
@@ -18,7 +18,7 @@ function startClaude(args: string[], inTerminal = false): ChildProcess | null {
   }
   // To Claude Code, this browser means none: it prints the sign-in page and leaves opening it to Lemonade.
   const env = { ...process.env, BROWSER: 'true' }
-  return claude ? spawn(claude, args, { windowsHide: true, env }) : null
+  return startAgent('claude', args, { env })
 }
 
 /** The first of Anthropic's sign-in pages in what Claude Code printed. */
@@ -137,35 +137,42 @@ export function createSetup(openUrl: (url: string) => Promise<void>, start = sta
   }
 }
 
-/** Runs Anthropic's own installer, which needs no admin rights. */
-function startInstaller(): ChildProcess {
-  const script = 'irm https://claude.ai/install.ps1 | iex'
+/** Their makers' own installers, which need no admin rights. */
+const INSTALLERS: Record<Agent, string> = {
+  codex: "$env:CODEX_NON_INTERACTIVE='1'; irm https://chatgpt.com/codex/install.ps1 | iex",
+  claude: 'irm https://claude.ai/install.ps1 | iex',
+  antigravity: 'irm https://antigravity.google/cli/install.ps1 | iex',
+}
+
+function startInstaller(agent: Agent): ChildProcess {
+  const script = INSTALLERS[agent]
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]
   return spawn('powershell.exe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
 export function createInstaller(
   start = startInstaller,
-  startVersion = (): ChildProcess | null => startClaude(['--version']),
+  startVersion = (agent: Agent): ChildProcess | null => startAgent(agent, ['--version']),
   time = INSTALL_TIME,
 ) {
   let installing: ChildProcess | undefined
 
   return {
     /** Resolves once installed or cancelled, and rejects if it failed. */
-    async installClaude(): Promise<void> {
-      if (installing) throw new Error('Claude Code is already being installed.')
-      const installer = start()
+    async installAgent(agent: Agent): Promise<void> {
+      if (installing) throw new Error('Something is already being installed.')
+      const name = AGENT_NAMES[agent]
+      const installer = start(agent)
       installing = installer
       try {
         const { code, errors, late } = await finish(installer, time)
         if (installing !== installer) return
-        if (late) throw new Error('Installing Claude Code took too long, so it was stopped. Try again.')
-        if (code !== 0) throw new Error(`Claude Code couldn't be installed. ${errors}`.trim())
-        const claude = startVersion()
-        if (!claude) throw new Error("The installer finished, but Claude Code isn't there.")
-        const version = await finish(claude, ANSWER_TIME).catch(() => null)
-        if (version?.code !== 0) throw new Error("Claude Code was installed, but it doesn't start.")
+        if (late) throw new Error(`Installing ${name} took too long, so it was stopped. Try again.`)
+        if (code !== 0) throw new Error(`${name} couldn't be installed. ${errors}`.trim())
+        const installed = startVersion(agent)
+        if (!installed) throw new Error(`The installer finished, but ${name} isn't there.`)
+        const version = await finish(installed, ANSWER_TIME).catch(() => null)
+        if (version?.code !== 0) throw new Error(`${name} was installed, but it doesn't start.`)
       } finally {
         if (installing === installer) installing = undefined
       }

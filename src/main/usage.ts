@@ -1,11 +1,11 @@
 import type { SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk'
 import { homedir } from 'node:os'
 import type { Limit } from '../shared.ts'
-import { findClaude } from './claude.ts'
+import { findAgent } from './agents.ts'
 
 /** Asks Claude Code how much of the plan is used, without sending a message. Null if no plan limits apply. */
 export async function getLimits(): Promise<Limit[] | null> {
-  const claude = findClaude()
+  const claude = findAgent('claude')
   if (!claude) return null
   // Loaded only once it's needed, because it takes about 20 MB.
   const { query } = await import('@anthropic-ai/claude-agent-sdk')

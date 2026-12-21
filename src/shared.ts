@@ -91,6 +91,33 @@ export type Agent = 'codex' | 'claude' | 'antigravity'
 /** An amount for each kind of token. */
 export type TokenSplit = Record<'input' | 'cacheRead' | 'cacheWrite' | 'output', number>
 
+/** The ones that sign in with only a browser. Claude Code needs a code from the page. */
+export type BrowserAgent = Exclude<Agent, 'claude'>
+
+/** Whether an agent is installed, and who it's signed in as. */
+export interface AgentStatus {
+  agent: Agent
+  state: 'missing' | 'signedOut' | 'signedIn' | 'unknown'
+  /** Its program. */
+  path: string | null
+  version: string | null
+  account: string | null
+  /** What pays for it, such as "Claude Pro". */
+  plan: string | null
+}
+
+/** What only a signed-in agent can say. */
+export interface AgentDetails {
+  /** These two may say more than its status does. */
+  account: string | null
+  plan: string | null
+  /** Empty if no plan limits apply, as with an API key. */
+  limits: Limit[]
+  /** How many times the limits can be reset for free. */
+  resets: number
+  models: string[]
+}
+
 /** What one agent used of one model in one day. */
 export interface UsageRow {
   /** An index into the days that were asked for. */
@@ -221,10 +248,19 @@ export interface Api {
   /** Null if no plan limits apply, as with an API key. */
   getLimits(): Promise<Limit[] | null>
   getHistory(): Promise<History>
+  getAgents(): Promise<AgentStatus[]>
+  getAgentDetails(agent: Agent): Promise<AgentDetails>
+  /** Resolves once signed in or cancelled. */
+  signInAgent(agent: BrowserAgent): Promise<void>
+  /** Opens the page again while signing in. */
+  openAgentSignInPage(agent: BrowserAgent): Promise<void>
+  cancelAgentSignIn(agent: BrowserAgent): Promise<void>
+  /** Signs out everything on this PC that uses the agent. */
+  signOutAgent(agent: BrowserAgent): Promise<void>
   /** Takes when each day started, oldest first. */
   getUsage(days: number[]): Promise<UsageReport>
   /** Resolves once installed or cancelled. */
-  installClaude(): Promise<void>
+  installAgent(agent: Agent): Promise<void>
   cancelInstall(): Promise<void>
   /**
    * Resolves once signed in or cancelled. It opens a page that ends by showing a code for

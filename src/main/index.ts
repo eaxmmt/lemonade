@@ -3,9 +3,11 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import type { State, TurnEvent, UsageReport } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
+import { createAccounts } from './accounts.ts'
 import { createBlenderSetup, watchBlender } from './blender.ts'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
+import { getAgentDetails } from './details.ts'
 import { openFile } from './files.ts'
 import { getBranch } from './git.ts'
 import { createHistory } from './history.ts'
@@ -106,6 +108,8 @@ function start(): void {
   app.on('will-quit', db.close)
   const setup = createSetup((url) => shell.openExternal(url))
   app.on('will-quit', setup.cancelSignIn)
+  const accounts = createAccounts(setup.getClaude, (url) => shell.openExternal(url))
+  app.on('will-quit', accounts.cancelAgentSignIns)
   const installer = createInstaller()
   app.on('will-quit', installer.cancelInstall)
   const onApps = () => win?.webContents.send('apps')
@@ -132,12 +136,14 @@ function start(): void {
     ...db,
     ...turns,
     ...setup,
+    ...accounts,
     ...installer,
     ...blenderSetup,
     ...createTheme(path.join(app.getPath('userData'), 'theme'), () => win),
     getState,
     getLimits,
     getHistory: createHistory(),
+    getAgentDetails,
     getUsage,
     signOut,
     chooseFolder: () => chooseFolder(root),

@@ -1,8 +1,7 @@
 import type { CanUseTool, HookCallback, McpServerConfig, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import { existsSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
-import path from 'node:path'
+import { mkdirSync } from 'node:fs'
 import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
+import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
 import { refusal, robloxTools } from './roblox.ts'
@@ -57,7 +56,7 @@ const LINKS =
 
 /** Resolves when Claude is done, and rejects if the turn failed. */
 export async function runTurn(turn: Turn): Promise<void> {
-  const claude = findClaude()
+  const claude = findAgent('claude')
   if (!claude) throw new Error("Claude Code isn't installed.")
   // Windows blames claude.exe when it's really the folder that's missing.
   mkdirSync(turn.folder, { recursive: true })
@@ -247,11 +246,4 @@ export async function readTurn(
       if (message.is_error) throw new Error(message.result)
     }
   }
-}
-
-export function findClaude(): string | undefined {
-  const folders = (process.env['PATH'] ?? '').split(path.delimiter).filter(Boolean)
-  // Its installer uses this folder, which may not be on PATH yet.
-  folders.push(path.join(homedir(), '.local', 'bin'))
-  return folders.map((folder) => path.join(folder, 'claude.exe')).find((file) => existsSync(file))
 }
