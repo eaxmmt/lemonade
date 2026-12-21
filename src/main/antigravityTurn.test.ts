@@ -98,7 +98,7 @@ async function run(updates: object[], more: Partial<Turn> = {}, fail?: string) {
   const seen = { texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[], asked: 0, sent }
   const turn = {
     cli: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh', folder: path.join(root, 'plain'), getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true,
-    onStudio: () => {}, message: 'Hi', images: [], sessionId: null, cost: 1, access: 'ask', permissions: [], stop: signal, onSession: () => {}, onDelta: () => {},
+    onStudio: () => {}, message: 'Hi', images: [], history: null, sessionId: null, cost: 1, access: 'ask', permissions: [], stop: signal, onSession: () => {}, onDelta: () => {},
     onText: (text) => seen.texts.push(text), onStep: (...step) => seen.steps.push(step), onApproval: async () => (seen.asked++, 'deny'), onChange: (change) => seen.changes.push(change),
     onUsage: (...usage) => seen.usage.push(...usage), onPermission: () => {}, onTitle: () => {}, ...more,
   } satisfies Turn as Turn

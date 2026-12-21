@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { ACCESS, isFor, type Access, type Answer, type Approval, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
-import { AGENT_NAMES } from './agents.ts'
 import type { Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
+import { describeHistory } from './history.ts'
 import { isFolder } from './paths.ts'
 import { shorten } from './steps.ts'
 
@@ -54,6 +54,20 @@ export function createTurns(
     if (first) db.renameThread(id, titleFrom(first.text))
   }
 
+  /** What was said in a thread, and in those it was handed off from, for a session that doesn't have it. */
+  function getHistory(threadId: string): string | null {
+    const { threads } = db.getState()
+    const chain: string[] = []
+    for (let id: string | null = threadId; id !== null; id = threads.find((thread) => thread.id === id)?.continuesId ?? null) chain.unshift(id)
+    return describeHistory(chain.flatMap(db.getMessages), chain.flatMap(db.getChanges))
+  }
+
+  /** Whether the agent has answered or done anything since the last message. */
+  function hasResponse(threadId: string): boolean {
+    const last = db.getMessages(threadId).at(-1)
+    return last?.role === 'assistant' || db.getSteps(threadId).some(({ messageId }) => messageId === last?.id)
+  }
+
   function setDraft(threadId: string, draft: string): void {
     drafts.set(threadId, draft)
     notify({ threadId, draft })
@@ -90,7 +104,7 @@ export function createTurns(
   async function work(
     threadId: string,
     group: Group,
-    turn: Pick<Turn, 'message' | 'images' | 'sessionId' | 'cost' | 'access' | 'permissions' | keyof ModelSettings>,
+    turn: Pick<Turn, 'message' | 'images' | 'history' | 'sessionId' | 'cost' | 'access' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
     /** The turn's steps so far, by the CLI's own names for them. */
@@ -161,6 +175,8 @@ export function createTurns(
         const draft = drafts.get(threadId)
         if (draft) saveReply(threadId, draft)
         db.stopSteps(threadId)
+        // It may have ended before the session got the history, so the next message sends it again.
+        if (turn.history !== null && !hasResponse(threadId)) db.setSession(threadId, null)
         db.setWorked(threadId, Date.now() - started.get(threadId)!)
       } catch (error) {
         // The thread still has to end, or nothing could use it or Blender again.
@@ -201,6 +217,14 @@ export function createTurns(
       approvals: (approvals.get(threadId) ?? []).map(({ answer: _, ...approval }) => approval),
       error: errors.get(threadId) ?? null,
     }),
+
+    /** Starts a thread that continues this one. What was said is only read once it gets a message. */
+    handOff(threadId: string): string {
+      const thread = db.getState().threads.find((thread) => thread.id === threadId)
+      if (!thread) throw new Error('That thread no longer exists.')
+      if (db.getMessages(threadId).length === 0) throw new Error("There's nothing to hand off yet.")
+      return db.createThread(thread.groupId, threadId)
+    },
 
     /** Does nothing if the thread isn't working. */
     stopTurn: (threadId: string): void => stops.get(threadId)?.abort(),
@@ -250,10 +274,10 @@ export function createTurns(
       if (!thread || !group) throw new Error('That thread no longer exists.')
       // Windows would blame the CLI's program for this.
       if (!isFolder(group.folder)) throw new Error(`This group's folder is missing: ${group.folder}`)
-      if (thread.cli !== cli) {
-        if (thread.sessionId !== null) throw new Error(`This thread uses ${AGENT_NAMES[thread.cli]}. Start a new one to use ${AGENT_NAMES[cli]}.`)
-        db.setCli(threadId, cli)
-      }
+      const switching = thread.cli !== cli
+      if (switching) db.setCli(threadId, cli)
+      const sessionId = switching ? null : thread.sessionId
+      const history = sessionId === null ? getHistory(threadId) : null
 
       db.addMessage(threadId, 'user', message, images)
       if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
@@ -266,8 +290,9 @@ export function createTurns(
       const turn = work(threadId, group, {
         message,
         images,
-        sessionId: thread.sessionId,
-        cost: thread.cost,
+        history,
+        sessionId,
+        cost: switching || thread.cost === null ? null : thread.cost - thread.earlierCost,
         access: thread.access,
         permissions,
         cli,

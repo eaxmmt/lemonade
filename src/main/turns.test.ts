@@ -126,20 +126,63 @@ test('steps are kept in order between messages, and none are left running', asyn
   assert.ok(output!.length < 11_000)
 })
 
-test('a thread keeps its CLI once it has a session', async () => {
+const codex: ModelSettings = { cli: 'codex', model: 'gpt-6-luna', effort: 'low' }
+
+test('another CLI can take over a thread, knowing what was said but not what was always allowed', async () => {
   const id = newThread()
-  const codex: ModelSettings = { cli: 'codex', model: 'gpt-6-luna', effort: 'low' }
-  turns.sendMessage(id, 'Hello', settings)
-  started[0]!.fail(new Error('Signed out'))
+  turns.sendMessage(id, 'Build a lobby', settings)
+  const { turn, finish } = started[0]!
+  assert.equal(turn.history, null)
+  turn.onSession('claude-1')
+  turn.onPermission('{"claude": "only"}')
+  turn.onUsage(2, 40)
+  turn.onText('The lobby is done')
+  finish()
   await settle()
-  turns.sendMessage(id, 'Hello', codex)
-  assert.equal(started[1]!.turn.cli, 'codex')
-  assert.equal(db.getState().threads[0]!.cli, 'codex')
-  started[1]!.turn.onSession('session-1')
+
+  turns.sendMessage(id, 'Now a shop', codex)
+  const next = started[1]!.turn
+  assert.deepEqual([next.cli, next.message, next.sessionId, next.cost, next.permissions], ['codex', 'Now a shop', null, null, []])
+  assert.match(next.history!, /Build a lobby[^]*The lobby is done/)
+  assert.doesNotMatch(next.history!, /Now a shop/)
+  next.onSession('codex-1')
+  next.onUsage(1, 10)
+  next.onText('The shop is done')
   started[1]!.finish()
   await settle()
-  assert.throws(() => turns.sendMessage(id, 'Hello', settings), /uses Codex/)
-  assert.equal(saved(id).length, 2)
+  assert.equal(db.getState().threads[0]!.cost, 3)
+
+  // Codex's own session has it now.
+  turns.sendMessage(id, 'Now a boss', codex)
+  const last = started[2]!.turn
+  assert.deepEqual([last.sessionId, last.history, last.cost], ['codex-1', null, 1])
+})
+
+test('history is sent again if the agent stopped before it did anything', async () => {
+  const id = newThread()
+  turns.sendMessage(id, 'Build a lobby', settings)
+  started[0]!.turn.onText('Done')
+  started[0]!.finish()
+  await settle()
+  turns.sendMessage(id, 'Now a shop', codex)
+  started[1]!.turn.onSession('codex-1')
+  started[1]!.fail(new Error('Usage limit reached'))
+  await settle()
+  turns.sendMessage(id, 'Try again', codex)
+  assert.equal(started[2]!.turn.sessionId, null)
+  assert.match(started[2]!.turn.history!, /Build a lobby[^]*Now a shop/)
+})
+
+test('a thread can be handed off, and that one handed off again', async () => {
+  const first = newThread()
+  assert.throws(() => turns.handOff(first), /nothing to hand off/)
+  turns.sendMessage(first, 'Build a lobby', settings)
+  const second = turns.handOff(first)
+  turns.sendMessage(second, 'Now a shop', codex)
+  assert.match(started[1]!.turn.history!, /Build a lobby/)
+  turns.sendMessage(turns.handOff(second), 'Now a boss', settings)
+  assert.match(started[2]!.turn.history!, /Build a lobby[^]*Now a shop/)
+  assert.deepEqual(saved(second), [['user', 'Now a shop']])
 })
 
 test('a thread is named after its first message, then by its CLI, but never over a rename', () => {

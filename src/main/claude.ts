@@ -21,6 +21,8 @@ export interface Turn extends ModelSettings {
   /** May be empty if there are images. */
   message: string
   images: Image[]
+  /** What was said before, if the session doesn't have it. It isn't the user's own words. */
+  history: string | null
   /** The session to carry on, or null to start one. */
   sessionId: string | null
   /** What the session cost before this turn, in dollars, if that's known. */
@@ -73,7 +75,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   const abortController = new AbortController()
   const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
   const messages = query({
-    prompt: turn.images.length > 0 ? withImages(turn) : turn.message,
+    prompt: turn.images.length > 0 || turn.history ? inParts(turn) : turn.message,
     options: {
       pathToClaudeCodeExecutable: claude,
       cwd: turn.folder,
@@ -154,13 +156,14 @@ function reportChange({ onChange }: Turn): HookCallback {
   }
 }
 
-export async function* withImages({ message, images }: Pick<Turn, 'message' | 'images'>): AsyncGenerator<SDKUserMessage> {
+export async function* inParts({ message, images, history }: Pick<Turn, 'message' | 'images' | 'history'>): AsyncGenerator<SDKUserMessage> {
   yield {
     type: 'user',
     parent_tool_use_id: null,
     message: {
       role: 'user',
       content: [
+        ...(history ? [{ type: 'text' as const, text: history }] : []),
         ...images.map(({ type, data }) => ({
           type: 'image' as const,
           source: {

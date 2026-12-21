@@ -24,7 +24,9 @@ const SCHEMA = `
     activeAt INTEGER,
     cost REAL,
     context INTEGER,
-    position INTEGER
+    position INTEGER,
+    continuesId TEXT REFERENCES threads(id),
+    earlierCost REAL NOT NULL DEFAULT 0
   ) STRICT;
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY,
@@ -77,7 +79,7 @@ export function openDb(file: string, defaultRoot: string) {
   // Databases made before these columns existed.
   for (const [table, added] of [
     ['groups', ['pinned INTEGER NOT NULL DEFAULT 0']],
-    ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER']],
+    ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0']],
     ['messages', ['worked INTEGER']],
   ] as const) {
     const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
@@ -139,11 +141,12 @@ export function openDb(file: string, defaultRoot: string) {
     setPinned: (id: string, pinned: boolean) =>
       update('UPDATE groups SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id),
 
-    createThread(groupId: string): string {
+    /** `continuesId` is the thread it's handed off from, if any. */
+    createThread(groupId: string, continuesId: string | null = null): string {
       const id = randomUUID()
       sql
-        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt) VALUES (?, ?, ?, 'claude', ?)")
-        .run(id, groupId, NEW_THREAD, Date.now())
+        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt, continuesId) VALUES (?, ?, ?, 'claude', ?, ?)")
+        .run(id, groupId, NEW_THREAD, Date.now(), continuesId)
       return id
     },
 
@@ -175,17 +178,28 @@ export function openDb(file: string, defaultRoot: string) {
       }
     },
 
-    setCli: (id: string, cli: Cli) => update('UPDATE threads SET cli = ? WHERE id = ?', cli, id),
+    /** Hands a thread to another CLI, which can't use the last one's session or what it was always allowed. */
+    setCli(id: string, cli: Cli): void {
+      sql.exec('BEGIN')
+      try {
+        update('UPDATE threads SET cli = ?, sessionId = NULL, context = NULL, earlierCost = coalesce(cost, 0) WHERE id = ?', cli, id)
+        sql.prepare('DELETE FROM permissions WHERE threadId = ?').run(id)
+        sql.exec('COMMIT')
+      } catch (error) {
+        sql.exec('ROLLBACK')
+        throw error
+      }
+    },
 
     setAccess: (id: string, access: Access) => update('UPDATE threads SET access = ? WHERE id = ?', access, id),
 
-    setSession: (id: string, sessionId: string) =>
+    setSession: (id: string, sessionId: string | null) =>
       update('UPDATE threads SET sessionId = ? WHERE id = ?', sessionId, id),
 
-    /** Leaves alone what isn't known. */
+    /** Leaves alone what isn't known. The cost is only the current CLI's. */
     setUsage(id: string, cost: number | null, context: number | null): void {
       sql
-        .prepare('UPDATE threads SET cost = coalesce(?, cost), context = coalesce(?, context) WHERE id = ?')
+        .prepare('UPDATE threads SET cost = coalesce(? + earlierCost, cost), context = coalesce(?, context) WHERE id = ?')
         .run(cost, context, id)
     },
 

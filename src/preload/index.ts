@@ -16,6 +16,7 @@ const api: Api = {
   setFolder: (groupId, folder) => ipcRenderer.invoke('setFolder', groupId, folder),
   setPinned: (groupId, pinned) => ipcRenderer.invoke('setPinned', groupId, pinned),
   createThread: (groupId) => ipcRenderer.invoke('createThread', groupId),
+  handOff: (threadId) => ipcRenderer.invoke('handOff', threadId),
   setSettled: (id, settled) => ipcRenderer.invoke('setSettled', id, settled),
   setAccess: (id, access) => ipcRenderer.invoke('setAccess', id, access),
   moveThread: (id, beforeId) => ipcRenderer.invoke('moveThread', id, beforeId),

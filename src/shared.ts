@@ -50,7 +50,7 @@ export interface Thread {
   id: string
   groupId: string
   title: string
-  /** Settled once it has a session, because no other CLI can carry that on. */
+  /** Another one can take over, but not its session. It's told what was said instead. */
   cli: Cli
   /** The CLI's own session ID, once it has one. */
   sessionId: string | null
@@ -58,8 +58,12 @@ export interface Thread {
   settledAt: number | null
   /** When it was created or last got a message. Null if that was before this was saved. */
   activeAt: number | null
+  /** The thread it was handed off from, whose conversation it continues. */
+  continuesId: string | null
   /** Estimated dollars so far at API prices, whatever actually pays. Null until its first turn ends. */
   cost: number | null
+  /** The part of its cost from before its current CLI took over. */
+  earlierCost: number
   /** How full its context is, as a percentage. */
   context: number | null
 }
@@ -283,6 +287,8 @@ export interface Api {
   setFolder(groupId: string, folder: string): Promise<void>
   setPinned(groupId: string, pinned: boolean): Promise<void>
   createThread(groupId: string): Promise<string>
+  /** Starts a thread in the same group that knows what was said in this one. Returns its ID. */
+  handOff(threadId: string): Promise<string>
   setSettled(id: string, settled: boolean): Promise<void>
   /** Fails while the thread is working. */
   setAccess(id: string, access: Access): Promise<void>

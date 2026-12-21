@@ -144,6 +144,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
     const { stopReason } = await antigravity.request('session/prompt', {
       sessionId,
       prompt: [
+        ...(turn.history ? [{ type: 'text', text: turn.history }] : []),
         ...turn.images.map(({ type, data }) => ({ type: 'image', mimeType: type, data: Buffer.from(data).toString('base64') })),
         ...(turn.message ? [{ type: 'text', text: turn.message }] : []),
       ],

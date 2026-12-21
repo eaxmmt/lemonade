@@ -65,7 +65,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
         toolCall: { type: 'function_call', call_id: randomUUID(), name, ...(namespace && { namespace }), arguments: JSON.stringify(input) },
         rootEvidence: {
           messages: turn.message ? [{ role: 'user', text: turn.message }] : [],
-          missingUserInstructions: turn.sessionId !== null || turn.images.length > 0,
+          missingUserInstructions: turn.sessionId !== null || turn.history !== null || turn.images.length > 0,
           missingAssistantContext: true,
         },
       })
@@ -119,6 +119,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       // Without this, Codex says nothing about what it thinks.
       summary: 'auto',
       input: [
+        ...(turn.history ? [{ type: 'text', text: turn.history, text_elements: [] }] : []),
         ...turn.images.map(({ type, data }) => ({ type: 'image', url: `data:${type};base64,${Buffer.from(data).toString('base64')}` })),
         ...(turn.message ? [{ type: 'text', text: turn.message, text_elements: [] }] : []),
       ],

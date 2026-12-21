@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import type { Answer } from '../shared.ts'
-import { askUser, contextOptions, permissionOptions, readTurn, withImages } from './claude.ts'
+import { askUser, contextOptions, permissionOptions, readTurn, inParts } from './claude.ts'
 
 /** How full the context is. */
 let getContext = async () => 9.4
@@ -23,6 +23,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     takeBlender: () => true,
     onStudio: () => {},
     message: '',
+    history: null,
     images: [],
     sessionId: null,
   cost: null,
@@ -108,10 +109,11 @@ test("a project's instructions reach Claude, but not its settings", (t) => {
 
 test('images go to Claude before the text, which is left out when empty', async () => {
   const images = [{ type: 'image/png', data: new Uint8Array([1, 2, 3]) }]
-  const content = async (message: string) => (await withImages({ message, images }).next()).value!.message.content
+  const content = async (message: string, history: string | null = null) => (await inParts({ message, images, history }).next()).value!.message.content
   const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AQID' } }
   assert.deepEqual(await content('What is this?'), [image, { type: 'text', text: 'What is this?' }])
   assert.deepEqual(await content(''), [image])
+  assert.deepEqual(await content('', 'Before'), [{ type: 'text', text: 'Before' }, image])
 })
 
 test("a subagent's text stays out of the conversation", async () => {
