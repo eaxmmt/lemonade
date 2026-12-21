@@ -422,6 +422,19 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .composer-info > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .composer-info > span:first-child { margin-right: auto; }
 
+.access-button { flex: none; margin: -4px -8px; padding: 4px 8px; border-radius: 6px; anchor-name: --access-button; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.access-button:not(:disabled):hover, .access-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
+.access-button.access-full { color: var(--attention); }
+.access-menu {
+  position: fixed; inset: auto; position-anchor: --access-button; position-area: top span-left; margin: 0 0 8px;
+  position-try-fallbacks: flip-block;
+  width: 300px; padding: 6px; border: 1px solid var(--border-hover); border-radius: 12px; background: var(--surface); color: var(--text);
+  box-shadow: 0 16px 40px var(--shadow); font-size: 13px;
+}
+.access-menu button { width: 100%; padding: 8px 10px; border-radius: 6px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; }
+.access-menu button:hover { background: var(--hover); }
+.access-menu .muted { grid-column: 1 / -1; font-size: 12px; line-height: 1.45; }
+
 .provider { width: 16px; height: 16px; flex: none; fill: currentColor; }
 .provider-claude { color: #d97757; }
 

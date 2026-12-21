@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
-import type { ModelSettings, Thread } from '../shared.ts'
+import type { Access, ModelSettings, Thread } from '../shared.ts'
+import { AccessPicker } from './AccessPicker.tsx'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
@@ -10,6 +11,7 @@ interface Props {
   working: boolean
   onSend: (text: string, settings: ModelSettings, images: File[]) => Promise<boolean>
   onStop: () => void
+  onAccess: (access: Access) => void
 }
 
 interface Attachment {
@@ -22,7 +24,7 @@ interface Attachment {
 const unsent = new Map<string, string>()
 const unsentImages = new Map<string, Attachment[]>()
 
-export function Composer({ thread, folder, working, onSend, onStop }: Props) {
+export function Composer({ thread, folder, working, onSend, onStop, onAccess }: Props) {
   const threadId = thread.id
   const only = thread.sessionId === null ? null : thread.cli
   const [text, setText] = useState(unsent.get(threadId) ?? '')
@@ -187,10 +189,7 @@ export function Composer({ thread, folder, working, onSend, onStop }: Props) {
             <span className="truncate">{branch}</span>
           </span>
         )}
-        <span title={`${provider} can read files here. It asks before editing or running commands, unless your own ${provider} settings allow it.`}>
-          <Icon name="shield" />
-          Asks first
-        </span>
+        <AccessPicker access={thread.access} provider={provider} working={working || sending} onChange={onAccess} />
       </div>
     </form>
   )

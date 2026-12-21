@@ -135,7 +135,14 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
           onAnswer={(answer) => run(() => window.lemonade.answerApproval(threadId, approval.id, answer))}
         />
       )}
-      <Composer thread={thread} folder={group.folder} working={draft !== null} onSend={send} onStop={() => run(() => window.lemonade.stopTurn(threadId))} />
+      <Composer
+        thread={thread}
+        folder={group.folder}
+        working={draft !== null}
+        onSend={send}
+        onStop={() => run(() => window.lemonade.stopTurn(threadId))}
+        onAccess={(access) => run(() => window.lemonade.setAccess(threadId, access))}
+      />
     </div>
   )
 }
