@@ -160,3 +160,13 @@ test('stopping ends only that turn, keeps its text and is not an error', async (
   turns.sendMessage(one, 'Again', settings)
   assert.equal(started[2]!.turn.stop.aborted, false)
 })
+
+test('a working thread has to be stopped before it can be settled', async () => {
+  const id = newThread()
+  turns.sendMessage(id, 'Hello', settings)
+  assert.throws(() => turns.setSettled(id, true), /Stop this thread/)
+  started[0]!.finish()
+  await settle()
+  turns.setSettled(id, true)
+  assert.notEqual(db.getState().threads[0]?.settledAt, null)
+})

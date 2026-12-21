@@ -83,6 +83,12 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
     /** Does nothing if the thread isn't working. */
     stopTurn: (threadId: string): void => stops.get(threadId)?.abort(),
 
+    /** Replaces the database's own, which doesn't know what's working. */
+    setSettled(threadId: string, settled: boolean): void {
+      if (settled && drafts.has(threadId)) throw new Error('Stop this thread before settling it.')
+      db.setSettled(threadId, settled)
+    },
+
     /** Does nothing if it was already answered or the turn has ended. */
     answerApproval(threadId: string, approvalId: string, answer: Answer): void {
       approvals.get(threadId)?.find((approval) => approval.id === approvalId)?.answer(answer)
