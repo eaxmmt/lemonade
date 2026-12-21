@@ -51,6 +51,13 @@ Each thread has its own access level:
 - **Vault:** browse an Obsidian vault in its own folders, add notes to a message, and save screenshots to the vault. Only the notes you add are sent.
 - **Integrations:** what's open in Studio and Blender, and which threads are working there.
 
+### Skills
+
+- Keep instructions for kinds of work, such as making models or writing scripts, in one place. Every thread can use them, with any agent.
+- Agents see each skill's description, and read the whole skill when it fits what you asked for.
+- Lemonade starts you off with skills for Roblox scripts, building with parts, and Blender models. Change or delete them as you like.
+- Add one with the book button at the bottom of the sidebar, or ask an agent to write one. Skills from elsewhere work too, if they're folders with a `SKILL.md`.
+
 ### Usage
 
 - See plan limits, plus tokens and estimated cost for the last 7, 30 or 90 days, in a small window of its own.
@@ -76,6 +83,7 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 ## Your data
 
 - Threads, messages and settings are stored on your PC in `%APPDATA%\lemonade`.
+- Skills are in `%APPDATA%\lemonade\skills`.
 - Groups without a folder of their own get one in `%USERPROFILE%\Lemonade`.
 - The CLIs keep their own sign-ins. Lemonade doesn't store your tokens.
 - Messages, and whatever the agent reads while working, go to the provider you picked through its CLI.

@@ -1,5 +1,6 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
+import type { Page } from './App.tsx'
 import { EditableName } from './EditableName.tsx'
 import { Icon, Lemon, ProviderIcon, StudioMark } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
@@ -13,16 +14,16 @@ type Run = (change: () => Promise<unknown>) => Promise<boolean>
 interface Props {
   state: State
   selectedId: string | null
-  inSettings: boolean
+  page: Page | null
   onSelect: (threadId: string) => void
-  /** Opens or closes the settings. */
-  onSettings: () => void
+  /** Opens or closes a page. */
+  onPage: (page: Page) => void
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
   run: Run
 }
 
 /** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
-export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, onNewThread, run }: Props) {
+export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
@@ -147,8 +148,11 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
         </div>
       </div>
       <footer className="sidebar-footer">
-        <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={inSettings} onClick={onSettings}>
+        <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={page === 'settings'} onClick={() => onPage('settings')}>
           <Icon name="gear" />
+        </button>
+        <button className="icon-button" title="Skills" aria-label="Skills" aria-pressed={page === 'skills'} onClick={() => onPage('skills')}>
+          <Icon name="book" />
         </button>
         <button className="icon-button" title="Usage" aria-label="Usage" onClick={() => run(window.lemonade.openUsage)}>
           <Icon name="chart" />

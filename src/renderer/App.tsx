@@ -7,15 +7,20 @@ import { Icon, StudioMark } from './icons.tsx'
 import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
+import { Skills } from './Skills.tsx'
 
 export const SELECTED_KEY = 'selectedThread'
 const PANEL_KEY = 'panel'
+
+const PAGES = { settings: 'Settings', skills: 'Skills' }
+export type Page = keyof typeof PAGES
 
 export function App() {
   const [state, setState] = useState<State>()
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(SELECTED_KEY))
   const [claude, setClaude] = useState<ClaudeAccount>()
-  const [inSettings, setInSettings] = useState(false)
+  /** What's shown in place of the thread. */
+  const [page, setPage] = useState<Page | null>(null)
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
   const [error, setError] = useState<string>()
 
@@ -59,7 +64,7 @@ export function App() {
   function select(id: string): void {
     localStorage.setItem(SELECTED_KEY, id)
     setSelectedId(id)
-    setInSettings(false)
+    setPage(null)
     setError(undefined)
   }
 
@@ -74,11 +79,12 @@ export function App() {
   /** Starts a thread in a group, which may have to be added first. */
   const startThread = (getGroupId: () => string | Promise<string>) => open(async () => window.lemonade.createThread(await getGroupId()))
 
-  function toggleSettings(): void {
-    setInSettings(!inSettings)
+  /** Opens a page, or closes it if it's open. */
+  function togglePage(next: Page): void {
+    setPage(page === next ? null : next)
     setError(undefined)
     // The login may have changed outside Lemonade.
-    if (!inSettings) void run(checkClaude)
+    if (next === 'settings' && page !== next) void run(checkClaude)
   }
 
   function togglePanel(): void {
@@ -86,9 +92,9 @@ export function App() {
     setPanelOpen(!panelOpen)
   }
 
-  // Settings needs the room.
-  const showPanel = panelOpen && !inSettings
-  const shownId = inSettings ? null : selectedId
+  // Pages need the room.
+  const showPanel = panelOpen && !page
+  const shownId = page ? null : selectedId
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
@@ -98,16 +104,16 @@ export function App() {
         <Sidebar
           state={state}
           selectedId={shownId}
-          inSettings={inSettings}
+          page={page}
           onSelect={select}
-          onSettings={toggleSettings}
+          onPage={togglePage}
           onNewThread={startThread}
           run={run}
         />
       )}
       <main>
         <header className="titlebar">
-          {inSettings && <h1>Settings</h1>}
+          {page && <h1>{PAGES[page]}</h1>}
           {thread && group && (
             <>
               <h1>{thread.title}</h1>
@@ -127,7 +133,7 @@ export function App() {
               <Icon name="handOff" />
             </button>
           )}
-          {!inSettings && (
+          {!page && (
             <button
               className="icon-button"
               title={panelOpen ? 'Hide panel' : 'Show panel'}
@@ -144,21 +150,22 @@ export function App() {
             {error}
           </p>
         )}
-        {claude && claude.status !== 'ready' && !inSettings && (thread?.cli ?? 'claude') === 'claude' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
-        {inSettings && state && (
+        {claude && claude.status !== 'ready' && !page && (thread?.cli ?? 'claude') === 'claude' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
+        {page === 'skills' && <Skills run={run} load={load} onClose={() => togglePage('skills')} />}
+        {page === 'settings' && state && (
           <Settings
             working={Object.keys(state.working).join()}
             blenderOpen={state.blenderOpen}
             updates={state.updates}
             run={run}
             checkClaude={checkClaude}
-            onClose={toggleSettings}
+            onClose={() => togglePage('settings')}
           />
         )}
         {thread && group && (
           <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} run={run} load={load} onFailed={checkClaude} />
         )}
-        {state && !inSettings && !thread && (
+        {state && !page && !thread && (
           <p className="empty">
             {state.groups.length === 0
               ? 'Open a place in Studio, or add a project in the sidebar, to get started.'
