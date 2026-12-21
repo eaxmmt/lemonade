@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Segmented } from './Segmented.tsx'
 import { Icon } from './icons.tsx'
 import { MessageText } from './MessageText.tsx'

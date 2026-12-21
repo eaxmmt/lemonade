@@ -73,7 +73,7 @@ export function createTurns(
     notify({ threadId, draft })
   }
 
-  /** Uses the CLI's title, unless the user has renamed the thread. */
+  /** Uses the CLI's title, unless the thread already has a better one than its first message. */
   function improveTitle(threadId: string, title: string): void {
     const current = db.getState().threads.find((thread) => thread.id === threadId)?.title
     if (current === titleFrom(db.getMessages(threadId)[0]?.text ?? '')) db.renameThread(threadId, title)

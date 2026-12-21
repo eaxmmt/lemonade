@@ -46,7 +46,6 @@ export const ACCESS = ['ask', 'auto', 'full'] as const
 export type Access = (typeof ACCESS)[number]
 
 export interface Thread {
-  editCount?: number
   id: string
   groupId: string
   title: string
@@ -66,6 +65,8 @@ export interface Thread {
   earlierCost: number
   /** How full its context is, as a percentage. */
   context: number | null
+  /** How many edits it has made. */
+  editCount: number
 }
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
