@@ -5,7 +5,7 @@ import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
-import type { StepReport } from './steps.ts'
+import { describeCall, describeThought, readOutput, type StepReport } from './steps.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
@@ -92,6 +92,8 @@ export async function runTurn(turn: Turn): Promise<void> {
       // Its questions need answers that Allow and Deny can't give, so Claude asks in its reply instead.
       disallowedTools: ['AskUserQuestion', ...HIDDEN],
       includePartialMessages: true,
+      // Newer models keep their thoughts to themselves otherwise.
+      extraArgs: { 'thinking-display': 'summarized' },
     },
   })
   // Asking lets Claude save the session properly. Ending its process is for when it doesn't answer.
@@ -195,7 +197,8 @@ export function permissionOptions(permissions: string[], access: Access) {
   return { permissionMode, additionalDirectories, settings } satisfies Options
 }
 
-export const nameTool = (tool: string) => tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's ")
+export const nameTool = (tool: string) =>
+  tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's ").replace(/^mcp__(.+?)__/, "$1's ")
 
 /** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
 function covers(update: PermissionUpdate): string | null {
@@ -261,7 +264,19 @@ export async function readTurn(
     } else if (message.type === 'assistant') {
       // Subagents have a parent. Errors come back in the result too.
       if (message.parent_tool_use_id !== null || message.error) continue
-      for (const block of message.message.content) if (block.type === 'text') turn.onText(block.text)
+      for (const [index, block] of message.message.content.entries()) {
+        if (block.type === 'text') turn.onText(block.text)
+        else if (block.type === 'thinking' && block.thinking.trim()) turn.onStep(`${message.uuid} ${index}`, describeThought(block.thinking))
+        else if (block.type === 'tool_use') turn.onStep(block.id, { ...describeCall(block.name, block.input as Record<string, unknown>, turn.folder), state: 'running' })
+      }
+    } else if (message.type === 'user') {
+      const { content } = message.message
+      if (message.parent_tool_use_id !== null || typeof content === 'string') continue
+      for (const block of content) {
+        if (block.type !== 'tool_result') continue
+        const output = readOutput(block.content)?.replace(/^<tool_use_error>([^]*)<\/tool_use_error>$/, '$1') ?? null
+        turn.onStep(block.tool_use_id, { state: block.is_error ? 'failed' : 'done', output })
+      }
     } else if (message.type === 'result') {
       // Not worth failing or holding up a finished turn for.
       const late = new Promise<null>((resolve) => setTimeout(resolve, 3000, null))

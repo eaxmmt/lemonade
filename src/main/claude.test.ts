@@ -68,6 +68,35 @@ test('a turn reports its session, then text as it streams and once finished', as
   ])
 })
 
+test("thoughts and tools are steps, in order with the text, except a subagent's", async () => {
+  const say = (content: object[], parent: string | null = null, type = 'assistant') => ({ type, uuid: 'm', parent_tool_use_id: parent, message: { content } })
+  const use = (id: string, name: string, input: object) => ({ type: 'tool_use', id, name, input })
+  const result = (id: string, content: unknown, is_error = false) => say([{ type: 'tool_result', tool_use_id: id, content, is_error }], null, 'user')
+  assert.deepEqual(
+    await read(
+      say([{ type: 'thinking', thinking: '**Looking** around\nMore' }]),
+      say([{ type: 'thinking', thinking: '' }]),
+      reply('I will test'),
+      say([use('1', 'Bash', { command: 'npm test' })]),
+      say([use('2', 'Read', { file_path: 'x' })], '1'),
+      result('1', '<tool_use_error>No tests</tool_use_error>', true),
+      say([use('3', 'mcp__Roblox_Studio__script_read', { studio_id: 'a' })]),
+      result('3', [{ type: 'text', text: 'print(1)' }, { type: 'image' }]),
+      { ...say([], null, 'user'), message: { content: 'Hi' } },
+      done,
+    ),
+    [
+      ['step', 'm 0', 'thinking | Looking around | done'],
+      ['text', 'I will test'],
+      ['step', '1', 'command | npm test | running'],
+      ['step', '1', 'failed | No tests'],
+      ['step', '3', "tool | Studio's script_read | running"],
+      ['step', '3', 'done | print(1)\n(an image)'],
+      ['usage', '0.5 9'],
+    ],
+  )
+})
+
 test("a project's instructions reach Claude, but not its settings", (t) => {
   const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
