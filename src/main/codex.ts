@@ -195,9 +195,10 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBle
   function mayRun({ kind, command, cwd, reason, additionalPermissions, networkApprovalContext }: any, signal: AbortSignal): Promise<boolean> | boolean {
     // Anything but a plain command, such as typing into one that's running.
     const plain = kind === 'command' && Boolean(command) && !additionalPermissions && !networkApprovalContext
-    if (plain && isReading(command)) return true
+    if (plain && isReading(command, cwd ?? '', turn.folder)) return true
     const detail = [command && (readScript(command) ?? command), reason, !plain && JSON.stringify({ kind, additionalPermissions, networkApprovalContext }, null, 2)]
-    return ask('Codex wants to run a command', detail.filter(Boolean).join('\n\n'), signal, plain ? 'exactly this command' : null, { command, cwd })
+    // The folder isn't in the details, where a command could pretend to be in another.
+    return ask(`Codex wants to run a command in ${cwd ?? 'an unknown folder'}`, detail.filter(Boolean).join('\n\n'), signal, plain ? 'exactly this command' : null, { command, cwd })
   }
 
   function mayEdit({ reason, grantRoot }: any, patches: Patch[], signal: AbortSignal): Promise<boolean> {

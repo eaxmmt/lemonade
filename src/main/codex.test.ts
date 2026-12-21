@@ -48,13 +48,16 @@ test('commands ask, except plain reads and exactly what is always allowed', asyn
   assert.equal(await first.run(powershell('ls')), 'accept')
   assert.equal(first.asked.length, 0)
   assert.equal(await first.run(powershell('npm test')), 'accept')
-  assert.deepEqual(first.asked.map(({ detail }) => detail), ['npm test'])
+  assert.deepEqual(first.asked.map(({ title, detail }) => [title, detail]), [['Codex wants to run a command in C:\\obby', 'npm test']])
 
   const next = thread('deny', { permissions: first.saved })
   assert.equal(await next.run(powershell('npm test')), 'accept')
   assert.equal(await next.run(powershell('npm test; rm a')), 'decline')
   assert.equal(await next.run(powershell('npm test'), { cwd: 'C:\\other' }), 'decline')
-  // Even a read asks if it wants more than usual.
+  assert.match(next.asked.at(-1)!.title, /C:\\other$/)
+  // Even a read asks if it's somewhere else, or wants more than usual.
+  assert.equal(await next.run(powershell('ls'), { cwd: 'C:\\other' }), 'decline')
+  assert.equal(await next.run(powershell('ls'), { cwd: null }), 'decline')
   assert.equal(await next.run(powershell('ls'), { kind: 'writeStdin' }), 'decline')
   assert.equal(await next.run(powershell('ls'), { additionalPermissions: {} }), 'decline')
   assert.equal(next.asked.at(-1)?.always, null)
