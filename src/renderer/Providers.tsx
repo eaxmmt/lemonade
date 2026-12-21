@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Agent, AgentStatus, BrowserAgent, ClaudeStatus } from '../shared.ts'
 import { refreshAgents, type AgentData } from './agentData.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
-import { AgentIcon } from './icons.tsx'
+import { ProviderIcon } from './icons.tsx'
 import { Limits } from './Limits.tsx'
 import { Stats } from './Usage.tsx'
 import { AGENT_IDS, AGENTS, showCost, showTokens, sum, total } from './usageData.ts'
@@ -34,7 +34,7 @@ export function Providers(props: Props) {
         <div className="provider-list">
           {AGENT_IDS.map((agent) => (
             <button key={agent} aria-pressed={agent === picked} onClick={() => setPicked(agent)}>
-              <AgentIcon agent={agent} />
+              <ProviderIcon provider={agent} />
               <span>
                 {AGENTS[agent].name}
                 <Summary status={find(agent)} plan={props.data.details[agent]?.details?.plan} />
@@ -76,7 +76,7 @@ function Details({ status, data, onUsage, ...props }: Props & { status: AgentSta
   return (
     <>
       <h2>
-        <AgentIcon agent={agent} /> {AGENTS[agent].name}
+        <ProviderIcon provider={agent} /> {AGENTS[agent].name}
       </h2>
       <Account status={status} data={data} {...props} />
       {state !== 'missing' && (
@@ -154,8 +154,7 @@ function Account({ status, data, streamer, working, run, checkClaude }: AccountP
   const known = data.details[agent]?.details
   const email = known?.account ?? status.account
   const plan = known?.plan ?? status.plan
-  // Lemonade's own threads only use Claude Code.
-  const inUse = agent === 'claude' && working
+  const inUse = working
 
   async function signOut(): Promise<void> {
     setStep('signingOut')

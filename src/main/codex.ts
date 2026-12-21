@@ -6,16 +6,13 @@ import { readChange, readPatch } from './changes.ts'
 import { checkTool, describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
 import { readInstructions } from './instructions.ts'
-import { isInside } from './paths.ts'
+import { canRunThings, isInside } from './paths.ts'
 import { price } from './prices.ts'
 import { systemProgram } from './processes.ts'
 import { isReading, readScript } from './reading.ts'
 import { refusal, ROBLOX_SERVER, robloxTools } from './roblox.ts'
 
 const STOP_TIME = 5000
-
-/** Folders and files that can make Git, agents or editors run something, so changing one always asks. */
-const SETTINGS = /(^|[\\/])(\.(git|codex|claude|agents|vscode|husky)[. ]*([\\/]|$)|\.mcp\.json)/i
 
 /** Resolves when Codex is done, and rejects if the turn failed. */
 export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> {
@@ -249,7 +246,7 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'getPlace'
 
   function mayEdit({ reason, grantRoot }: any, patches: Patch[], signal: AbortSignal): Promise<boolean> | boolean {
     const files = patches.flatMap(({ path, kind }) => [path, kind.move_path ?? []].flat())
-    const always = files.length > 0 && files.every((file) => isInside(turn.folder, file) && !SETTINGS.test(file)) && !grantRoot ? `all file changes in ${turn.folder}` : null
+    const always = files.length > 0 && files.every((file) => isInside(turn.folder, file) && !canRunThings(file)) && !grantRoot ? `all file changes in ${turn.folder}` : null
     if (turn.access === 'auto' && always !== null) return true
     const parts = patches.map(({ path, kind, diff }) => `${kind.type} ${path}${kind.move_path ? ` → ${kind.move_path}` : ''}\n\n${diff}`)
     const detail = [reason, grantRoot && `Wants to change anything in ${grantRoot}`, ...parts].filter(Boolean).join('\n\n')

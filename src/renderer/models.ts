@@ -10,7 +10,7 @@ export interface Model {
   older?: boolean
 }
 
-export const PROVIDERS: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' }
+export const PROVIDERS: Record<Provider, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 
 export const MODELS: Model[] = [
   { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'claude' },
@@ -28,6 +28,14 @@ export const MODELS: Model[] = [
   { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', provider: 'codex', older: true },
   { id: 'gpt-6-astra', name: 'GPT-6 Astra', provider: 'codex', older: true },
   { id: 'gpt-6-sol', name: 'GPT-6 Sol', provider: 'codex', older: true },
+  { id: 'gemini-4-neon', name: 'Gemini 4 Neon', provider: 'antigravity' },
+  { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon', provider: 'antigravity' },
+  { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', provider: 'antigravity' },
+  { id: 'gemini-4-argon', name: 'Gemini 4 Argon', provider: 'antigravity' },
+  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', provider: 'antigravity', older: true },
+  { id: 'gemini-3.7-flash', name: 'Gemini 3.7 Flash', provider: 'antigravity', older: true },
+  { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', provider: 'antigravity', older: true },
+  { id: 'gemini-3.1-pro', name: 'Gemini 3.1 Pro', provider: 'antigravity', older: true },
 ]
 
 export const EFFORTS: Record<Effort, string> = {

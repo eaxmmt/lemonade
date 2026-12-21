@@ -129,7 +129,7 @@ export function App() {
             {error}
           </p>
         )}
-        {claude && claude.status !== 'ready' && !inSettings && thread?.cli !== 'codex' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
+        {claude && claude.status !== 'ready' && !inSettings && (thread?.cli ?? 'claude') === 'claude' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
         {inSettings && state && (
           <Settings
             working={Object.keys(state.working).join()}

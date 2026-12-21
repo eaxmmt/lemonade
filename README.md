@@ -2,7 +2,7 @@
 
 # Lemonade
 
-Lemonade is an ADE for running coding agents side by side, suitable for all kinds of game development. Lemonade works with agents you already use, like claude code, codex, antigravity and many more. 
+Lemonade is an ADE for running coding agents side by side, suitable for all kinds of game development. Lemonade works with agents you already use: Claude Code, Codex and Antigravity.
 
 Open two places in Studio, start a thread in each, and let both agents work at the same time. Each one can use Studio's tools only on its own place.
 
@@ -14,7 +14,7 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 ### Threads
 
 - Run several threads at once, and stop any of them without affecting the others.
-- Pick Claude Code or Codex for each thread, along with a model and reasoning effort. A thread keeps its provider once it has started.
+- Pick Claude Code, Codex or Antigravity for each thread, along with a model and reasoning effort. A thread keeps its provider once it has started.
 - Keep threads in groups, one for each Roblox place or project folder. You can search and pin groups, and drag threads to reorder them.
 - Settle a thread when you're done with it. Sending another message brings it back.
 - Attach images to messages.
@@ -52,7 +52,7 @@ Each thread has its own access level:
 
 ### Settings
 
-- Install, sign in to and sign out of Claude Code, Codex, antigravity currently in the works. 
+- Install, sign in to and sign out of Claude Code, Codex and Antigravity.
 - Hide account emails with streamer mode, which is on by default.
 - Choose light, dark or system colors, with the default or Citrus theme.
 

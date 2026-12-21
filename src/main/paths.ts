@@ -1,5 +1,15 @@
-import { lstatSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import path from 'node:path'
+
+/** Whether a file can make Git, agents or editors run something, so changing it always asks. */
+export const canRunThings = (file: string) => /(^|[\\/])(\.(git|codex|claude|agents?|gemini|vscode|husky)[. ]*([\\/]|$)|\.mcp\.json)/i.test(file)
+
+/** From the top of a folder's Git checkout down to it. Only the folder itself if it isn't in one, because what's above isn't part of the project. */
+export function foldersUpToCheckout(folder: string): string[] {
+  const folders = [folder]
+  while (!existsSync(path.join(folders[0]!, '.git')) && path.dirname(folders[0]!) !== folders[0]) folders.unshift(path.dirname(folders[0]!))
+  return existsSync(path.join(folders[0]!, '.git')) ? folders : [folder]
+}
 
 /** Whether a file is in a folder, even one that doesn't exist yet. Links count as where they lead. */
 export function isInside(folder: string, file: string): boolean {

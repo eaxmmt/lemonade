@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Agent, UsageReport, UsageRow } from '../shared.ts'
 import type { AgentData } from './agentData.ts'
-import { AgentIcon } from './icons.tsx'
+import { ProviderIcon } from './icons.tsx'
 import { Limits } from './Limits.tsx'
 import { Segmented } from './Segmented.tsx'
 import {
@@ -38,7 +38,7 @@ export function Usage({ data: { statuses, details, statusError, report, reportEr
         {agents.map((agent) => (
           <div key={agent} className="agent-limits">
             <h3>
-              <AgentIcon agent={agent} /> {AGENTS[agent].name}
+              <ProviderIcon provider={agent} /> {AGENTS[agent].name}
             </h3>
             <Limits agent={agent} state={statuses ? details[agent] : {}} />
           </div>
@@ -127,7 +127,7 @@ function History({ report, days }: { report: UsageReport; days: Date[] }) {
                 <li key={agent}>
                   <p>
                     <i className="dash" style={{ background: AGENTS[agent].color }} />
-                    <AgentIcon agent={agent} />
+                    <ProviderIcon provider={agent} />
                     <span>{AGENTS[agent].name}</span>
                     <span>{show(value, metric)}</span>
                   </p>
@@ -247,7 +247,7 @@ function Breakdown({ rows, metric, group, days }: { rows: UsageRow[]; metric: Me
           <tr key={line.key}>
             <td>
               <span title={line.name}>
-                {line.agent && <AgentIcon agent={line.agent} />}
+                {line.agent && <ProviderIcon provider={line.agent} />}
                 <span className="truncate">{line.name}</span>
               </span>
               <i style={{ width: `${(line[metric] / (most || 1)) * 60}%`, ...(line.agent && { background: AGENTS[line.agent].color }) }} />

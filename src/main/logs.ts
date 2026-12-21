@@ -4,6 +4,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { zstdDecompressSync } from 'node:zlib'
 import type { Agent, TokenSplit } from '../shared.ts'
+import { ANTIGRAVITY_HOME } from './agents.ts'
 import { readGeneration, readStep, toModel } from './antigravity.ts'
 
 /** One request an agent made to its model. */
@@ -37,6 +38,7 @@ export function findLogs(since: number): Log[] {
     // Apps that run Antigravity give it folders of their own.
     ['antigravity', path.join(home, '.gemini', 'antigravity', 'conversations')],
     ['antigravity', path.join(home, '.gemini', 'antigravity-cli', 'conversations')],
+    ['antigravity', path.join(ANTIGRAVITY_HOME, 'antigravity-cli', 'conversations')],
     ['antigravity', path.join(local, 'Glade', 'antigravity', 'antigravity-cli', 'conversations')],
     ...list(t3).map((profile): [Agent, string] => ['antigravity', path.join(t3, profile, 'antigravity-acp', 'conversations')]),
   ]

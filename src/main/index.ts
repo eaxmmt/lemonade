@@ -8,6 +8,7 @@ import { createAccounts } from './accounts.ts'
 import { AGENT_NAMES } from './agents.ts'
 import { createBlenderSetup, watchBlender } from './blender.ts'
 import { runTurn, type Turn } from './claude.ts'
+import { runAntigravityTurn } from './antigravityTurn.ts'
 import { runCodexTurn } from './codex.ts'
 import { openDb } from './db.ts'
 import { getAgentDetails } from './details.ts'
@@ -155,7 +156,7 @@ function start(): void {
     // Drafts come many times a second and never change who needs an answer.
     if (event.draft === undefined) alertNeedsYou(turns.getState())
   }
-  const run = (turn: Turn) => (turn.cli === 'codex' ? runCodexTurn(turn) : runTurn(turn))
+  const run = (turn: Turn) => ({ claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn })[turn.cli](turn)
   const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
   const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen() })
   const countWorking = () => Object.keys(turns.getState().working).length
@@ -167,7 +168,7 @@ function start(): void {
     return setup.signOut()
   }
   function signOutAgent(agent: BrowserAgent): Promise<void> {
-    if (agent === 'codex') checkIdle()
+    checkIdle()
     return accounts.signOutAgent(agent)
   }
 

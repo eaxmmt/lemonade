@@ -36,7 +36,7 @@ export interface OpenPlaces {
 }
 
 /** The CLIs that threads can use. */
-export type Cli = 'claude' | 'codex'
+export type Cli = 'claude' | 'codex' | 'antigravity'
 
 /**
  * What a thread's agent may do by itself. Asking first is the user's call each time, auto lets a model decide
