@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, test } from 'node:test'
+import { folderName, openDb, type Db } from './db.ts'
+
+let dir: string
+let db: Db
+
+const open = () => openDb(path.join(dir, 'test.db'), path.join('C:', 'Lemonade'))
+
+function restart(): void {
+  db.close()
+  db = open()
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+  db = open()
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true })
+})
+
+function firstGroup() {
+  const group = db.getState().groups[0]
+  assert(group)
+  return group
+}
+
+test('groups and threads survive a restart, renames and settling included', () => {
+  db.createGroup('Obby', 'D:\\obby')
+  const group = firstGroup()
+  const kept = db.createThread(group.id)
+  const settled = db.createThread(group.id)
+  db.renameGroup(group.id, 'Mega Obby')
+  db.renameThread(kept, 'Build the lobby')
+  db.setSettled(settled, true)
+  const before = db.getState()
+
+  restart()
+
+  const after = db.getState()
+  assert.deepEqual(after, before)
+  assert.equal(firstGroup().name, 'Mega Obby')
+  assert.equal(firstGroup().folder, 'D:\\obby')
+  assert.equal(after.threads.find((thread) => thread.id === kept)?.title, 'Build the lobby')
+  assert.equal(typeof after.threads.find((thread) => thread.id === settled)?.settledAt, 'number')
+})
+
+test('unsettling survives a restart', () => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  db.setSettled(id, true)
+  db.setSettled(id, false)
+  restart()
+  assert.equal(db.getState().threads[0]?.settledAt, null)
+})
+
+test('groups with the same name get separate default folders', () => {
+  db.createGroup('Obby', null)
+  db.createGroup('obby', null)
+  db.createGroup('Obby', null)
+  const folders = db.getState().groups.map((group) => path.basename(group.folder))
+  assert.deepEqual(folders, ['Obby', 'obby 2', 'Obby 3'])
+})
+
+test('bad input is refused instead of saved', () => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  assert.throws(() => db.createGroup('  ', null))
+  assert.throws(() => db.renameThread(id, ' '))
+  assert.throws(() => db.renameThread('missing', 'Name'))
+  assert.throws(() => db.createThread('missing'))
+  assert.equal(db.getState().threads.length, 1)
+  assert.equal(db.getState().threads[0]?.title, 'New thread')
+})
+
+test('place names become safe Windows folder names', () => {
+  assert.equal(folderName('[UPDATE] Tycoon: 2/3?'), '[UPDATE] Tycoon 2 3')
+  assert.equal(folderName('..\\..\\Windows'), '.. .. Windows')
+  assert.equal(folderName('...'), 'Untitled')
+  assert.equal(folderName('CON'), '_CON')
+})
