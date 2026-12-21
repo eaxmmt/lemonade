@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { BLENDER_SERVER, blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
+import { BLENDER_SERVER, blenderTools, HIDDEN } from './blender.ts'
 import { readChange, readPatch } from './changes.ts'
-import { describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
+import { checkTool, describe, LINKS, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
 import { readInstructions } from './instructions.ts'
 import { isInside } from './paths.ts'
@@ -184,7 +184,7 @@ export function distrust(folder: string): { projects: Record<string, object> } {
 }
 
 /** Codex asks before each command, edit and tool call. This refuses, allows or asks the user. */
-export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBlender' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[]) {
+export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[]) {
   /** Codex forgets what was allowed when it ends, so Lemonade keeps it. */
   const allowed = new Set(turn.permissions)
 
@@ -219,7 +219,7 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'getPlace' | 'takeBle
 
   /** Returns why it was refused, or whether the user allowed it. */
   async function mayUse(tool: string, input: Record<string, unknown>, signal: AbortSignal): Promise<string | boolean> {
-    const refused = refusal(tool, input, turn.getPlace()) ?? blenderRefusal(tool, turn.takeBlender)
+    const refused = checkTool(turn, tool, input)
     if (refused !== null) return refused
     if (reading.includes(tool)) return true
     if (!(await ask(`Codex wants to use ${nameTool(tool)}`, describe(tool, input), signal, nameTool(tool), { tool }))) return false

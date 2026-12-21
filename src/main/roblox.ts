@@ -28,9 +28,11 @@ const READING = [
   'wait_job_finished',
 ]
 
+export const isStudioTool = (tool: string) => tool.startsWith(PREFIX)
+
 /** Why a thread may not use a tool, or null if it may. `place` is the thread's own, if it's open. */
 export function refusal(tool: string, input: unknown, place: Place | null): string | null {
-  if (!tool.startsWith(PREFIX)) return null
+  if (!isStudioTool(tool)) return null
   const name = tool.slice(PREFIX.length)
   if (name === 'list_roblox_studios') return null
   if (name === 'open_place' || name === 'close_place') {

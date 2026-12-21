@@ -5,7 +5,7 @@ import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
-import { refusal, robloxTools } from './roblox.ts'
+import { isStudioTool, refusal, robloxTools } from './roblox.ts'
 
 /** One message to an agent, and what to do with what it says back. */
 export interface Turn extends ModelSettings {
@@ -16,6 +16,8 @@ export interface Turn extends ModelSettings {
   isBlenderOpen: () => boolean
   /** Keeps Blender for this thread until the turn ends. False if another thread has it. */
   takeBlender: () => boolean
+  /** The agent is using Studio's tools. */
+  onStudio: () => void
   /** May be empty if there are images. */
   message: string
   images: Image[]
@@ -120,11 +122,18 @@ export function contextOptions(folder: string, apps: Pick<AppTools, 'about'>[]) 
   return { systemPrompt: { type: 'preset', preset: 'claude_code', append }, settingSources: ['user'] } satisfies Options
 }
 
+/** Why the turn may not use a tool, or null if it may. */
+export function checkTool(turn: Pick<Turn, 'getPlace' | 'takeBlender' | 'onStudio'>, tool: string, input: unknown): string | null {
+  const reason = refusal(tool, input, turn.getPlace()) ?? blenderRefusal(tool, turn.takeBlender)
+  if (reason === null && isStudioTool(tool)) turn.onStudio()
+  return reason
+}
+
 /** Runs before every call, even ones that are always allowed or come from a subagent. */
-export function refuse(turn: Pick<Turn, 'getPlace' | 'takeBlender'>): HookCallback {
+export function refuse(turn: Pick<Turn, 'getPlace' | 'takeBlender' | 'onStudio'>): HookCallback {
   return async (event) => {
     if (event.hook_event_name !== 'PreToolUse') return {}
-    const reason = refusal(event.tool_name, event.tool_input, turn.getPlace()) ?? blenderRefusal(event.tool_name, turn.takeBlender)
+    const reason = checkTool(turn, event.tool_name, event.tool_input)
     if (reason === null) return {}
     return {
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },

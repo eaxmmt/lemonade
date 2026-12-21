@@ -41,6 +41,10 @@ export function createTurns(
   const windows = new Map<string, string>()
   /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
   let blenderUser: string | undefined
+  /** Finds the place each working thread is on. Only for those whose place was open when the turn started. */
+  const threadPlaces = new Map<string, () => Place | null>()
+  /** The working threads that have used Studio's tools this turn. */
+  const studioUsers = new Set<string>()
 
   // From before threads got titles by themselves.
   for (const { id, title } of db.getState().threads) {
@@ -99,15 +103,32 @@ export function createTurns(
         if (stop.signal.aborted) return
       }
       if (window) windows.set(group.id, window.studioId)
+      // A local file's window can't change during a turn.
+      const getPlace = () => getPlaces().find((place) => isFor(group, place) && (place.placeId !== null || place.studioId === window?.studioId)) ?? null
+      if (window) {
+        threadPlaces.set(threadId, getPlace)
+        notify({ threadId })
+      }
       await runTurn({
         ...turn,
         folder: group.folder,
-        // A local file's window can't change during a turn.
-        getPlace: () => getPlaces().find((place) => isFor(group, place) && (place.placeId !== null || place.studioId === window?.studioId)) ?? null,
+        getPlace,
         stop: stop.signal,
         isBlenderOpen,
-        // Not once it's over, when nothing would give it back.
-        takeBlender: () => stops.get(threadId) === stop && (blenderUser ??= threadId) === threadId,
+        takeBlender: () => {
+          // Not once it's over, when nothing would give it back.
+          if (stops.get(threadId) !== stop) return false
+          if (blenderUser === undefined) {
+            blenderUser = threadId
+            notify({ threadId })
+          }
+          return blenderUser === threadId
+        },
+        onStudio: () => {
+          if (stops.get(threadId) !== stop || studioUsers.has(threadId)) return
+          studioUsers.add(threadId)
+          notify({ threadId })
+        },
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
@@ -134,6 +155,8 @@ export function createTurns(
         errors.set(threadId, `The last of this turn couldn't be saved. ${error instanceof Error ? error.message : String(error)}`)
       }
       if (blenderUser === threadId) blenderUser = undefined
+      threadPlaces.delete(threadId)
+      studioUsers.delete(threadId)
       stops.delete(threadId)
       drafts.delete(threadId)
       started.delete(threadId)
@@ -148,6 +171,14 @@ export function createTurns(
       ...db.getState(),
       working: Object.fromEntries(started),
       needsYou: [...approvals].filter(([, waiting]) => waiting.length > 0).map(([threadId]) => threadId),
+      inStudio: Object.fromEntries(
+        [...threadPlaces].flatMap(([threadId, getPlace]) => {
+          const place = getPlace()
+          return place ? [[threadId, place.studioId]] : []
+        }),
+      ),
+      usingStudio: [...studioUsers],
+      usingBlender: blenderUser ?? null,
     }),
 
     getConversation: (threadId: string): Conversation => ({

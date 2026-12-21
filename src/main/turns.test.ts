@@ -192,6 +192,33 @@ test('one thread has Blender at a time, until its turn ends', async () => {
   assert.equal(started[2]!.turn.takeBlender(), false)
 })
 
+test('the state says which Studio window and which tools each working thread uses', async () => {
+  const [one, two] = [newThread(), newThread()]
+  places = [{ placeId: null, name: 'Obby', studioId: 'a' }]
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
+  const using = () => {
+    const { inStudio, usingStudio, usingBlender } = turns.getState()
+    return { inStudio, usingStudio, usingBlender }
+  }
+  assert.deepEqual(using(), { inStudio: { [one]: 'a', [two]: 'a' }, usingStudio: [], usingBlender: null })
+  const { turn, finish } = started[0]!
+  const before = events.length
+  for (let i = 0; i < 2; i++) {
+    turn.onStudio()
+    turn.takeBlender()
+  }
+  assert.deepEqual(using(), { inStudio: { [one]: 'a', [two]: 'a' }, usingStudio: [one], usingBlender: one })
+  // Only news is told.
+  assert.equal(events.length, before + 2)
+  finish()
+  await settle()
+  turn.onStudio()
+  assert.deepEqual(using(), { inStudio: { [two]: 'a' }, usingStudio: [], usingBlender: null })
+  places = []
+  assert.deepEqual(using().inStudio, {})
+})
+
 test('a failed turn keeps the text it wrote, and the next message clears the error', async () => {
   const id = newThread()
   turns.sendMessage(id, 'Build a lobby', settings)

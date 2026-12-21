@@ -21,6 +21,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     getPlace: () => null,
     isBlenderOpen: () => false,
     takeBlender: () => true,
+    onStudio: () => {},
     message: '',
     images: [],
     sessionId: null,

@@ -23,6 +23,7 @@ function thread(answer: Answer, { place = obby as Place | null, permissions = []
       folder: 'C:\\obby',
       getPlace: () => state.place,
       takeBlender: () => blender,
+      onStudio: () => {},
       permissions,
       onApproval: async (request) => (asked.push(request), answer),
       onPermission: (permission) => saved.push(permission),
@@ -99,7 +100,7 @@ test('the block still holds for tools that are always allowed, and while the use
 
   let place = obby
   const reply = answerRequests(
-    { folder, getPlace: () => place, takeBlender: () => true, permissions: [], onPermission: () => {}, onApproval: async () => ((place = { ...obby, studioId: 'reopened' }), 'allow') },
+    { folder, getPlace: () => place, takeBlender: () => true, onStudio: () => {}, permissions: [], onPermission: () => {}, onApproval: async () => ((place = { ...obby, studioId: 'reopened' }), 'allow') },
     [],
   )
   const params = { serverName: 'Roblox_Studio', _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: 'execute_luau', tool_params: { studio_id: 'mine' } } }
@@ -152,7 +153,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
   })) as unknown as typeof openCodex
   const turn: Turn = {
     folder, message: 'Hi', images: [], sessionId: null, cost: null, cli: 'codex', model: 'gpt-6-luna', effort: 'low', permissions: [], stop: signal,
-    getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true,
+    getPlace: () => null, isBlenderOpen: () => false, takeBlender: () => true, onStudio: () => {},
     onSession: (id) => said.sessions.push(id), onDelta: (text) => (said.deltas += text), onText: (text) => said.texts.push(text),
     onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),
     onPermission: () => {}, onTitle: () => {}, ...more,

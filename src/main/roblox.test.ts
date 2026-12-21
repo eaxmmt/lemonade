@@ -23,7 +23,8 @@ test("a thread can only touch its own place, and can't open or close any", () =>
 
 test('the block follows the place when it is reopened during a turn', async () => {
   let place: Place | null = obby
-  const hook = refuse({ getPlace: () => place, takeBlender: () => true })
+  let used = 0
+  const hook = refuse({ getPlace: () => place, takeBlender: () => true, onStudio: () => used++ })
   const decide = async (studio_id: string) => {
     const event = { hook_event_name: 'PreToolUse', tool_name: tool('multi_edit'), tool_input: { studio_id } }
     const result = await hook(event as HookInput, undefined, { signal: new AbortController().signal })
@@ -36,6 +37,8 @@ test('the block follows the place when it is reopened during a turn', async () =
   assert.equal(await decide('reopened'), 'ask')
   place = null
   assert.equal(await decide('reopened'), 'deny')
+  // Refused calls don't count as using Studio.
+  assert.equal(used, 2)
 })
 
 test('only a thread whose place is open gets the tools, and only reading skips asking', () => {

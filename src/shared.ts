@@ -197,6 +197,12 @@ export interface State {
   open: OpenPlaces
   /** Blender is open, with its add-on running. */
   blenderOpen: boolean
+  /** The Studio window that each working thread's place is open in, as its `studioId` by thread ID. */
+  inStudio: Record<string, string>
+  /** IDs of the working threads that have used Studio's tools this turn. */
+  usingStudio: string[]
+  /** ID of the working thread that has Blender. */
+  usingBlender: string | null
 }
 
 /** Whether Claude Code is installed and signed in. */
