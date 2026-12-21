@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react'
 import { TOKEN_KINDS, type ByKind, type History, type Limit, type Thread } from '../shared.ts'
 import { HourChart } from './HourChart.tsx'
 import { Icon, ProviderIcon } from './icons.tsx'
-import { Tabs } from './Tabs.tsx'
 
 const REFRESH = 5 * 60_000
 const HOUR = 60 * 60_000
-const VIEWS = { limits: 'Limits', tokens: 'Tokens', cost: 'Cost' }
 
 interface Loaded {
   /** Null if no plan limits apply, and undefined if Claude Code didn't say. */
@@ -25,7 +23,6 @@ interface Props {
 }
 
 export function Usage({ thread, working }: Props) {
-  const [view, setView] = useState<keyof typeof VIEWS>('limits')
   const [loaded, setLoaded] = useState(last)
 
   useEffect(() => {
@@ -48,15 +45,13 @@ export function Usage({ thread, working }: Props) {
 
   return (
     <div className="usage">
-      <Tabs className="segments" label="Usage" tabs={VIEWS} current={view} onChange={setView} />
-      {!loaded ? (
-        <p className="muted">Loading…</p>
-      ) : view === 'limits' ? (
-        <Limits limits={loaded.limits} thread={thread} />
-      ) : loaded.history ? (
-        <Totals history={loaded.history} by={view} />
+      {loaded ? (
+        <>
+          <Limits limits={loaded.limits} thread={thread} />
+          {loaded.history ? <LastDay history={loaded.history} /> : <p className="muted">Claude Code's logs couldn't be read.</p>}
+        </>
       ) : (
-        <p className="muted">Claude Code's logs couldn't be read.</p>
+        <p className="muted">Loading…</p>
       )}
     </div>
   )
@@ -124,94 +119,66 @@ const KIND_NAMES: ByKind extends Record<infer Kind, number> ? Record<Kind, strin
 
 const sum = (amounts: ByKind | null) => (amounts ? TOKEN_KINDS.reduce((total, kind) => total + amounts[kind], 0) : 0)
 
-/** The last 24 hours, by tokens or by cost. */
-function Totals({ history: { sessions, models, hours, saved }, by }: { history: History; by: 'tokens' | 'cost' }) {
-  const [breakdown, setBreakdown] = useState<'model' | 'hour'>('model')
-  const show = by === 'tokens' ? count : dollars
-  const total = (kind: (typeof TOKEN_KINDS)[number], of: 'tokens' | 'cost' = by) =>
-    models.reduce((sum, model) => sum + (model[of]?.[kind] ?? 0), 0)
+function LastDay({ history: { sessions, models, hours, saved } }: { history: History }) {
   const tokens = models.reduce((total, model) => total + sum(model.tokens), 0)
   const cost = models.reduce((total, model) => total + sum(model.cost), 0)
-  const all = by === 'tokens' ? tokens : cost
-  const kinds = TOKEN_KINDS.map((kind) => ({ kind, amount: total(kind) })).filter(({ amount }) => amount > 0)
-  const rows =
-    breakdown === 'model'
-      ? models
-          .map((model) => ({ key: model.model, name: model.model, tokens: sum(model.tokens), cost: model.cost && sum(model.cost) }))
-          .sort((a, b) => (b[by] ?? 0) - (a[by] ?? 0))
-      : hours
-          .filter((hour) => hour.tokens > 0)
-          .map((hour) => ({ key: String(hour.start), name: clock(hour.start), tokens: hour.tokens, cost: hour.cost }))
-          .reverse()
-  const most = Math.max(...rows.map((row) => row[by] ?? 0))
+  const kinds = TOKEN_KINDS.map((kind) => ({
+    kind,
+    amount: models.reduce((total, model) => total + model.tokens[kind], 0),
+  })).filter(({ amount }) => amount > 0)
 
   return (
     <>
-      <p className="headline">{show(all)}</p>
-      <p className="muted">Last 24 hours on this PC{by === 'cost' && ' · API estimate'}</p>
-      <div className="provider-row">
-        <ProviderIcon provider="claude" /> Claude Code
+      <h3>
+        Last 24 hours
         <span className="muted">
-          {sessions} {sessions === 1 ? 'session' : 'sessions'}
+          {sessions} {sessions === 1 ? 'session' : 'sessions'} on this PC
         </span>
-        <span>{by === 'tokens' ? dollars(cost) : `${count(tokens)} tokens`}</span>
-      </div>
-      <HourChart title={by === 'tokens' ? 'Hourly tokens' : 'Hourly cost'} hours={hours} by={by} show={show} />
-
-      <h3>Totals</h3>
+      </h3>
       <dl>
-        <Stat name="Processed tokens" value={count(tokens)} />
-        <Stat name="Cached input" value={count(total('cacheRead', 'tokens'))} />
-        <Stat name="Uncached input" value={count(total('input', 'tokens') + total('cacheWrite', 'tokens'))} />
-        <Stat name="Output" value={count(total('thinking', 'tokens') + total('output', 'tokens'))} />
-        <Stat name="Cache savings" value={dollars(saved)} />
+        <Stat name="Tokens" value={count(tokens)} />
+        <Stat name="Cost at API prices" value={dollars(cost)} />
+        <Stat name="Saved by caching" value={dollars(saved)} />
       </dl>
-
-      {kinds.length > 0 && (
+      {tokens > 0 && (
         <>
-          <h3>{by === 'tokens' ? 'Tokens' : 'Cost'} by type</h3>
+          <HourChart hours={hours} show={count} showCost={dollars} />
           <div className="kinds" aria-hidden="true">
             {kinds.map(({ kind, amount }) => (
-              <i key={kind} className={kind} style={{ flexGrow: amount / all }} />
+              <i key={kind} className={kind} style={{ flexGrow: amount / tokens }} />
             ))}
           </div>
           <ul className="legend">
             {kinds.map(({ kind, amount }) => (
               <li key={kind}>
-                <i className={kind} /> {KIND_NAMES[kind]} <span>{show(amount)}</span>
+                <i className={kind} /> {KIND_NAMES[kind]} <span>{count(amount)}</span>
               </li>
             ))}
           </ul>
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Tokens</th>
+                <th>Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {models
+                .toSorted((a, b) => sum(b.tokens) - sum(a.tokens))
+                .map((model) => (
+                  <tr key={model.model}>
+                    <td className="truncate" title={model.model}>
+                      {model.model.replace('claude-', '')}
+                    </td>
+                    <td>{count(sum(model.tokens))}</td>
+                    <td>{model.cost ? dollars(sum(model.cost)) : '?'}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
         </>
       )}
-
-      <div className="breakdown">
-        <h3>Breakdown</h3>
-        <Tabs className="segments" label="Breakdown" tabs={{ model: 'Model', hour: 'Hour' }} current={breakdown} onChange={setBreakdown} />
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>{breakdown === 'model' ? 'Model' : 'Hour'}</th>
-            <th>Cost</th>
-            <th>Share</th>
-            <th>Tokens</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <td title={row.name}>
-                <span>{row.name.replace('claude-', '')}</span>
-                <i style={{ width: `${((row[by] ?? 0) / most) * 100}%` }} />
-              </td>
-              <td>{row.cost === null ? '?' : dollars(row.cost)}</td>
-              <td>{all > 0 ? (((row[by] ?? 0) / all) * 100).toFixed(1) : 0}%</td>
-              <td>{count(row.tokens)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
       {models.some((model) => model.cost === null) && (
         <p className="muted">Lemonade doesn't know the price of models marked "?", so the cost leaves them out.</p>
       )}
@@ -234,8 +201,6 @@ const count = (tokens: number) => compact.format(tokens)
 function dollars(amount: number): string {
   return amount > 0 && amount < 0.01 ? '<$0.01' : `$${amount.toFixed(2)}`
 }
-
-const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric' })
 
 /** Such as "6d 18h", "1h 35m" or "4m". */
 function duration(time: number): string {
