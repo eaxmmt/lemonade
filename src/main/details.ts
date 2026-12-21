@@ -2,10 +2,10 @@ import type { ModelInfo, SDKControlGetUsageResponse } from '@anthropic-ai/claude
 import { mkdirSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
-import { createInterface } from 'node:readline'
 import type { Agent, AgentDetails, Limit } from '../shared.ts'
 import { AGENT_NAMES, findAgent, startAgent } from './agents.ts'
-import { finish, stop } from './processes.ts'
+import { openCodex } from './codexServer.ts'
+import { finish } from './processes.ts'
 
 const ANSWER_TIME = 20_000
 const SESSION = 5
@@ -26,47 +26,16 @@ function nameWindow(hours: number): string {
 }
 
 async function askCodex(): Promise<AgentDetails> {
-  const codex = startAgent('codex', ['app-server'], { cwd: tmpdir() })
-  if (!codex) throw notInstalled('codex')
-  const questions = ['account/read', 'account/rateLimits/read', 'model/list']
-  let timer: NodeJS.Timeout | undefined
+  const codex = openCodex({ cwd: tmpdir() })
+  const late = setTimeout(() => codex.stop(new Error('Codex took too long to answer.')), ANSWER_TIME)
   try {
-    const answers = await new Promise<unknown[]>((resolve, reject) => {
-      const answers: unknown[] = []
-      let missing = questions.length
-      timer = setTimeout(() => reject(new Error('Codex took too long to answer.')), ANSWER_TIME)
-      codex.on('error', reject)
-      codex.on('close', () => reject(new Error('Codex stopped before answering.')))
-      codex.stdin!.on('error', reject)
-      // Left alone, a full pipe would stop it.
-      codex.stderr!.resume()
-      createInterface(codex.stdout!).on('line', (line) => {
-        const { id, method, result } = parse(line)
-        if (method !== undefined || typeof id !== 'number' || id === 0) return
-        // A question it can't answer shouldn't hide the others.
-        answers[id - 1] = result
-        if (--missing === 0) resolve(answers)
-      })
-      const clientInfo = { name: 'lemonade', title: 'Lemonade', version: '0.1.0' }
-      const messages = [
-        { id: 0, method: 'initialize', params: { clientInfo } },
-        { method: 'initialized' },
-        ...questions.map((method, index) => ({ id: index + 1, method, params: {} })),
-      ]
-      codex.stdin!.write(messages.map((message) => `${JSON.stringify(message)}\n`).join(''))
-    })
-    return readCodexDetails(answers[0], answers[1], answers[2])
+    // A question it can't answer shouldn't hide the others.
+    const ask = (method: string) => Promise.race([codex.failed, codex.request(method).catch(() => undefined)])
+    const [account, usage, models] = await Promise.all(['account/read', 'account/rateLimits/read', 'model/list'].map(ask))
+    return readCodexDetails(account, usage, models)
   } finally {
-    clearTimeout(timer)
-    stop(codex)
-  }
-}
-
-function parse(line: string): any {
-  try {
-    return JSON.parse(line) ?? {}
-  } catch {
-    return {}
+    clearTimeout(late)
+    codex.close()
   }
 }
 
