@@ -4,6 +4,8 @@ import type { Api, TurnEvent } from '../shared.ts'
 const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
   listVault: (choose) => ipcRenderer.invoke('listVault', choose),
+  takeScreenshot: (root) => ipcRenderer.invoke('takeScreenshot', root),
+  readScreenshot: (root, file) => ipcRenderer.invoke('readScreenshot', root, file),
   readNote: (root, file) => ipcRenderer.invoke('readNote', root, file),
   chooseFolder: () => ipcRenderer.invoke('chooseFolder'),
   getBranch: (folder) => ipcRenderer.invoke('getBranch', folder),

@@ -1,5 +1,5 @@
 import { createVault } from './vault.ts'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
+import { app, BrowserWindow, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import type { Api, BrowserAgent, State, TurnEvent, UsageReport } from '../shared.ts'
@@ -54,6 +54,31 @@ function createWindow(): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
   else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
+}
+
+async function captureScreen() {
+  const window = win
+  if (!window?.isVisible()) throw new Error('Open Lemonade to capture the screen.')
+  const display = screen.getDisplayMatching(window.getBounds())
+  const { width, height } = display.size
+  window.hide()
+  try {
+    // Give the desktop compositor time to remove our window.
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: {
+        width: Math.round(width * display.scaleFactor),
+        height: Math.round(height * display.scaleFactor),
+      },
+    })
+    const source = sources.find(item => item.display_id === String(display.id))
+      ?? (sources.length === 1 && screen.getAllDisplays().length === 1 ? sources[0] : undefined)
+    if (!source || source.thumbnail.isEmpty()) throw new Error('Cannot capture this display. Check screen recording permissions.')
+    return source.thumbnail.toPNG()
+  } finally {
+    if (!window.isDestroyed()) window.show()
+  }
 }
 
 function showWindow(): void {
@@ -150,7 +175,7 @@ function start(): void {
 
   // One by one, so nothing else these can do is open to the window.
   const calls: Calls = {
-    ...createVault(path.join(app.getPath('userData'), 'vault-path'), () => chooseFolder(app.getPath('home'))),
+    ...createVault(path.join(app.getPath('userData'), 'vault-path'), () => chooseFolder(app.getPath('home')), captureScreen),
     getState,
     chooseFolder: () => chooseFolder(root),
     getBranch,
