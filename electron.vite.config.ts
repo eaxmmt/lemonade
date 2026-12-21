@@ -13,6 +13,8 @@ export default defineConfig({
     },
   },
   renderer: {
+    // Less script for the window to keep in memory.
+    build: { minify: true },
     plugins: [
       react(),
       {
