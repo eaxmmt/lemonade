@@ -65,6 +65,15 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
     setDrop(null)
   }
 
+  /** Puts a thread before another in its group, or last. */
+  function moveDragged(thread: Thread, beforeId: string | null): void {
+    endDrag()
+    void run(async () => {
+      if (thread.settledAt !== null) await window.lemonade.setSettled(thread.id, false)
+      await window.lemonade.moveThread(thread.id, beforeId)
+    })
+  }
+
   /** Threads stay in their group, because their sessions only carry on in its folder. */
   const dropInGroup = (group: Group): DropTarget =>
     dragged?.groupId !== group.id
@@ -76,18 +85,21 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
           },
           onDrop: (event) => {
             event.preventDefault()
-            const beforeId = threadBelow(event)
-            endDrag()
-            void run(async () => {
-              if (dragged.settledAt !== null) await window.lemonade.setSettled(dragged.id, false)
-              await window.lemonade.moveThread(dragged.id, beforeId)
-            })
+            // The sidebar would take it too.
+            event.stopPropagation()
+            moveDragged(dragged, threadBelow(event))
           },
         }
 
   const dropInSettled: DropTarget =
     dragged?.settledAt !== null
-      ? {}
+      ? {
+          // A settled thread stays settled here.
+          onDragOver: (event) => {
+            event.stopPropagation()
+            setDrop(null)
+          },
+        }
       : {
           onDragOver: (event) => {
             event.preventDefault()
@@ -99,6 +111,21 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
             void run(() => window.lemonade.setSettled(dragged.id, true))
           },
         }
+
+  /** A settled thread goes back to its group from anywhere outside Settled, as the group may be out of sight. */
+  const dropInSidebar: DropTarget = {
+    onDragOver: (event) => {
+      if (event.defaultPrevented) return
+      if (!dragged || dragged.settledAt === null) return setDrop(null)
+      event.preventDefault()
+      setDrop('last')
+    },
+    onDrop: (event) => {
+      if (!dragged || dragged.settledAt === null) return
+      event.preventDefault()
+      moveDragged(dragged, null)
+    },
+  }
 
   const row = (thread: Thread, showGroup: boolean) => (
     <ThreadRow
@@ -121,7 +148,7 @@ export function Sidebar({ state, selectedId, inSettings, onSelect, onSettings, o
     <nav
       className="sidebar"
       aria-label="Threads"
-      onDragOver={(event) => !event.defaultPrevented && setDrop(null)}
+      {...dropInSidebar}
       onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDrop(null)}
     >
       <ResizeHandle side="sidebar" />
