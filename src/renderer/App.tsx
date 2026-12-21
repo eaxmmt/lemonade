@@ -60,7 +60,7 @@ export function App() {
             {error}
           </p>
         )}
-        {thread && group && <Conversation key={thread.id} threadId={thread.id} folder={group.folder} run={run} />}
+        {thread && group && <Conversation key={thread.id} threadId={thread.id} group={group} run={run} />}
         {state && !thread && (
           <p className="empty">
             {state.groups.length === 0

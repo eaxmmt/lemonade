@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Conversation as Saved } from '../shared.ts'
+import type { Conversation as Saved, Group } from '../shared.ts'
 import { Composer } from './Composer.tsx'
 
 interface Props {
   threadId: string
-  folder: string
+  group: Group
   run: (change: () => Promise<unknown>) => Promise<boolean>
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ threadId, folder, run }: Props) {
+export function Conversation({ threadId, group, run }: Props) {
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
   /** Follow new text, unless the user has scrolled up to read. */
@@ -47,9 +47,17 @@ export function Conversation({ threadId, folder, run }: Props) {
   if (!conversation) return null
   const { messages, draft, error } = conversation
 
+  const isNew = messages.length === 0
+
   return (
-    <>
+    <div className={`chat${isNew ? ' new' : ''}`}>
+      {isNew && (
+        <h2>
+          What should we build in <strong>{group.name}</strong>?
+        </h2>
+      )}
       <div
+        hidden={isNew}
         className="conversation"
         ref={scroller}
         onScroll={({ currentTarget: el }) => {
@@ -75,7 +83,7 @@ export function Conversation({ threadId, folder, run }: Props) {
           )}
         </div>
       </div>
-      <Composer threadId={threadId} folder={folder} working={draft !== null} onSend={send} />
-    </>
+      <Composer threadId={threadId} folder={group.folder} working={draft !== null} onSend={send} />
+    </div>
   )
 }

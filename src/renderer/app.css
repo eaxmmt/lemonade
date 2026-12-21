@@ -97,11 +97,15 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .empty { margin: auto; color: var(--text-3); }
 .error { margin: 12px; padding: 8px 12px; border: 1px solid var(--error); border-radius: 8px; color: var(--error); user-select: text; }
 
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat.new { justify-content: center; }
+.chat h2 { padding: 0 24px; margin-bottom: 28px; font-size: 28px; font-weight: 400; line-height: 1.25; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
+.chat strong { font-weight: 600; }
 .conversation { flex: 1; min-height: 0; overflow-y: auto; }
-.messages { max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.messages { max-width: 808px; margin: 0 auto; padding: 24px 24px 32px; display: flex; flex-direction: column; gap: 20px; font-size: 14.5px; line-height: 1.6; }
 .messages .error { margin: 0; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.message.user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 10px; background: var(--surface); }
+.message.user { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 16px; background: var(--surface); }
 
 .composer { width: calc(100% - 48px); max-width: 760px; margin: 0 auto 12px; flex: none; }
 .composer-box { padding: 14px 10px 8px 16px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
