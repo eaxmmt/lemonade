@@ -49,7 +49,7 @@ export function Panel({ state, thread, group, run }: Props) {
             <p className="muted">Pick a thread to see what it changed.</p>
           ))}
       </div>
-      <OpenPlaces open={state.open} groups={state.groups} run={run} />
+      <OpenPlaces open={state.open} blenderOpen={state.blenderOpen} groups={state.groups} run={run} />
     </aside>
   )
 }

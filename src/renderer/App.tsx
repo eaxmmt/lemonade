@@ -115,6 +115,7 @@ export function App() {
           <Settings
             claude={claude}
             working={Object.keys(state.working).length > 0}
+            blenderOpen={state.blenderOpen}
             run={run}
             onSignedOut={checkClaude}
           />

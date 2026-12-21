@@ -49,8 +49,8 @@ export function Icon({ name }: { name: keyof typeof PATHS }) {
   )
 }
 
-export function OpenDot() {
-  return <span className="open-dot" role="img" aria-label="Open in Studio" title="Open in Studio" />
+export function OpenDot({ label = 'Open in Studio' }) {
+  return <span className="open-dot" role="img" aria-label={label} title={label} />
 }
 
 export function Lemon() {

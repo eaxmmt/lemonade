@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ClaudeAccount } from '../shared.ts'
+import { BlenderSetup } from './BlenderSetup.tsx'
 import { ProviderIcon } from './icons.tsx'
 import { PROVIDERS, type Provider } from './models.ts'
 
@@ -10,12 +11,13 @@ interface Props {
   claude: ClaudeAccount | undefined
   /** Whether any thread is working. */
   working: boolean
+  blenderOpen: boolean
   run: (change: () => Promise<unknown>) => Promise<boolean>
   onSignedOut: () => Promise<unknown>
 }
 
-/** Every provider on the left, and the picked one's account on the right. */
-export function Settings({ claude, working, run, onSignedOut }: Props) {
+/** Every provider on the left with the picked one's account on the right, and the other tools below. */
+export function Settings({ claude, working, blenderOpen, run, onSignedOut }: Props) {
   const [provider, setProvider] = useState<Provider>('claude')
   // On until it's turned off, so an email never shows by surprise.
   const [streamer, setStreamer] = useState(() => localStorage.getItem(STREAMER_KEY) !== 'off')
@@ -39,7 +41,7 @@ export function Settings({ claude, working, run, onSignedOut }: Props) {
   }
 
   return (
-    <section className="settings" aria-label="Providers">
+    <section className="settings" aria-label="Settings">
       <header>
         <h2>Providers</h2>
         <button className="switch" role="switch" aria-checked={streamer} title="Blurs account emails" onClick={toggleStreamer}>
@@ -94,6 +96,10 @@ export function Settings({ claude, working, run, onSignedOut }: Props) {
           )}
         </div>
       </div>
+      <header>
+        <h2>Tools</h2>
+      </header>
+      <BlenderSetup open={blenderOpen} run={run} />
     </section>
   )
 }

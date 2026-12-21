@@ -4,22 +4,22 @@ import { Icon, OpenDot } from './icons.tsx'
 
 interface Props {
   open: Open
+  blenderOpen: boolean
   groups: Group[]
   run: (change: () => Promise<unknown>) => Promise<boolean>
 }
 
-/** A pill for each place that's open in Studio. Clicking one without a group adds it. */
-export function OpenPlaces({ open: { places, unseen }, groups, run }: Props) {
-  if (places.length === 0) {
-    return unseen ? (
-      <details className="places">
-        <summary>Can't see a place in Studio</summary>
-        <p className="muted">Open one, or in Studio turn on Assistant → … → Manage MCP Servers → Enable Studio as MCP server.</p>
-      </details>
-    ) : null
-  }
+/** A pill for each place that's open in Studio, and one for Blender. Clicking a place without a group adds it. */
+export function OpenPlaces({ open: { places, unseen }, blenderOpen, groups, run }: Props) {
+  if (places.length === 0 && !unseen && !blenderOpen) return null
   return (
-    <div className="places" role="group" aria-label="Open in Studio">
+    <div className="places" role="group" aria-label="Open apps">
+      {unseen && (
+        <details>
+          <summary>Can't see a place in Studio</summary>
+          <p className="muted">Open one, or in Studio turn on Assistant → … → Manage MCP Servers → Enable Studio as MCP server.</p>
+        </details>
+      )}
       {places.map((place) => {
         const key = place.placeId ?? `file:${place.name}`
         if (!groups.some((group) => isFor(group, place))) return <NewPlace key={key} place={place} run={run} />
@@ -30,6 +30,12 @@ export function OpenPlaces({ open: { places, unseen }, groups, run }: Props) {
           </span>
         )
       })}
+      {blenderOpen && (
+        <span title="Threads can use Blender">
+          <OpenDot label="Connected" />
+          Blender
+        </span>
+      )}
     </div>
   )
 }
