@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readChange, readPatch } from './changes.ts'
+import { readChange, readPatch, readTexts } from './changes.ts'
 
 test('reads what file edits and Studio script edits changed', () => {
   const file = 'D:\\obby\\a.lua'
@@ -35,4 +35,14 @@ test('a huge change is cut, but still counted in full', () => {
   assert.equal(change?.added, 5000)
   assert.equal(change?.lines.length, 1001)
   assert.equal(change?.lines.at(-1), '@@ 4000 more lines')
+})
+
+test('finds what changed between two versions of a file', () => {
+  const before = 'one\ntwo\n3\n4\n5\n6\n7\n8\n9\nten\n'
+  const change = readTexts('a.txt', before, before.replace('two', 'TWO').replace('ten', 'TEN'))
+  assert.deepEqual([change.added, change.removed], [2, 2])
+  assert.deepEqual(change.lines.filter((line) => line.startsWith('@@')), ['@@ line 1', '@@ line 7'])
+  assert.deepEqual(change.lines.filter((line) => /^[+-]/.test(line)).toSorted(), ['+TEN', '+TWO', '-ten', '-two'])
+  assert.deepEqual(readTexts('a.txt', null, 'a\nb\n').lines, ['+a', '+b'])
+  assert.deepEqual(readTexts('a.txt', 'a\n', 'a\n').lines, [])
 })

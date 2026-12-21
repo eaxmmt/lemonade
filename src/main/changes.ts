@@ -1,3 +1,4 @@
+import { diff } from 'node:util'
 import type { Change } from '../shared.ts'
 
 /** Longer changes are cut, so one huge file can't slow the window down. */
@@ -50,6 +51,24 @@ export function readPatch({ path, kind, diff }: { path: string; kind: { type: st
     .filter((line) => !line.startsWith('\\'))
     .map((line) => line.replace(/^@@ -\S+ \+(\d+).*/, '@@ line $1'))
   return toChange(kind.move_path ?? path, false, lines)
+}
+
+/** How many unchanged lines to show around a change. */
+const CONTEXT = 3
+
+/** A file's whole text before and after an edit. Without `before`, it's new. */
+export function readTexts(file: string, before: string | null, after: string): Omit<Change, 'id'> {
+  if (before === null) return toChange(file, false, signed('+', after))
+  // It says what the first has that the second doesn't, so the newer goes first.
+  const steps = diff(signed('', after), signed('', before)).map(([kind, text]) => (kind === 0 ? ' ' : kind === 1 ? '+' : '-') + text)
+  const near = steps.map((_, at) => steps.slice(Math.max(0, at - CONTEXT), at + CONTEXT + 1).some((step) => step[0] !== ' '))
+  let line = 1
+  const lines = steps.flatMap((step, at) => {
+    const start = near[at] && !near[at - 1] ? [`@@ line ${line}`] : []
+    if (step[0] !== '-') line++
+    return near[at] ? [...start, step] : []
+  })
+  return toChange(file, false, lines)
 }
 
 function toChange(file: string, inStudio: boolean, lines: string[]): Omit<Change, 'id'> {
