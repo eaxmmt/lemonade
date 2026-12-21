@@ -28,15 +28,17 @@ const api: Api = {
   sendSignInCode: (code) => ipcRenderer.invoke('sendSignInCode', code),
   cancelSignIn: () => ipcRenderer.invoke('cancelSignIn'),
   signOut: () => ipcRenderer.invoke('signOut'),
+  getBlender: () => ipcRenderer.invoke('getBlender'),
+  setUpBlender: () => ipcRenderer.invoke('setUpBlender'),
   onTurn: (listener) => {
     const receive = (_event: IpcRendererEvent, event: TurnEvent) => listener(event)
     ipcRenderer.on('turn', receive)
     return () => ipcRenderer.off('turn', receive)
   },
-  onPlaces: (listener) => {
+  onApps: (listener) => {
     const receive = () => listener()
-    ipcRenderer.on('places', receive)
-    return () => ipcRenderer.off('places', receive)
+    ipcRenderer.on('apps', receive)
+    return () => ipcRenderer.off('apps', receive)
   },
   onOpenThread: (listener) => {
     const receive = (_event: IpcRendererEvent, threadId: string) => listener(threadId)

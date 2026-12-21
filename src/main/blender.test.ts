@@ -4,7 +4,7 @@ import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { findBlender, watchBlender, wouldSkipImport } from './blender.ts'
+import { blenderRefusal, blenderTools, findBlender, watchBlender, wouldSkipImport } from './blender.ts'
 
 function tempFolder(t: TestContext): string {
   const folder = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
@@ -17,6 +17,22 @@ function addFile(...parts: string[]): void {
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, '')
 }
+
+test('only an open Blender gives tools, and only looking skips asking', () => {
+  assert.equal(blenderTools(false, 'D:\\obby'), null)
+  const { reading, about } = blenderTools(true, 'D:\\obby')!
+  assert(reading.includes('mcp__blender__look'))
+  assert(!reading.includes('mcp__blender__execute_blender_code'))
+  assert(!reading.includes('mcp__blender__generate_3d'))
+  assert(about.includes(JSON.stringify('D:\\obby')))
+})
+
+test('a thread is refused while another has Blender, and other tools never take it', () => {
+  const busy = () => false
+  assert.match(blenderRefusal('mcp__blender__look', busy) ?? '', /Another thread/)
+  assert.equal(blenderRefusal('mcp__blender__look', () => true), null)
+  assert.equal(blenderRefusal('Bash', () => assert.fail()), null)
+})
 
 test('it notices Blender opening, closing and opening again', async (t) => {
   const sockets = new Set<Socket>()

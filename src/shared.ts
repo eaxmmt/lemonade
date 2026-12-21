@@ -141,6 +141,8 @@ export interface State {
   /** IDs of the working threads that are waiting for an approval. */
   needsYou: string[]
   open: OpenPlaces
+  /** Blender is open, with its add-on running. */
+  blenderOpen: boolean
 }
 
 /** Whether Claude Code is installed and signed in. */
@@ -199,10 +201,13 @@ export interface Api {
   cancelSignIn(): Promise<void>
   /** Signs out everything on this PC that uses Claude Code. */
   signOut(): Promise<void>
+  getBlender(): Promise<BlenderStatus>
+  /** Adds Lemonade's tools to Blender, which has to be closed. */
+  setUpBlender(): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
-  /** Calls back when a place opens or closes. Returns the same. */
-  onPlaces(listener: () => void): () => void
+  /** Calls back when a place or Blender opens or closes. Returns the same. */
+  onApps(listener: () => void): () => void
   /** Calls back when a thread should be shown, as when its notification is clicked. Returns the same. */
   onOpenThread(listener: (threadId: string) => void): () => void
 }

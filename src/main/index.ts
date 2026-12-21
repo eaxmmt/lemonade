@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import type { State, TurnEvent } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
+import { createBlenderSetup, watchBlender } from './blender.ts'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
 import { getBranch } from './git.ts'
@@ -95,15 +96,20 @@ function start(): void {
   app.on('will-quit', setup.cancelSignIn)
   const installer = createInstaller()
   app.on('will-quit', installer.cancelInstall)
-  const places = watchPlaces(() => win?.webContents.send('places'))
+  const onApps = () => win?.webContents.send('apps')
+  const places = watchPlaces(onApps)
   app.on('will-quit', places.stop)
+  const blender = watchBlender(onApps)
+  app.on('will-quit', blender.stop)
+  const blenderSetup = createBlenderSetup()
+  app.on('will-quit', blenderSetup.stopSetup)
   const onTurn = (event: TurnEvent) => {
     win?.webContents.send('turn', event)
     // Drafts come many times a second and never change who needs an answer.
     if (event.draft === undefined) alertNeedsYou(turns.getState())
   }
-  const turns = createTurns(db, runTurn, onTurn, () => places.getOpen().places)
-  const getState = (): State => ({ ...turns.getState(), open: places.getOpen() })
+  const turns = createTurns(db, runTurn, onTurn, () => places.getOpen().places, blender.isOpen)
+  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen() })
   const countWorking = () => Object.keys(turns.getState().working).length
   function signOut(): Promise<void> {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
@@ -115,6 +121,7 @@ function start(): void {
     ...turns,
     ...setup,
     ...installer,
+    ...blenderSetup,
     getState,
     getLimits,
     getHistory: createHistory(),

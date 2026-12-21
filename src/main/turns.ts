@@ -18,6 +18,7 @@ export function createTurns(
   runTurn: (turn: Turn) => Promise<void>,
   notify: (event: TurnEvent) => void,
   getPlaces: () => Place[],
+  isBlenderOpen: () => boolean,
 ) {
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
@@ -31,6 +32,9 @@ export function createTurns(
   const running = new Set<Promise<void>>()
   /** What each working thread is waiting for the user to answer. */
   const approvals = new Map<string, (Approval & { answer: (answer: Answer) => void })[]>()
+
+  /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
+  let blenderUser: string | undefined
 
   function setDraft(threadId: string, draft: string): void {
     drafts.set(threadId, draft)
@@ -75,6 +79,8 @@ export function createTurns(
       await runTurn({
         ...turn,
         stop: stop.signal,
+        isBlenderOpen,
+        takeBlender: () => (blenderUser ??= threadId) === threadId,
         onSession: (id) => db.setSession(threadId, id),
         onDelta: (text) => setDraft(threadId, drafts.get(threadId) + text),
         onText: (text) => saveReply(threadId, text),
@@ -94,6 +100,7 @@ export function createTurns(
       // Keep what was written before it failed or was stopped.
       const draft = drafts.get(threadId)
       if (draft) saveReply(threadId, draft)
+      if (blenderUser === threadId) blenderUser = undefined
       stops.delete(threadId)
       drafts.delete(threadId)
       started.delete(threadId)
@@ -104,7 +111,7 @@ export function createTurns(
 
   return {
     /** Replaces the database's own, which doesn't know what's working. */
-    getState: (): Omit<State, 'open'> => ({
+    getState: (): Omit<State, 'open' | 'blenderOpen'> => ({
       ...db.getState(),
       working: Object.fromEntries(started),
       needsYou: [...approvals].filter(([, waiting]) => waiting.length > 0).map(([threadId]) => threadId),

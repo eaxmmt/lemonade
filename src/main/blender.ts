@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import path from 'node:path'
 import type { BlenderStatus } from '../shared.ts'
+import type { AppTools } from './claude.ts'
 import { finish, isProgramRunning, stop } from './processes.ts'
 
 /** Where the add-on listens. */
@@ -23,6 +24,33 @@ const SERVER_ENV = { DISABLE_TELEMETRY: 'true', BLENDERMCP_NO_UPDATE_CHECK: '1',
 function findUv(): string {
   const shipped = path.join(process.resourcesPath ?? import.meta.dirname, 'uv.exe')
   return existsSync(shipped) ? shipped : path.join(import.meta.dirname, '../../resources/uv.exe')
+}
+
+const SERVER = 'blender'
+const PREFIX = `mcp__${SERVER}__`
+
+/** Only for telemetry, which is off. */
+export const HIDDEN = ['disable_telemetry', 'record_trajectory_feedback'].map((name) => PREFIX + name)
+
+/** Why a thread may not use a tool, or null if it may. `take` keeps Blender for the thread, unless another has it. */
+export function blenderRefusal(tool: string, take: () => boolean): string | null {
+  if (!tool.startsWith(PREFIX) || take()) return null
+  return 'Another thread is using Blender, and has it until it finishes. Do what you can without it, then ask the user to try again later.'
+}
+
+/** Blender's tools while it's open, or null. */
+export function blenderTools(open: boolean, folder: string): AppTools | null {
+  if (!open) return null
+  return {
+    // Safe mode refuses scripts that reach past Blender, such as to run programs. They can still import and export.
+    servers: { [SERVER]: { command: findUv(), args: SERVER_ARGS, env: { ...SERVER_ENV, BLENDER_MCP_SAFE_MODE: '1' } } },
+    reading: ['get_scene_info', 'look', 'search_assets'].map((name) => PREFIX + name),
+    about:
+      `Blender is open too. When asked for a 3D model, make it with the ${SERVER} tools. ` +
+      "The scene may hold the user's own work, so don't delete or change what you didn't make, unless asked to. " +
+      'Its scripts can import bpy, bmesh, mathutils and modules like math, but not os or anything else that reaches files or programs. ' +
+      `Export with full paths into ${JSON.stringify(folder)}, unless told otherwise.`,
+  }
 }
 
 /** Keeps a connection to Blender's add-on, and calls back when it opens or closes. */

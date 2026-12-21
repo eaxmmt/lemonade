@@ -16,6 +16,8 @@ async function read(...messages: object[]): Promise<string[][]> {
   await readTurn(stream(), {
     folder: '',
     getPlace: () => null,
+    isBlenderOpen: () => false,
+    takeBlender: () => true,
     message: '',
     images: [],
     sessionId: null,

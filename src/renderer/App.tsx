@@ -46,7 +46,7 @@ export function App() {
       }),
     [],
   )
-  useEffect(() => window.lemonade.onPlaces(async () => setState(await window.lemonade.getState())), [])
+  useEffect(() => window.lemonade.onApps(async () => setState(await window.lemonade.getState())), [])
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
   useEffect(() => window.lemonade.onOpenThread(select), [])

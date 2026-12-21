@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Answer, Approval, Change, Image, ModelSettings, Place } from '../shared.ts'
+import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
 import { refusal, robloxTools } from './roblox.ts'
 
@@ -11,6 +12,10 @@ export interface Turn extends ModelSettings {
   folder: string
   /** The thread's place, if it's open in Studio right now. */
   getPlace: () => Place | null
+  /** Whether agents can use Blender right now. */
+  isBlenderOpen: () => boolean
+  /** Keeps Blender for this thread until the turn ends. False if another thread has it. */
+  takeBlender: () => boolean
   /** May be empty if there are images. */
   message: string
   images: Image[]
@@ -56,7 +61,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   const { getSessionInfo, query } = await import('@anthropic-ai/claude-agent-sdk')
 
   const abortController = new AbortController()
-  const apps = [robloxTools(turn.getPlace())].filter((tools) => tools !== null)
+  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
   const messages = query({
     prompt: turn.images.length > 0 ? withImages(turn) : turn.message,
     options: {
@@ -75,7 +80,7 @@ export async function runTurn(turn: Turn): Promise<void> {
       settingsDelivery: 'initialize',
       canUseTool: askUser(turn),
       // Its questions need answers that Allow and Deny can't give, so Claude asks in its reply instead.
-      disallowedTools: ['AskUserQuestion'],
+      disallowedTools: ['AskUserQuestion', ...HIDDEN],
       includePartialMessages: true,
     },
   })
@@ -103,10 +108,10 @@ export async function runTurn(turn: Turn): Promise<void> {
 }
 
 /** Runs before every call, even ones that are always allowed or come from a subagent. */
-export function refuse(turn: Pick<Turn, 'getPlace'>): HookCallback {
+export function refuse(turn: Pick<Turn, 'getPlace' | 'takeBlender'>): HookCallback {
   return async (event) => {
     if (event.hook_event_name !== 'PreToolUse') return {}
-    const reason = refusal(event.tool_name, event.tool_input, turn.getPlace())
+    const reason = refusal(event.tool_name, event.tool_input, turn.getPlace()) ?? blenderRefusal(event.tool_name, turn.takeBlender)
     if (reason === null) return {}
     return {
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
@@ -166,7 +171,7 @@ export function permissionOptions(permissions: string[]) {
 /** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
 function covers(update: PermissionUpdate): string | null {
   if (update.type === 'addRules' && update.behavior === 'allow') {
-    return update.rules.map((rule) => [rule.toolName.replace(/^mcp__Roblox_Studio__/, "Studio's "), rule.ruleContent].filter(Boolean).join(': ')).join(', ')
+    return update.rules.map((rule) => [rule.toolName.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__blender__/, "Blender's "), rule.ruleContent].filter(Boolean).join(': ')).join(', ')
   }
   if (update.type === 'addDirectories') return `access to ${update.directories.join(', ')}`
   if (update.type === 'setMode' && update.mode === 'acceptEdits') return "all file changes in this thread's folders"
@@ -204,6 +209,7 @@ function describe(tool: string, input: Record<string, unknown>): string {
     return `${input['file_path']}\n\n${change(input)}`
   }
   if (tool.endsWith('__execute_luau')) return `${input['datamodel_type']}\n\n${input['code']}`
+  if (tool.endsWith('__execute_blender_code')) return String(input['code'])
   if (tool.endsWith('__multi_edit') && Array.isArray(input['edits'])) {
     return [[input['file_path'], input['className']].filter(Boolean).join(' '), ...input['edits'].map(change)].join('\n\n')
   }

@@ -23,7 +23,7 @@ test("a thread can only touch its own place, and can't open or close any", () =>
 
 test('the block follows the place when it is reopened during a turn', async () => {
   let place: Place | null = obby
-  const hook = refuse({ getPlace: () => place })
+  const hook = refuse({ getPlace: () => place, takeBlender: () => true })
   const decide = async (studio_id: string) => {
     const event = { hook_event_name: 'PreToolUse', tool_name: tool('multi_edit'), tool_input: { studio_id } }
     const result = await hook(event as HookInput, undefined, { signal: new AbortController().signal })

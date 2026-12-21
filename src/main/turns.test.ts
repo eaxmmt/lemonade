@@ -22,6 +22,7 @@ beforeEach(() => {
     (turn) => new Promise((finish, fail) => started.push({ turn, finish, fail })),
     (event) => events.push(event),
     () => places,
+    () => true,
   )
   db.createGroup('Obby', 'D:\\obby')
 })
@@ -95,6 +96,21 @@ test("a turn knows its own place's current Studio, and no other", () => {
   places = [{ placeId: null, name: 'obby', studioId: 'file' }, { ...places[1]!, studioId: 'reopened' }]
   assert.equal(local!()?.studioId, 'file')
   assert.equal(published!()?.studioId, 'reopened')
+})
+
+test('one thread has Blender at a time, until its turn ends', async () => {
+  const [one, two] = [newThread(), newThread()]
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
+  const [first, second] = started
+  assert.equal(first!.turn.takeBlender(), true)
+  assert.equal(first!.turn.takeBlender(), true)
+  assert.equal(second!.turn.takeBlender(), false)
+  first!.fail(new Error('Usage limit reached'))
+  await settle()
+  assert.equal(second!.turn.takeBlender(), true)
+  turns.sendMessage(one, 'Again', settings)
+  assert.equal(started[2]!.turn.takeBlender(), false)
 })
 
 test('a failed turn keeps the text it wrote, and the next message clears the error', async () => {
