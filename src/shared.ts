@@ -259,6 +259,15 @@ export interface State {
   updates: AgentUpdate[]
 }
 
+/** Instructions for one kind of work, which agents read when it fits. */
+export interface Skill {
+  name: string
+  /** When to use it. Empty if it doesn't say, and then agents only have its name to go by. */
+  description: string
+  /** Its SKILL.md. */
+  file: string
+}
+
 /** Whether Claude Code is installed and signed in. */
 export type ClaudeStatus = 'missing' | 'signedOut' | 'ready'
 
@@ -286,6 +295,10 @@ export interface Api {
   takeScreenshot(root: string): Promise<{ file: string; data: Uint8Array }>
   readScreenshot(root: string, file: string): Promise<Uint8Array>
   readNote(root: string, file: string): Promise<string>
+  /** The skills every thread can use, with the folder they're in. */
+  getSkills(): Promise<{ folder: string; skills: Skill[] }>
+  /** Starts a skill for the user to finish. Returns its file. */
+  createSkill(title: string, description: string): Promise<string>
   chooseFolder(): Promise<string | null>
   isFolder(folder: string): Promise<boolean>
   /** The branch checked out in a folder, if it's a Git checkout. */

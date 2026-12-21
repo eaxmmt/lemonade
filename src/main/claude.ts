@@ -5,6 +5,7 @@ import { blenderRefusal, blenderTools, HIDDEN } from './blender.ts'
 import { readChange } from './changes.ts'
 import { readInstructions } from './instructions.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
+import type { Skills } from './skills.ts'
 import { describeCall, describeThought, readOutput, type StepReport } from './steps.ts'
 
 /** One message to an agent, and what to do with what it says back. */
@@ -16,6 +17,8 @@ export interface Turn extends ModelSettings {
   isBlenderOpen: () => boolean
   /** Keeps Blender for this thread until the turn ends. False if another thread has it. */
   takeBlender: () => boolean
+  /** The user's skills. A thread doesn't know them, so they're added when its turn starts. */
+  skills?: Skills
   /** The agent is using Studio's tools. */
   onStudio: () => void
   /** May be empty if there are images. */
@@ -86,11 +89,11 @@ export async function runTurn(turn: Turn): Promise<void> {
       model: turn.model,
       effort: turn.effort,
       ...(turn.sessionId && { resume: turn.sessionId }),
-      ...contextOptions(turn.folder, apps),
+      ...contextOptions(turn.folder, [...apps, ...(turn.skills ? [turn.skills] : [])]),
       mcpServers: Object.assign({}, ...apps.map(({ servers }) => servers)),
       allowedTools: apps.flatMap(({ reading }) => reading),
       hooks: { PreToolUse: [{ hooks: [refuse(turn)] }], PostToolUse: [{ hooks: [reportChange(turn)] }] },
-      ...permissionOptions(turn.permissions, turn.access),
+      ...permissionOptions(turn.permissions, turn.access, turn.skills?.folder),
       // Keeps allowed commands off the command line, where other users of the PC could read them.
       settingsDelivery: 'initialize',
       canUseTool: askUser(turn),
@@ -184,9 +187,12 @@ export async function* inParts({ message, images, history }: Pick<Turn, 'message
   }
 }
 
-/** Sessions don't remember what was allowed, so each turn says it again. */
-export function permissionOptions(permissions: string[], access: Access) {
-  const allow: string[] = []
+/** Allows reading what's in a folder. Claude Code writes C:\obby as //c/obby in its rules. */
+const readRule = (folder: string) => `Read(${folder.replace(/^([a-z]):/i, (_, drive: string) => `//${drive.toLowerCase()}`).replaceAll('\\', '/').replace(/[()]/g, '\\$&')}/**)`
+
+/** Sessions don't remember what was allowed, so each turn says it again. `readable` is a folder that never asks to be read. */
+export function permissionOptions(permissions: string[], access: Access, readable?: string) {
+  const allow = readable ? [readRule(readable)] : []
   const additionalDirectories: string[] = []
   let permissionMode: 'default' | 'acceptEdits' = 'default'
   for (const update of permissions.map((permission) => JSON.parse(permission) as PermissionUpdate)) {

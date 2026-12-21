@@ -21,7 +21,7 @@ function thread(answer: Answer, { permissions = [] as string[], access = 'ask' a
   const saved: string[] = []
   const refused = new Map<string, string>()
   const reply = answerPermissions(
-    { folder: 'C:\\obby', access, getPlace: () => obby, takeBlender: () => true, onStudio: () => {}, permissions, onApproval: async (request) => (asked.push(request), answer), onPermission: (permission) => saved.push(permission) },
+    { folder: 'C:\\obby', access, skills: { folder: 'C:\\skills', about: '' }, getPlace: () => obby, takeBlender: () => true, onStudio: () => {}, permissions, onApproval: async (request) => (asked.push(request), answer), onPermission: (permission) => saved.push(permission) },
     [robloxTools(obby)!],
     refused,
     () => 'C:\\notes\\session',
@@ -48,6 +48,8 @@ test('commands and edits ask, except plain reads and what is always allowed', as
     assert.equal(next.asked.at(-1)?.always, null)
   }
   assert.equal(await next.use('read_file', { Path: 'C:\\Windows\\win.ini' }), false)
+  assert.equal(await next.use('read_file', { Path: 'C:\\skills\\a\\SKILL.md' }), true)
+  assert.equal(await next.use('write_file', { Path: 'C:\\skills\\a\\SKILL.md', Content: '' }), false)
   assert.equal(await next.use('something_new'), false)
 })
 

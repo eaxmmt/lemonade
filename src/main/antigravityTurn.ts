@@ -124,7 +124,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
       mcpServers: gate.servers,
       _meta: {
         antigravity: {
-          systemPrompt: { append: [LINKS, QUESTIONS, ...apps.map(({ about }) => about), readGlobalInstructions() ?? []].flat().join('\n\n') },
+          systemPrompt: { append: [LINKS, QUESTIONS, ...apps.map(({ about }) => about), turn.skills?.about ?? [], readGlobalInstructions() ?? []].flat().join('\n\n') },
           eagerMcpServers: gate.servers.map(({ name }) => name),
         },
       },
@@ -318,7 +318,7 @@ function reportCall({ onChange }: Pick<Turn, 'onChange'>, tool: string, input: u
 
 /** Antigravity asks before each action. This allows or refuses it, or asks the user. `getNotes` is where it keeps the session's notes. */
 export function answerPermissions(
-  turn: Pick<Turn, 'folder' | 'access' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>,
+  turn: Pick<Turn, 'folder' | 'access' | 'skills' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>,
   apps: Pick<AppTools, 'servers' | 'reading'>[],
   refused: Map<string, string>,
   getNotes: () => string,
@@ -369,11 +369,11 @@ export function answerPermissions(
     if (name === 'run_command' && typeof command === 'string') {
       // The model picks where it runs, which may be outside the thread's folder.
       const cwd = typeof Cwd === 'string' && Cwd ? path.resolve(turn.folder, toPath(Cwd)) : turn.folder
-      if (isReadingScript(command, cwd, turn.folder)) return true
+      if (isReadingScript(command, cwd, turn.folder, turn.skills?.folder)) return true
       return ask(`Antigravity wants to run a command in ${cwd}`, command, signal, 'exactly this command', { command, cwd })
     }
     if (name === 'read_file' && file !== undefined) {
-      if (isInside(turn.folder, file) || isInside(getNotes(), file)) return true
+      if ([turn.folder, getNotes(), turn.skills?.folder].some((folder) => folder && isInside(folder, file))) return true
       return ask('Antigravity wants to read a file outside the project', file, signal, 'reading this file', { read: file })
     }
     if ((name === 'write_file' || name === 'edit_file') && file !== undefined) {

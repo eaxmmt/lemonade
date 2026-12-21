@@ -19,15 +19,15 @@ const WORDS = /(?:'[^']*'|"[^"]*"|[^\s,|'"])+/g
 
 /**
  * Whether a command that Codex wants to run in `cwd` only reads files in a thread's folder, so it needn't ask. Codex has its own idea of
- * that, but calls it a guess. This would rather ask too often.
+ * that, but calls it a guess. This would rather ask too often. `other` is one more folder it may read, but not run in.
  */
-export function isReading(command: string, cwd: string, folder: string): boolean {
+export function isReading(command: string, cwd: string, folder: string, other?: string): boolean {
   const script = readScript(command)
-  return script !== null && isReadingScript(script, cwd, folder)
+  return script !== null && isReadingScript(script, cwd, folder, other)
 }
 
 /** The same for what PowerShell itself is given. */
-export function isReadingScript(script: string, cwd: string, folder: string): boolean {
+export function isReadingScript(script: string, cwd: string, folder: string, other?: string): boolean {
   if (!PLAIN.test(script) || !path.isAbsolute(cwd) || !isInside(folder, cwd)) return false
   const bare = script.replace(/['"]/g, '')
   // Other computers, and drives that aren't disks, such as env: with its keys.
@@ -35,7 +35,7 @@ export function isReadingScript(script: string, cwd: string, folder: string): bo
   const isRipgrep = /(^|[ |])rg /i.test(bare)
   // ripgrep can run other programs, and follow links out of the folder.
   if (isRipgrep && (/--(pre|hostname|search-zip|follow)|(^| )-\w*z/i.test(bare) || /(^| )-\w*L/.test(bare))) return false
-  if (!script.match(WORDS)?.every((word) => staysInside(word, isRipgrep, cwd, folder))) return false
+  if (!script.match(WORDS)?.every((word) => [folder, other].some((folder) => folder && staysInside(word, isRipgrep, cwd, folder)))) return false
   return script.split('|').every((part) => READERS.has(part.trim().split(' ')[0]!.toLowerCase()))
 }
 

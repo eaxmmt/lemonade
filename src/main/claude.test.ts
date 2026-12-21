@@ -189,6 +189,7 @@ test('always allow stays in the thread, and carries over to its next turns', asy
     additionalDirectories: [],
     settings: { permissions: { allow: ['Bash(node -e "f\\(1\\)" *)', 'mcp__Roblox_Studio__run'] } },
   })
+  assert.deepEqual(permissionOptions([], 'ask', 'C:\\Users\\me (2)\\skills').settings.permissions.allow, ['Read(//c/Users/me \\(2\\)/skills/**)'])
   assert.equal(permissionOptions([], 'ask').permissionMode, 'default')
 })
 

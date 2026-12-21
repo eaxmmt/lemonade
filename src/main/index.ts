@@ -4,6 +4,9 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isBigNews, type Api, type BrowserAgent, type State, type TurnEvent, type UsageReport } from '../shared.ts'
 import iconFile from '../../resources/icon.png?asset'
+import blenderModels from '../../resources/skills/blender-models.md?raw'
+import robloxBuilding from '../../resources/skills/roblox-building.md?raw'
+import robloxScripts from '../../resources/skills/roblox-scripts.md?raw'
 import { createAccounts } from './accounts.ts'
 import { AGENT_NAMES } from './agents.ts'
 import { createBlenderSetup, watchBlender } from './blender.ts'
@@ -16,6 +19,7 @@ import { openFile } from './files.ts'
 import { getBranch } from './git.ts'
 import { isFolder } from './paths.ts'
 import { createInstaller, createSetup } from './setup.ts'
+import { createSkills } from './skills.ts'
 import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
@@ -192,10 +196,15 @@ function start(): void {
     return threads.some(({ id, cli }) => cli === agent && id in working)
   }, onApps)
   app.on('will-quit', updater.stop)
+  const skills = createSkills(path.join(app.getPath('userData'), 'skills'), {
+    'blender-models': blenderModels,
+    'roblox-building': robloxBuilding,
+    'roblox-scripts': robloxScripts,
+  })
   async function run(turn: Turn): Promise<void> {
     await updater.whenReady(turn.cli, turn.stop)
     if (turn.stop.aborted) return
-    return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli](turn)
+    return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli]({ ...turn, skills: skills.describeSkills() })
   }
   const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.isOpen)
   const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.isOpen(), updates: updater.getUpdates() })
@@ -218,6 +227,8 @@ function start(): void {
   const calls: Calls = {
     ...createVault(path.join(app.getPath('userData'), 'vault-path'), () => chooseFolder(app.getPath('home')), captureScreen),
     getState,
+    getSkills: skills.getSkills,
+    createSkill: skills.createSkill,
     chooseFolder: () => chooseFolder(root),
     isFolder,
     getBranch,

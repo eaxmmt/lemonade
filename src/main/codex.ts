@@ -127,7 +127,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       ],
       // Not the thread's instructions, which stay as they were when it's resumed. Studio's ID doesn't.
       additionalContext: {
-        lemonade: { kind: 'application', value: [LINKS, ...apps.map(({ about }) => about)].join('\n\n') },
+        lemonade: { kind: 'application', value: [LINKS, ...apps.map(({ about }) => about), turn.skills?.about ?? []].flat().join('\n\n') },
         ...(instructions && { project: { kind: 'application', value: instructions } }),
       },
     })
@@ -265,7 +265,7 @@ interface ToolCall {
 }
 
 /** Codex asks before each command, edit and tool call. This refuses, allows, has `review` decide or asks the user. */
-export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[], review: (call: ToolCall) => Promise<boolean>) {
+export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'skills' | 'getPlace' | 'takeBlender' | 'onStudio' | 'permissions' | 'onApproval' | 'onPermission'>, reading: string[], review: (call: ToolCall) => Promise<boolean>) {
   /** Codex forgets what was allowed when it ends, so Lemonade keeps it. */
   const allowed = new Set(turn.permissions)
 
@@ -286,7 +286,7 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'getPlace'
   function mayRun({ kind, command, cwd, reason, additionalPermissions, networkApprovalContext }: any, signal: AbortSignal): Promise<boolean> | boolean {
     // Anything but a plain command, such as typing into one that's running.
     const plain = kind === 'command' && Boolean(command) && !additionalPermissions && !networkApprovalContext
-    if (plain && isReading(command, cwd ?? '', turn.folder)) return true
+    if (plain && isReading(command, cwd ?? '', turn.folder, turn.skills?.folder)) return true
     const script = command && (readScript(command) ?? command)
     const call = plain ? { name: 'exec_command', input: { cmd: script, workdir: cwd } } : undefined
     const detail = [script, reason, !plain && JSON.stringify({ kind, additionalPermissions, networkApprovalContext }, null, 2)]

@@ -39,6 +39,13 @@ test('reading outside the folder asks', () => {
   for (const script of scripts) assert.equal(run(script), false, script)
 })
 
+test('one more folder can be read, but nothing around it', () => {
+  const run = (script: string, cwd = 'C:\\obby') => isReading(`${SHELL} -Command '${script}'`, cwd, 'C:\\obby', 'C:\\me\\skills')
+  for (const script of [String.raw`Get-Content C:\me\skills\a\SKILL.md`, 'cat "C:/me/skills/a/SKILL.md", b.lua', 'rg -n hi C:/me/skills']) assert(run(script), script)
+  for (const script of ['cat C:/me/a.txt', 'cat C:/me/skills/../a.txt', 'cat C:/me/skills2/a.txt', 'Set-Content C:/me/skills/a.md x']) assert.equal(run(script), false, script)
+  assert.equal(run('ls', 'C:\\me\\skills'), false)
+})
+
 test('other shells ask, even with the same name', () => {
   for (const shell of [String.raw`"C:\\obby\\powershell.exe"`, 'powershell.exe', 'cmd.exe', String.raw`"D:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"`]) {
     assert.equal(read(`${shell} -Command 'ls'`), false, shell)
