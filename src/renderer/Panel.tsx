@@ -126,8 +126,12 @@ function Tabs({ label, tab, onPick }: { label: string; tab: Tab; onPick: (tab: T
 function SplitHandle({ share, onResize }: { share: number; onResize: (share: number) => void }) {
   function onPointerMove({ currentTarget: handle, pointerId, clientY }: PointerEvent<HTMLDivElement>): void {
     if (!handle.hasPointerCapture(pointerId)) return
-    const [upper, lower] = [...handle.parentElement!.querySelectorAll('.panel-body')].map((body) => body.getBoundingClientRect())
-    onResize((clientY - upper!.top) / (upper!.height + lower!.height))
+    const bodies = [...handle.parentElement!.querySelectorAll('.panel-body')]
+    const [upper, lower] = bodies.map((body) => body.getBoundingClientRect())
+    // Only what's left after each half's padding is shared.
+    const { paddingTop, paddingBottom } = getComputedStyle(bodies[0]!)
+    const padding = parseFloat(paddingTop) + parseFloat(paddingBottom)
+    onResize((clientY - upper!.top - padding) / (upper!.height + lower!.height - 2 * padding))
   }
 
   function onKeyDown(event: KeyboardEvent): void {
