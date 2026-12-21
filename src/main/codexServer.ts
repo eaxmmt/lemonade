@@ -1,10 +1,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { startAgent } from './agents.ts'
-import { stop } from './processes.ts'
-
-/** How long Codex gets to save its session once it's told to end. */
-const END_TIME = 5000
+import { endInput, stop } from './processes.ts'
 
 interface Options {
   cwd: string
@@ -109,12 +106,10 @@ export function openCodex({ cwd, onNotice, onRequest }: Options, start: (cwd: st
     },
     /** Rejects when Codex ends, and never resolves. */
     failed,
-    /** Lets Codex end by itself, or ends it if it doesn't. */
+    /** Lets Codex save its session and end by itself, or ends it if it doesn't. */
     close(): void {
       end(new Error('Codex was closed.'))
-      child.stdin!.end()
-      const timer = setTimeout(() => stop(child), END_TIME)
-      child.once('close', () => clearTimeout(timer))
+      endInput(child)
     },
     /** Ends Codex now, failing whatever still waits with an error. */
     stop: stopNow,

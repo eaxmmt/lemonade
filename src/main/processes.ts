@@ -26,8 +26,19 @@ export function isProgramRunning(name: string): Promise<boolean> {
 /** Ends a process and everything it started. */
 export function stop(child: ChildProcess): void {
   if (child.pid === undefined || child.exitCode !== null) return
-  spawnSync(systemProgram('taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
+  spawnSync(systemProgram('taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, timeout: 5000 })
 }
+
+/** Lets a process end by itself once it gets no more input, or ends it if it doesn't. */
+export function endInput(child: ChildProcess, time = 5000): void {
+  child.stdin!.end()
+  if (child.exitCode !== null) return
+  const timer = setTimeout(() => stop(child), time)
+  child.once('exit', () => clearTimeout(timer))
+}
+
+/** How long to wait for the rest of the output. What a process started can keep that open after it's gone. */
+const REST_TIME = 2000
 
 interface Finished {
   code: number | null
@@ -44,19 +55,28 @@ export function finish(child: ChildProcess, time?: number): Promise<Finished> {
   child.stdout?.setEncoding('utf8').on('data', (chunk: string) => (output += chunk))
   child.stderr?.setEncoding('utf8').on('data', (chunk: string) => (errors += chunk))
   let late = false
-  const stopLate = () => {
-    late = true
-    stop(child)
-  }
-  const timer = time === undefined ? undefined : setTimeout(stopLate, time)
+  let rest: NodeJS.Timeout | undefined
   return new Promise((resolve, reject) => {
+    const settle = () => {
+      clearTimeout(timer)
+      clearTimeout(rest)
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+      resolve({ code: child.exitCode, output, errors: errors.trim(), late })
+    }
+    const settleSoon = () => (rest ??= setTimeout(settle, REST_TIME))
+    const stopLate = () => {
+      late = true
+      stop(child)
+      settleSoon()
+    }
+    const timer = time === undefined ? undefined : setTimeout(stopLate, time)
     child.on('error', (error) => {
       clearTimeout(timer)
+      clearTimeout(rest)
       reject(error)
     })
-    child.on('close', (code) => {
-      clearTimeout(timer)
-      resolve({ code, output, errors: errors.trim(), late })
-    })
+    child.on('exit', settleSoon)
+    child.on('close', settle)
   })
 }

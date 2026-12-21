@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { OpenPlaces, Place } from '../shared.ts'
-import { isProgramRunning, systemProgram } from './processes.ts'
+import { endInput, isProgramRunning, systemProgram } from './processes.ts'
 
 /** Starts Studio's own MCP server. */
 export const SERVER_FILE = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox', 'mcp.bat')
@@ -124,7 +124,7 @@ function connect(child: ChildProcess, time: number) {
         waiting = undefined
       }
     },
-    close: () => child.stdin!.end(),
+    close: () => endInput(child),
   }
 }
 

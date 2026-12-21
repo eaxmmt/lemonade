@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { test } from 'node:test'
+import { endInput, finish, stop } from './processes.ts'
+
+const node = (script: string) => spawn(process.execPath, ['-e', script])
+
+test('a process that ends says how', async () => {
+  const { code, output, errors, late } = await finish(node("console.log('out'); console.error('err'); process.exitCode = 3"), 20_000)
+  assert.deepEqual([code, output, errors, late], [3, 'out\n', 'err', false])
+})
+
+test("it's over once a process ends, even if one it started keeps its output open", async (t) => {
+  const child = node(`
+    const { pid } = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] })
+    process.stdout.write(String(pid), () => process.exit())`)
+  const { code, output, late } = await finish(child, 20_000)
+  t.after(() => process.kill(Number(output)))
+  assert.deepEqual([code, late], [0, false])
+})
+
+test('one that takes too long is stopped', async () => {
+  const { late } = await finish(node('setTimeout(() => {}, 30000)'), 200)
+  assert.equal(late, true)
+})
+
+test('one that ignores the end of its input is stopped', async (t) => {
+  const child = node("setTimeout(() => {}, 30000); console.log('ready')")
+  t.after(() => stop(child))
+  await once(child.stdout, 'data')
+  endInput(child, 100)
+  await once(child, 'exit')
+})
