@@ -62,7 +62,7 @@ export function openDb(file: string, defaultRoot: string) {
   return {
     close: () => sql.close(),
 
-    getState: (): State => ({
+    getState: (): Omit<State, 'working'> => ({
       groups: groups(),
       threads: sql.prepare('SELECT * FROM threads ORDER BY rowid DESC').all() as unknown as Thread[],
     }),

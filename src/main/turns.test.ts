@@ -170,3 +170,16 @@ test('a working thread has to be stopped before it can be settled', async () => 
   turns.setSettled(id, true)
   assert.notEqual(db.getState().threads[0]?.settledAt, null)
 })
+
+test('the state says which threads are working and since when', async () => {
+  const [one, two] = [newThread(), newThread()]
+  assert.deepEqual(turns.getState().working, {})
+  turns.sendMessage(one, 'One', settings)
+  turns.sendMessage(two, 'Two', settings)
+  assert.deepEqual(Object.keys(turns.getState().working).sort(), [one, two].sort())
+  assert.equal(typeof turns.getState().working[one], 'number')
+  started[0]!.finish()
+  started[1]!.fail(new Error('No'))
+  await settle()
+  assert.deepEqual(turns.getState().working, {})
+})

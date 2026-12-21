@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Answer, Approval, Conversation, ModelSettings, TurnEvent } from '../shared.ts'
+import type { Answer, Approval, Conversation, ModelSettings, State, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import type { Db } from './db.ts'
 
@@ -7,6 +7,8 @@ import type { Db } from './db.ts'
 export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, notify: (event: TurnEvent) => void) {
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
+  /** When each working thread's turn started. */
+  const started = new Map<string, number>()
   /** Why each thread's last turn failed. */
   const errors = new Map<string, string>()
   /** Stops each working thread's turn. */
@@ -66,12 +68,16 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       if (draft) saveReply(threadId, draft)
       stops.delete(threadId)
       drafts.delete(threadId)
+      started.delete(threadId)
       approvals.delete(threadId)
       notify({ threadId })
     }
   }
 
   return {
+    /** Replaces the database's own, which doesn't know what's working. */
+    getState: (): State => ({ ...db.getState(), working: Object.fromEntries(started) }),
+
     getConversation: (threadId: string): Conversation => ({
       messages: db.getMessages(threadId),
       draft: drafts.get(threadId) ?? null,
@@ -107,6 +113,7 @@ export function createTurns(db: Db, runTurn: (turn: Turn) => Promise<void>, noti
       db.addMessage(threadId, 'user', message)
       if (thread.settledAt !== null) db.setSettled(threadId, false)
       errors.delete(threadId)
+      started.set(threadId, Date.now())
       setDraft(threadId, '')
       notify({ threadId })
       const permissions = db.getPermissions(threadId)

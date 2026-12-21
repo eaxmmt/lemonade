@@ -66,6 +66,8 @@ export interface TurnEvent {
 export interface State {
   groups: Group[]
   threads: Thread[]
+  /** When each working thread's turn started, by thread ID. */
+  working: Record<string, number>
 }
 
 /** Whether Claude Code is installed and signed in. */
