@@ -63,13 +63,16 @@ export function App() {
     setInSettings(false)
   }
 
-  /** Starts a thread in a group, which may have to be added first, and shows it. */
-  async function startThread(getGroupId: () => string | Promise<string>): Promise<boolean> {
+  /** Makes a thread, and shows it. */
+  async function open(create: () => Promise<string>): Promise<boolean> {
     let id = ''
-    const created = await run(async () => (id = await window.lemonade.createThread(await getGroupId())))
+    const created = await run(async () => (id = await create()))
     if (created) select(id)
     return created
   }
+
+  /** Starts a thread in a group, which may have to be added first. */
+  const startThread = (getGroupId: () => string | Promise<string>) => open(async () => window.lemonade.createThread(await getGroupId()))
 
   function toggleSettings(): void {
     setInSettings(!inSettings)
@@ -113,6 +116,16 @@ export function App() {
               {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
             </>
           )}
+          {thread && thread.sessionId !== null && (
+            <button
+              className="icon-button"
+              title="Hand off to a new thread, which knows what was said here"
+              aria-label="Hand off to a new thread"
+              onClick={() => void open(() => window.lemonade.handOff(thread.id))}
+            >
+              <Icon name="handOff" />
+            </button>
+          )}
           {!inSettings && (
             <button
               className="icon-button"
@@ -141,7 +154,7 @@ export function App() {
           />
         )}
         {thread && group && (
-          <Conversation key={thread.id} thread={thread} group={group} run={run} onFailed={checkClaude} />
+          <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} run={run} onFailed={checkClaude} />
         )}
         {state && !inSettings && !thread && (
           <p className="empty">

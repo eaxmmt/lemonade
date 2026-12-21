@@ -28,16 +28,14 @@ const unsentImages = new Map<string, Attachment[]>()
 export function Composer({ thread, folder, working, onSend, onStop, onAccess }: Props) {
   const threadId = thread.id
   const notes = useSyncExternalStore(subscribeNotes, () => notesFor(threadId))
-  const only = thread.sessionId === null ? null : thread.cli
   const [text, setText] = useState(unsent.get(threadId) ?? '')
   const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
   const filePicker = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
-  const [picked, setChoice] = useState(() => loadChoice(only))
-  // The thread may have been tied to its provider after another was picked.
-  const choice = only === null || picked.model.provider === only ? picked : loadChoice(only)
+  const [choice, setChoice] = useState(() => loadChoice(thread.sessionId === null ? null : thread.cli))
   const [branch, setBranch] = useState<string | null>(null)
   const provider = PROVIDERS[choice.model.provider]
+  const takesOver = thread.sessionId !== null && choice.model.provider !== thread.cli
 
   const ready = !working && !sending && (text.trim() !== '' || images.length > 0 || notes.length > 0)
 
@@ -135,7 +133,7 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
           autoFocus
           rows={1}
           aria-label="Message"
-          placeholder={`Message ${provider}`}
+          placeholder={takesOver ? `Message ${provider}, which takes over from ${PROVIDERS[thread.cli]} with this conversation` : `Message ${provider}`}
           value={text}
           readOnly={sending}
           onChange={(event) => change(event.target.value)}
@@ -166,7 +164,7 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
             <Icon name="attach" />
           </button>
           <span className="composer-gap" />
-          <ModelPicker choice={choice} only={only} onChange={choose} />
+          <ModelPicker choice={choice} onChange={choose} />
           <button
             type="button"
             className="icon-button"

@@ -13,6 +13,8 @@ import { Steps } from './Steps.tsx'
 interface Props {
   thread: Thread
   group: Group
+  /** The thread it was handed off from. */
+  continues: Thread | undefined
   run: (change: () => Promise<unknown>) => Promise<boolean>
   /** The last turn failed, perhaps because Claude is signed out. */
   onFailed: () => Promise<unknown>
@@ -25,7 +27,7 @@ function withStep(steps: Step[], step: Step): Step[] {
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ thread, group, run, onFailed }: Props) {
+export function Conversation({ thread, group, continues, run, onFailed }: Props) {
   const threadId = thread.id
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
@@ -93,7 +95,15 @@ export function Conversation({ thread, group, run, onFailed }: Props) {
     <div className={`chat${isNew ? ' new' : ''}`}>
       {isNew && (
         <h2>
-          What should we build in <strong>{group.name}</strong>?
+          {continues ? (
+            <>
+              What's next after <strong>{continues.title}</strong>?
+            </>
+          ) : (
+            <>
+              What should we build in <strong>{group.name}</strong>?
+            </>
+          )}
         </h2>
       )}
       <div

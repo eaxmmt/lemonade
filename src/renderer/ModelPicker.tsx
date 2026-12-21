@@ -14,13 +14,11 @@ import {
 
 interface Props {
   choice: Choice
-  /** The only provider the thread can use, or null for any. */
-  only: Provider | null
   onChange: (choice: Choice) => void
 }
 
 /** The composer's model button, and the menu it opens. */
-export function ModelPicker({ choice, only, onChange }: Props) {
+export function ModelPicker({ choice, onChange }: Props) {
   const menu = useRef<HTMLDivElement>(null)
   const searchBox = useRef<HTMLInputElement>(null)
   const [tab, setTab] = useState<Provider | 'starred'>(choice.model.provider)
@@ -28,7 +26,7 @@ export function ModelPicker({ choice, only, onChange }: Props) {
   const [showOlder, setShowOlder] = useState(false)
   const [starred, setStarred] = useState(loadStarred)
 
-  const found = listModels(tab, search, starred, only)
+  const found = listModels(tab, search, starred)
   const all = showOlder || tab === 'starred' || search.trim() !== ''
   const models = all ? found : found.filter((model) => !model.older || model.id === choice.model.id)
 
@@ -92,7 +90,7 @@ export function ModelPicker({ choice, only, onChange }: Props) {
           >
             <Icon name="star" />
           </button>
-          {(only ? [only] : (Object.keys(PROVIDERS) as Provider[])).map((provider) => (
+          {(Object.keys(PROVIDERS) as Provider[]).map((provider) => (
             <button
               key={provider}
               type="button"

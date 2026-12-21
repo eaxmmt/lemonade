@@ -62,7 +62,7 @@ function read(key: string): unknown {
   }
 }
 
-/** The model picked last, which new composers start with. A thread that's tied to a provider starts with one of its own. */
+/** The model picked last, which new composers start with. A thread that has started keeps to its provider until another is picked. */
 export function loadChoice(only: Provider | null): Choice {
   const saved = read(CHOICE_KEY) as { model?: string; effort?: string } | null
   const models = MODELS.filter((model) => only === null || model.provider === only)
@@ -85,10 +85,9 @@ export function saveStarred(ids: string[]): void {
   localStorage.setItem(STARRED_KEY, JSON.stringify(ids))
 }
 
-/** Models matching a search look in every provider, unless there's `only` one. Otherwise it's one tab's models. */
-export function listModels(tab: Provider | 'starred', search: string, starred: string[], only: Provider | null): Model[] {
-  const models = MODELS.filter((model) => only === null || model.provider === only)
+/** Models matching a search look in every provider. Otherwise it's one tab's models. */
+export function listModels(tab: Provider | 'starred', search: string, starred: string[]): Model[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length > 0) return models.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
-  return models.filter((model) => (tab === 'starred' ? starred.includes(model.id) : model.provider === tab))
+  if (words.length > 0) return MODELS.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+  return MODELS.filter((model) => (tab === 'starred' ? starred.includes(model.id) : model.provider === tab))
 }
