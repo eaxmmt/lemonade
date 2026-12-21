@@ -7,10 +7,12 @@ interface Props {
   threadId: string
   group: Group
   run: (change: () => Promise<unknown>) => Promise<boolean>
+  /** The last turn failed, perhaps because Claude is signed out. */
+  onFailed: () => Promise<unknown>
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ threadId, group, run }: Props) {
+export function Conversation({ threadId, group, run, onFailed }: Props) {
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
   /** Follow new text, unless the user has scrolled up to read. */
@@ -35,6 +37,11 @@ export function Conversation({ threadId, group, run }: Props) {
       stop()
     }
   }, [threadId, run])
+
+  const failed = Boolean(conversation?.error)
+  useEffect(() => {
+    if (failed) void run(onFailed)
+  }, [failed, run, onFailed])
 
   useLayoutEffect(() => {
     if (atBottom.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { State } from '../shared.ts'
+import type { ClaudeStatus, State } from '../shared.ts'
+import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { Icon } from './icons.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -9,6 +10,7 @@ const SELECTED_KEY = 'selectedThread'
 export function App() {
   const [state, setState] = useState<State>()
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(SELECTED_KEY))
+  const [claude, setClaude] = useState<ClaudeStatus>()
   const [error, setError] = useState<string>()
 
   /** Runs one change, then shows what was saved. Resolves to false if it failed. */
@@ -24,7 +26,14 @@ export function App() {
     }
   }, [])
 
+  const checkClaude = useCallback(async (): Promise<ClaudeStatus> => {
+    const status = await window.lemonade.getClaudeStatus()
+    setClaude(status)
+    return status
+  }, [])
+
   useEffect(() => void run(), [run])
+  useEffect(() => void run(checkClaude), [run, checkClaude])
 
   function select(id: string): void {
     localStorage.setItem(SELECTED_KEY, id)
@@ -60,7 +69,10 @@ export function App() {
             {error}
           </p>
         )}
-        {thread && group && <Conversation key={thread.id} threadId={thread.id} group={group} run={run} />}
+        {claude && claude !== 'ready' && <ClaudeSetup status={claude} run={run} check={checkClaude} />}
+        {thread && group && (
+          <Conversation key={thread.id} threadId={thread.id} group={group} run={run} onFailed={checkClaude} />
+        )}
         {state && !thread && (
           <p className="empty">
             {state.groups.length === 0

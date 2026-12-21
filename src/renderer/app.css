@@ -115,6 +115,11 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .approval p.muted { margin-bottom: 10px; }
 .approval span.muted { margin-right: auto; }
 
+.setup { width: calc(100% - 48px); max-width: 760px; margin: 16px auto; padding: 12px 12px 10px 16px; flex: none; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-hover); }
+.setup p:first-child { font-weight: 500; }
+.setup input { width: 100%; height: 30px; margin-top: 10px; padding: 0 8px; border: 1px solid var(--border-hover); border-radius: 6px; user-select: text; }
+.setup .form-actions { margin-top: 10px; }
+
 .composer { width: calc(100% - 48px); max-width: 760px; margin: 0 auto 12px; flex: none; }
 .composer-box { padding: 14px 10px 8px 16px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .composer-box:focus-within { box-shadow: inset 0 0 0 1px var(--border-hover); }
