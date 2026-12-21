@@ -11,6 +11,8 @@ interface Props {
 
 /** A pill for each place that's open in Studio, and one for Blender. Clicking a place without a group adds it. */
 export function OpenPlaces({ open: { places, unseen }, blenderOpen, groups, run }: Props) {
+  const count = (place: Place) => places.filter((other) => !other.placeId && !place.placeId && other.name.toLowerCase() === place.name.toLowerCase()).length
+  const clash = places.find((place) => count(place) > 1)
   if (places.length === 0 && !unseen && !blenderOpen) return null
   return (
     <div className="places" role="group" aria-label="Open apps">
@@ -20,8 +22,14 @@ export function OpenPlaces({ open: { places, unseen }, blenderOpen, groups, run 
           <p className="muted">Open one, or in Studio turn on Assistant → … → Manage MCP Servers → Enable Studio as MCP server.</p>
         </details>
       )}
+      {clash && (
+        <details>
+          <summary>More than one {clash.name} is open</summary>
+          <p className="muted">Threads can't tell local files with the same name apart. Close the ones you don't mean, or rename a file.</p>
+        </details>
+      )}
       {places.map((place) => {
-        const key = place.placeId ?? `file:${place.name}`
+        const key = place.placeId ?? place.studioId
         if (!groups.some((group) => isFor(group, place))) return <NewPlace key={key} place={place} run={run} />
         return (
           <span key={key} title={`${place.name} is open in Studio`}>

@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { isFor, type Answer, type Approval, type Conversation, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
+import { isFor, type Answer, type Approval, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import { AGENT_NAMES } from './agents.ts'
 import type { Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 
 const TITLE_LENGTH = 60
+
+const REOPENED =
+  "It has the same name as the one used before, but in a new Studio window. If it's a different file, deny this, and the agent goes on without Studio."
 
 /** A title for a thread that starts with this message, cut after a whole word. */
 export function titleFrom(message: string): string {
@@ -34,6 +37,8 @@ export function createTurns(
   /** What each working thread is waiting for the user to answer. */
   const approvals = new Map<string, (Approval & { answer: (answer: Answer) => void })[]>()
 
+  /** The Studio window each group last used, by the group's ID. */
+  const windows = new Map<string, string>()
   /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
   let blenderUser: string | undefined
 
@@ -78,13 +83,27 @@ export function createTurns(
 
   async function work(
     threadId: string,
-    turn: Pick<Turn, 'folder' | 'getPlace' | 'message' | 'images' | 'sessionId' | 'cost' | 'permissions' | keyof ModelSettings>,
+    group: Group,
+    turn: Pick<Turn, 'message' | 'images' | 'sessionId' | 'cost' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
     stops.set(threadId, stop)
     try {
+      const open = getPlaces().filter((place) => isFor(group, place))
+      const last = windows.get(group.id)
+      let window = open.find(({ studioId }) => studioId === last) ?? (open.length === 1 ? open[0] : undefined)
+      // Local files only have a name to go by, so this could be another file.
+      if (window?.placeId === null && last !== undefined && window.studioId !== last) {
+        const request = { title: `Use the ${window.name} that's open in Studio now?`, detail: REOPENED, always: null }
+        if ((await ask(threadId, request, stop.signal)) !== 'allow') window = undefined
+        if (stop.signal.aborted) return
+      }
+      if (window) windows.set(group.id, window.studioId)
       await runTurn({
         ...turn,
+        folder: group.folder,
+        // A local file's window can't change during a turn.
+        getPlace: () => getPlaces().find((place) => isFor(group, place) && (place.placeId !== null || place.studioId === window?.studioId)) ?? null,
         stop: stop.signal,
         isBlenderOpen,
         takeBlender: () => (blenderUser ??= threadId) === threadId,
@@ -175,9 +194,7 @@ export function createTurns(
       setDraft(threadId, '')
       notify({ threadId })
       const permissions = db.getPermissions(threadId)
-      const turn = work(threadId, {
-        folder: group.folder,
-        getPlace: () => getPlaces().find((place) => isFor(group, place)) ?? null,
+      const turn = work(threadId, group, {
         message,
         images,
         sessionId: thread.sessionId,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import type { ModelSettings, Place, TurnEvent } from '../shared.ts'
+import type { Answer, ModelSettings, Place, TurnEvent } from '../shared.ts'
 import type { Turn } from './claude.ts'
 import { openDb, type Db } from './db.ts'
 import { createTurns, titleFrom } from './turns.ts'
@@ -126,17 +126,55 @@ test("a turn knows its own place's current Studio, and no other", () => {
   db.createGroup('Tycoon', null, '7')
   const [obby, tycoon] = db.getState().groups
   places = [
+    { placeId: null, name: 'obby', studioId: 'file' },
     { placeId: '8', name: 'Tycoon', studioId: 'other' },
     { placeId: '7', name: 'Renamed online', studioId: 'first' },
   ]
   turns.sendMessage(db.createThread(obby!.id), 'Hello', settings)
   turns.sendMessage(db.createThread(tycoon!.id), 'Hello', settings)
   const [local, published] = started.map(({ turn }) => turn.getPlace)
-  assert.equal(local!(), null)
-  assert.equal(published!()?.studioId, 'first')
-  places = [{ placeId: null, name: 'obby', studioId: 'file' }, { ...places[1]!, studioId: 'reopened' }]
   assert.equal(local!()?.studioId, 'file')
+  assert.equal(published!()?.studioId, 'first')
+  places = [{ placeId: null, name: 'Obby', studioId: 'another' }, { ...places[2]!, studioId: 'reopened' }]
+  // It has the same name, but could be another file.
+  assert.equal(local!(), null)
   assert.equal(published!()?.studioId, 'reopened')
+})
+
+test('a local file in a new Studio window is only used once the user says so', async () => {
+  const id = newThread()
+  const window = (studioId: string): Place => ({ placeId: null, name: 'Obby', studioId })
+  const send = async (answer?: Answer) => {
+    turns.sendMessage(id, 'Hello', settings)
+    const [approval] = turns.getConversation(id).approvals
+    assert.equal(approval !== undefined, answer !== undefined)
+    if (answer) turns.answerApproval(id, approval!.id, answer)
+    await settle()
+    const { turn, finish } = started.at(-1)!
+    const used = turn.getPlace()?.studioId
+    finish()
+    await settle()
+    return used
+  }
+  // Nothing says which of two is meant.
+  places = [window('a'), window('b')]
+  assert.equal(await send(), undefined)
+  places = [window('a')]
+  assert.equal(await send(), 'a')
+  places = [window('b'), window('a')]
+  assert.equal(await send(), 'a')
+  places = [window('b')]
+  assert.equal(await send('deny'), undefined)
+  assert.equal(await send('allow'), 'b')
+  assert.equal(await send(), 'b')
+
+  places = [window('c')]
+  const before = started.length
+  turns.sendMessage(id, 'Hello', settings)
+  turns.stopTurn(id)
+  await settle()
+  assert.equal(started.length, before)
+  assert.equal(turns.getConversation(id).draft, null)
 })
 
 test('one thread has Blender at a time, until its turn ends', async () => {

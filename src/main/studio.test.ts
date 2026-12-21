@@ -13,11 +13,13 @@ test('reads published places and local files from what Studio says', () => {
       published,
       { id: 'c', name: 'Test Obby.rbxlx', file: 'Test Obby.rbxlx' },
       { id: 'd', name: null, file: 'Lobby.rbxl' },
+      { id: 'f', name: 'Lobby.rbxlx', file: 'Lobby.rbxlx' },
       { id: 'e', name: null, placeId: 1001 },
     ]),
   )
   assert.deepEqual(places, [
     { placeId: null, name: 'Lobby', studioId: 'd' },
+    { placeId: null, name: 'Lobby', studioId: 'f' },
     { placeId: '97732181471990', name: 'Roll for Games', studioId: 'a' },
     { placeId: null, name: 'Test Obby', studioId: 'c' },
   ])

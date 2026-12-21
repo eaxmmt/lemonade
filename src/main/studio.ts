@@ -135,14 +135,14 @@ export function parsePlaces(result: unknown): Place[] {
   const { studios } = JSON.parse(content[0]!.text) as {
     studios: { id: string; name: string | null; placeId?: number; file?: string }[]
   }
-  // Studio lists them in any order, and the same place can be open twice.
+  // Studio lists them in any order, and the same place can be open twice. Two local files with one name may not be the same.
   studios.sort((a, b) => a.id.localeCompare(b.id))
   const places = new Map<string, Place>()
   for (const { id: studioId, name, placeId, file } of studios) {
     const id = placeId ? String(placeId) : null
     const title = id ? name?.replace(/ \(placeId: \d+\)$/, '') : (file ?? name)?.replace(/\.rbxlx?$/i, '')
     // Studio takes a moment to name a place it just opened.
-    const key = id ?? `file:${title?.toLowerCase()}`
+    const key = id ?? studioId
     if (title && !places.has(key)) places.set(key, { placeId: id, name: title, studioId })
   }
   return [...places.values()].sort((a, b) => a.name.localeCompare(b.name))
