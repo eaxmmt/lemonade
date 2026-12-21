@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import type { Group, State, Thread } from '../shared.ts'
+import { useAgentData } from './agentData.ts'
 import { Changes } from './Changes.tsx'
 import { OpenPlaces } from './OpenPlaces.tsx'
 import { ResizeHandle } from './ResizeHandle.tsx'
 import { Usage } from './Usage.tsx'
+import { showCost } from './usageData.ts'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
@@ -41,7 +43,7 @@ export function Panel({ state, thread, group, run }: Props) {
         </div>
       </header>
       <div className="panel-body">
-        {tab === 'usage' && <Usage thread={thread} working={Object.keys(state.working).join()} />}
+        {tab === 'usage' && <PanelUsage thread={thread} working={Object.keys(state.working).join()} />}
         {tab === 'changes' &&
           (thread && group ? (
             <Changes key={thread.id} threadId={thread.id} group={group} run={run} />
@@ -51,5 +53,21 @@ export function Panel({ state, thread, group, run }: Props) {
       </div>
       <OpenPlaces open={state.open} blenderOpen={state.blenderOpen} groups={state.groups} run={run} />
     </aside>
+  )
+}
+
+/** Changes to `working` mean a thread started or stopped, so more was used. */
+function PanelUsage({ thread, working }: { thread: Thread | undefined; working: string }) {
+  const data = useAgentData(working)
+  return (
+    <>
+      {thread?.cost != null && (
+        <p className="muted">
+          This thread: {thread.context !== null && `context ${thread.context}% full, `}
+          {showCost(thread.cost)} at API prices
+        </p>
+      )}
+      <Usage data={data} />
+    </>
   )
 }

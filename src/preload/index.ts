@@ -19,8 +19,6 @@ const api: Api = {
   answerApproval: (threadId, approvalId, answer) =>
     ipcRenderer.invoke('answerApproval', threadId, approvalId, answer),
   getClaude: () => ipcRenderer.invoke('getClaude'),
-  getLimits: () => ipcRenderer.invoke('getLimits'),
-  getHistory: () => ipcRenderer.invoke('getHistory'),
   getAgents: () => ipcRenderer.invoke('getAgents'),
   getAgentDetails: (agent) => ipcRenderer.invoke('getAgentDetails', agent),
   signInAgent: (agent) => ipcRenderer.invoke('signInAgent', agent),

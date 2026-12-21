@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ClaudeAccount, ClaudeStatus, State } from '../shared.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
+import { describeError } from './errors.ts'
 import { Icon } from './icons.tsx'
 import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
@@ -26,7 +27,7 @@ export function App() {
       setError(undefined)
       return true
     } catch (cause) {
-      setError(String(cause).replace(/^(.*Error invoking remote method '\w+': )?(Error: )?/, ''))
+      setError(describeError(cause))
       return false
     }
   }, [])
@@ -68,12 +69,14 @@ export function App() {
     setPanelOpen(!panelOpen)
   }
 
+  // Settings needs the room, and has the usage too.
+  const showPanel = panelOpen && !inSettings
   const shownId = inSettings ? null : selectedId
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
   return (
-    <div className={`app${panelOpen ? ' panel-open' : ''}`}>
+    <div className={`app${showPanel ? ' panel-open' : ''}`}>
       {state && (
         <Sidebar
           state={state}
@@ -95,29 +98,31 @@ export function App() {
               </span>
             </>
           )}
-          <button
-            className="icon-button"
-            title={panelOpen ? 'Hide panel' : 'Show panel'}
-            aria-label="Panel"
-            aria-pressed={panelOpen}
-            onClick={togglePanel}
-          >
-            <Icon name="panel" />
-          </button>
+          {!inSettings && (
+            <button
+              className="icon-button"
+              title={panelOpen ? 'Hide panel' : 'Show panel'}
+              aria-label="Panel"
+              aria-pressed={panelOpen}
+              onClick={togglePanel}
+            >
+              <Icon name="panel" />
+            </button>
+          )}
         </header>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        {claude && claude.status !== 'ready' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
+        {claude && claude.status !== 'ready' && !inSettings && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
         {inSettings && state && (
           <Settings
-            claude={claude}
-            working={Object.keys(state.working).length > 0}
+            working={Object.keys(state.working).join()}
             blenderOpen={state.blenderOpen}
             run={run}
-            onSignedOut={checkClaude}
+            checkClaude={checkClaude}
+            onClose={toggleSettings}
           />
         )}
         {thread && group && (
@@ -131,7 +136,7 @@ export function App() {
           </p>
         )}
       </main>
-      {state && panelOpen && <Panel state={state} thread={thread} group={group} run={run} />}
+      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} />}
     </div>
   )
 }

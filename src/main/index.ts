@@ -10,13 +10,11 @@ import { openDb } from './db.ts'
 import { getAgentDetails } from './details.ts'
 import { openFile } from './files.ts'
 import { getBranch } from './git.ts'
-import { createHistory } from './history.ts'
 import { createInstaller, createSetup } from './setup.ts'
 import { watchPlaces } from './studio.ts'
 import { createTheme, windowColors } from './theme.ts'
 import { createTurns } from './turns.ts'
 import createReportWorker from './report.worker.ts?nodeWorker'
-import { getLimits } from './usage.ts'
 
 let win: BrowserWindow | undefined
 // Windows removes the icon if this is garbage collected.
@@ -141,8 +139,6 @@ function start(): void {
     ...blenderSetup,
     ...createTheme(path.join(app.getPath('userData'), 'theme'), () => win),
     getState,
-    getLimits,
-    getHistory: createHistory(),
     getAgentDetails,
     getUsage,
     signOut,

@@ -1,211 +1,263 @@
-import { useEffect, useState } from 'react'
-import { TOKEN_KINDS, type ByKind, type History, type Limit, type Thread } from '../shared.ts'
-import { HourChart } from './HourChart.tsx'
-import { Icon, ProviderIcon } from './icons.tsx'
+import { useState } from 'react'
+import type { Agent, UsageReport, UsageRow } from '../shared.ts'
+import type { AgentData } from './agentData.ts'
+import { AgentIcon } from './icons.tsx'
+import { Limits } from './Limits.tsx'
+import { Segmented } from './Segmented.tsx'
+import {
+  AGENT_IDS,
+  AGENTS,
+  amount,
+  DAYS,
+  inRange,
+  KINDS,
+  show,
+  showCost,
+  showDay,
+  showShare,
+  showTokens,
+  sum,
+  total,
+  type Metric,
+  type Range,
+} from './usageData.ts'
+import { UsageChart } from './UsageChart.tsx'
 
-const REFRESH = 5 * 60_000
-const HOUR = 60 * 60_000
-
-interface Loaded {
-  /** Null if no plan limits apply, and undefined if Claude Code didn't say. */
-  limits?: Limit[] | null
-  history?: History
-}
-
-/** Kept while another tab is open, so coming back doesn't start empty. */
-let last: Loaded | undefined
-
-interface Props {
-  /** The one that's shown. */
-  thread: Thread | undefined
-  /** Changes when a thread starts or stops working. */
-  working: string
-}
-
-export function Usage({ thread, working }: Props) {
-  const [loaded, setLoaded] = useState(last)
-
-  useEffect(() => {
-    let closed = false
-    async function load(): Promise<void> {
-      const [limits, history] = await Promise.allSettled([window.lemonade.getLimits(), window.lemonade.getHistory()])
-      last = {
-        ...(limits.status === 'fulfilled' && { limits: limits.value }),
-        ...(history.status === 'fulfilled' && { history: history.value }),
-      }
-      if (!closed) setLoaded(last)
-    }
-    void load()
-    const timer = setInterval(() => !document.hidden && void load(), REFRESH)
-    return () => {
-      closed = true
-      clearInterval(timer)
-    }
-  }, [working])
-
+/** What's left of each plan, and everything the agents did on this PC. */
+export function Usage({ data: { statuses, details, statusError, report, reportError, days } }: { data: AgentData }) {
+  const agents = statuses ? statuses.filter(({ state }) => state !== 'missing').map(({ agent }) => agent) : statusError ? [] : AGENT_IDS
   return (
     <div className="usage">
-      {loaded ? (
-        <>
-          <Limits limits={loaded.limits} thread={thread} />
-          {loaded.history ? <LastDay history={loaded.history} /> : <p className="muted">Claude Code's logs couldn't be read.</p>}
-        </>
-      ) : (
-        <p className="muted">Loading…</p>
-      )}
-    </div>
-  )
-}
-
-function Limits({ limits, thread }: { limits: Limit[] | null | undefined; thread: Thread | undefined }) {
-  return (
-    <>
-      <h3>
-        <ProviderIcon provider="claude" /> Claude
-      </h3>
-      {limits === undefined && <p className="muted">Claude Code didn't say how much of your plan is used.</p>}
-      {limits === null && <p className="muted">No plan limits apply to this sign-in.</p>}
-      {limits?.map((limit) => <LimitCard key={limit.name} limit={limit} />)}
-      {thread?.cost != null && (
-        <p className="muted">
-          This thread: {thread.context !== null && `context ${thread.context}% full, `}
-          {dollars(thread.cost)} at API prices
-        </p>
-      )}
-    </>
-  )
-}
-
-/** What's left of a limit, with a line where it would be if it were used evenly until the reset. */
-function LimitCard({ limit: { name, percent, resetsAt, hours } }: { limit: Limit }) {
-  const left = Math.max(0, 100 - percent)
-  const time = resetsAt === null ? null : Math.max(0, resetsAt - Date.now())
-  const even = time === null ? null : Math.min(100, (time / (hours * HOUR)) * 100)
-  const fast = even !== null && left < even
-  const pace = fast ? 'Being used faster than it refills' : 'Lasts until the reset at this pace'
-  return (
-    <div className="limit">
-      <div>
-        <p>{name}</p>
-        <p className="left">
-          <strong>{Math.round(left)}%</strong> left
-          {even !== null && (
-            <span role="img" aria-label={pace} title={pace}>
-              <Icon name={fast ? 'up' : 'down'} />
-            </span>
-          )}
-        </p>
-      </div>
-      <div className="meter" role="meter" aria-label={`${name} left`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={left}>
-        <div style={{ width: `${left}%` }} />
-        {even !== null && <i style={{ left: `${even}%` }} />}
-        {time !== null && resetsAt !== null && (
-          <span title={`Resets ${new Date(resetsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`}>
-            <Icon name="reset" /> {duration(time)}
-          </span>
-        )}
-      </div>
-    </div>
-  )
-}
-
-const KIND_NAMES: ByKind extends Record<infer Kind, number> ? Record<Kind, string> : never = {
-  input: 'Input',
-  cacheRead: 'Cache read',
-  cacheWrite: 'Cache write',
-  thinking: 'Thinking',
-  output: 'Other output',
-}
-
-const sum = (amounts: ByKind | null) => (amounts ? TOKEN_KINDS.reduce((total, kind) => total + amounts[kind], 0) : 0)
-
-function LastDay({ history: { sessions, models, hours, saved } }: { history: History }) {
-  const tokens = models.reduce((total, model) => total + sum(model.tokens), 0)
-  const cost = models.reduce((total, model) => total + sum(model.cost), 0)
-  const kinds = TOKEN_KINDS.map((kind) => ({
-    kind,
-    amount: models.reduce((total, model) => total + model.tokens[kind], 0),
-  })).filter(({ amount }) => amount > 0)
-
-  return (
-    <>
-      <h3>
-        Last 24 hours
-        <span className="muted">
-          {sessions} {sessions === 1 ? 'session' : 'sessions'} on this PC
-        </span>
-      </h3>
-      <dl>
-        <Stat name="Tokens" value={count(tokens)} />
-        <Stat name="Cost at API prices" value={dollars(cost)} />
-        <Stat name="Saved by caching" value={dollars(saved)} />
-      </dl>
-      {tokens > 0 && (
-        <>
-          <HourChart hours={hours} show={count} showCost={dollars} />
-          <div className="kinds" aria-hidden="true">
-            {kinds.map(({ kind, amount }) => (
-              <i key={kind} className={kind} style={{ flexGrow: amount / tokens }} />
-            ))}
+      <section aria-labelledby="limits-title">
+        <div>
+          <h2 id="limits-title">Limits</h2>
+          <p className="quiet">What's left of each plan. The line marks where an even pace would leave you.</p>
+        </div>
+        {statusError && <p className="failure">The agents couldn't be checked. {statusError}</p>}
+        {statuses && agents.length === 0 && <p className="quiet">No agents found on this PC.</p>}
+        {agents.map((agent) => (
+          <div key={agent} className="agent-limits">
+            <h3>
+              <AgentIcon agent={agent} /> {AGENTS[agent].name}
+            </h3>
+            <Limits agent={agent} state={statuses ? details[agent] : {}} />
           </div>
-          <ul className="legend">
-            {kinds.map(({ kind, amount }) => (
-              <li key={kind}>
-                <i className={kind} /> {KIND_NAMES[kind]} <span>{count(amount)}</span>
-              </li>
-            ))}
+        ))}
+      </section>
+      <section aria-labelledby="history-title">
+        <div>
+          <h2 id="history-title">History</h2>
+          <p className="quiet">
+            Everything these agents did on this PC, in Lemonade and elsewhere. Cost is what it would be at API prices, not what your plan
+            charges.
+          </p>
+        </div>
+        {reportError ? (
+          <p className="failure" role="alert">
+            Usage couldn't be read. {reportError}
+          </p>
+        ) : !report ? (
+          <div className="skeleton tall" role="status" aria-label="Reading usage" />
+        ) : report.rows.length === 0 ? (
+          <p className="quiet">No usage in the last {DAYS} days.</p>
+        ) : (
+          <History report={report} days={days} />
+        )}
+      </section>
+    </div>
+  )
+}
+
+function History({ report, days }: { report: UsageReport; days: Date[] }) {
+  const [metric, setMetric] = useState<Metric>('tokens')
+  const [range, setRange] = useState<Range>(30)
+  const [group, setGroup] = useState<'model' | 'day'>('model')
+  const { rows, sessions } = inRange(report, range)
+  const first = DAYS - range
+  const all = sum(rows, (row) => amount(row, metric))
+  const other = metric === 'cost' ? 'tokens' : 'cost'
+  const agents = AGENT_IDS.filter((agent) => report.rows.some((row) => row.agent === agent))
+  const stats = {
+    Tokens: showTokens(sum(rows, (row) => total(row.tokens))),
+    'Cached input': showTokens(sum(rows, (row) => row.tokens.cacheRead)),
+    'New input': showTokens(sum(rows, (row) => row.tokens.input + row.tokens.cacheWrite)),
+    Output: showTokens(sum(rows, (row) => row.tokens.output)),
+    'Saved by caching': showCost(sum(rows, (row) => row.saved)),
+  }
+  const series = agents.map((agent) => {
+    const values = Array<number>(range).fill(0)
+    for (const row of rows) if (row.agent === agent) values[row.day - first]! += amount(row, metric)
+    return { agent, values }
+  })
+
+  return (
+    <>
+      <div className="choices">
+        <Segmented
+          label="Range"
+          value={range}
+          onChange={setRange}
+          options={[
+            [7, '7 days'],
+            [30, '30 days'],
+            [90, '90 days'],
+          ]}
+        />
+        <Segmented
+          label="Measure"
+          value={metric}
+          onChange={setMetric}
+          options={[
+            ['tokens', 'Tokens'],
+            ['cost', 'Cost'],
+          ]}
+        />
+      </div>
+      <div className="overview">
+        <div>
+          <p className="total">{show(all, metric)}</p>
+          <p className="quiet">
+            {sessions.length.toLocaleString()} sessions{metric === 'cost' && ' · API estimate'}
+          </p>
+          <ul className="agent-totals">
+            {agents.map((agent) => {
+              const own = rows.filter((row) => row.agent === agent)
+              const value = sum(own, (row) => amount(row, metric))
+              return (
+                <li key={agent}>
+                  <p>
+                    <i className="dash" style={{ background: AGENTS[agent].color }} />
+                    <AgentIcon agent={agent} />
+                    <span>{AGENTS[agent].name}</span>
+                    <span>{show(value, metric)}</span>
+                  </p>
+                  <p className="quiet small">
+                    {showShare(value, all)} · {show(sum(own, (row) => amount(row, other)), other)} ·{' '}
+                    {sessions.filter((session) => session.agent === agent).length} sessions
+                  </p>
+                </li>
+              )
+            })}
           </ul>
-          <table>
-            <thead>
-              <tr>
-                <th>Model</th>
-                <th>Tokens</th>
-                <th>Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {models
-                .toSorted((a, b) => sum(b.tokens) - sum(a.tokens))
-                .map((model) => (
-                  <tr key={model.model}>
-                    <td className="truncate" title={model.model}>
-                      {model.model.replace('claude-', '')}
-                    </td>
-                    <td>{count(sum(model.tokens))}</td>
-                    <td>{model.cost ? dollars(sum(model.cost)) : '?'}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </>
-      )}
-      {models.some((model) => model.cost === null) && (
-        <p className="muted">Lemonade doesn't know the price of models marked "?", so the cost leaves them out.</p>
-      )}
+        </div>
+        <div>
+          <h3>Daily {metric}</h3>
+          <UsageChart days={days.slice(first)} series={series} metric={metric} />
+        </div>
+      </div>
+      <Stats stats={stats} />
+      <ByKind rows={rows} metric={metric} />
+      <div>
+        <div className="breakdown-title">
+          <h3>Breakdown</h3>
+          <Segmented
+            label="Group by"
+            value={group}
+            onChange={setGroup}
+            options={[
+              ['model', 'Model'],
+              ['day', 'Day'],
+            ]}
+          />
+        </div>
+        <Breakdown rows={rows} metric={metric} group={group} days={days} />
+      </div>
     </>
   )
 }
 
-function Stat({ name, value }: { name: string; value: string }) {
+export function Stats({ stats }: { stats: Record<string, string> }) {
+  return (
+    <dl className="stats">
+      {Object.entries(stats).map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ByKind({ rows, metric }: { rows: UsageRow[]; metric: Metric }) {
+  const kinds = KINDS.map((kind) => ({ ...kind, value: sum(rows, (row) => row[metric][kind.id]) }))
+  const all = sum(kinds, ({ value }) => value)
   return (
     <div>
-      <dt>{name}</dt>
-      <dd>{value}</dd>
+      <h3>{metric === 'cost' ? 'Cost' : 'Tokens'} by type</h3>
+      <div className="kinds" aria-hidden="true">
+        {kinds.map(({ id, name, color, value }) => (
+          <i key={id} title={`${name}: ${show(value, metric)}`} style={{ flexGrow: value / (all || 1), background: color }} />
+        ))}
+      </div>
+      <ul className="legend">
+        {kinds.map(({ id, name, color, value }) => (
+          <li key={id}>
+            <i style={{ background: color }} />
+            <span className="quiet">{name}</span>
+            <strong>{show(value, metric)}</strong>
+            <span className="quiet">{showShare(value, all)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 })
-const count = (tokens: number) => compact.format(tokens)
-
-function dollars(amount: number): string {
-  return amount > 0 && amount < 0.01 ? '<$0.01' : `$${amount.toFixed(2)}`
+interface Line {
+  key: string
+  name: string
+  /** Undefined for a day, which can have more than one. */
+  agent?: Agent
+  tokens: number
+  cost: number
+  priced: boolean
 }
 
-/** Such as "6d 18h", "1h 35m" or "4m". */
-function duration(time: number): string {
-  const minutes = Math.ceil(time / 60_000)
-  const hours = Math.floor(minutes / 60)
-  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`
-  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`
+function Breakdown({ rows, metric, group, days }: { rows: UsageRow[]; metric: Metric; group: 'model' | 'day'; days: Date[] }) {
+  const byDay = group === 'day'
+  const lines = new Map<string, Line>()
+  for (const row of rows) {
+    const key = byDay ? String(row.day) : `${row.agent}/${row.model}`
+    let line = lines.get(key)
+    if (!line) {
+      line = { key, name: byDay ? showDay(days[row.day]!) : row.model, tokens: 0, cost: 0, priced: false, ...(!byDay && { agent: row.agent }) }
+      lines.set(key, line)
+    }
+    line.tokens += total(row.tokens)
+    line.cost += total(row.cost)
+    line.priced ||= row.priced
+  }
+  const sorted = [...lines.values()].sort((a, b) => (byDay ? Number(b.key) - Number(a.key) : b[metric] - a[metric]))
+  const all = sum(sorted, (line) => line[metric])
+  const most = Math.max(...sorted.map((line) => line[metric]))
+
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>{byDay ? 'Day' : 'Model'}</th>
+          <th>Cost</th>
+          <th>Share</th>
+          <th>Tokens</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((line) => (
+          <tr key={line.key}>
+            <td>
+              <span title={line.name}>
+                {line.agent && <AgentIcon agent={line.agent} />}
+                <span className="truncate">{line.name}</span>
+              </span>
+              <i style={{ width: `${(line[metric] / (most || 1)) * 60}%`, ...(line.agent && { background: AGENTS[line.agent].color }) }} />
+            </td>
+            <td>{line.priced ? showCost(line.cost) : <span className="quiet">No price</span>}</td>
+            <td>{showShare(line[metric], all)}</td>
+            <td>{showTokens(line.tokens)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
 }
