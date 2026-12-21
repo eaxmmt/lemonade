@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import path from 'node:path'
 import type { BlenderStatus } from '../shared.ts'
@@ -127,6 +127,21 @@ const ENABLE = `import addon_utils, bpy
 if addon_utils.enable("blender_mcp", default_set=True) is None: raise RuntimeError("The add-on didn't load.")
 bpy.ops.wm.save_userpref()`
 
+/** Blender runs this when it starts. Otherwise the add-on would look online for a newer version, and offer one that Lemonade hasn't pinned. */
+const STARTUP = `# Made by Lemonade, which picks the version of the MCP for Blender add-on.
+import os
+
+os.environ["BLENDERMCP_NO_UPDATE_CHECK"] = "1"
+
+
+def register():
+    pass
+
+
+def unregister():
+    pass
+`
+
 /** Puts the add-on in Blender and turns it on. From then on it starts with Blender. */
 export function createBlenderSetup() {
   let running: ChildProcess | undefined
@@ -135,6 +150,7 @@ export function createBlenderSetup() {
   // Blender looks here first too.
   const settingsOf = (version: string) => process.env['BLENDER_USER_RESOURCES'] ?? path.join(allSettings, version)
   const addonsOf = (version: string) => path.join(settingsOf(version), 'scripts', 'addons')
+  const startupOf = (version: string) => path.join(settingsOf(version), 'scripts', 'startup', 'lemonade_startup.py')
 
   async function runProgram(file: string, args: string[], time: number, failure: string): Promise<void> {
     running = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: limitedEnv(SERVER_ENV) })
@@ -151,7 +167,8 @@ export function createBlenderSetup() {
     getBlender(): BlenderStatus {
       const blender = findBlender()
       if (!blender) return 'missing'
-      return existsSync(path.join(addonsOf(blender.version), 'blender_mcp.py')) ? 'ready' : 'notSetUp'
+      const files = [path.join(addonsOf(blender.version), 'blender_mcp.py'), startupOf(blender.version)]
+      return files.every((file) => existsSync(file)) ? 'ready' : 'notSetUp'
     },
 
     async setUpBlender(): Promise<void> {
@@ -167,6 +184,9 @@ export function createBlenderSetup() {
         }
         const addons = addonsOf(blender.version)
         await runProgram(findUv(), [...SERVER_ARGS, 'install-addon', '--addons-dir', addons], DOWNLOAD_TIME, "The Blender add-on couldn't be installed.")
+        const startup = startupOf(blender.version)
+        mkdirSync(path.dirname(startup), { recursive: true })
+        writeFileSync(startup, STARTUP)
         const args = ['--background', '--python-exit-code', '1', '--python-expr', ENABLE]
         await runProgram(blender.file, args, ENABLE_TIME, "Blender couldn't turn on the add-on.")
       } finally {
