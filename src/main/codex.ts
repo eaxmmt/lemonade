@@ -10,6 +10,7 @@ import { price } from './prices.ts'
 import { systemProgram } from './processes.ts'
 import { isReading, readScript } from './reading.ts'
 import { refusal, ROBLOX_SERVER, robloxTools } from './roblox.ts'
+import { describeCall, describeThought, readOutput, shortPath, type StepReport } from './steps.ts'
 
 const STOP_TIME = 5000
 
@@ -33,6 +34,10 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     if (method === 'item/completed') for (const change of readItem(item)) if (change.lines.length > 0) turn.onChange(change)
     // The rest is only about this thread. Subagents have their own.
     if (!threadId || params?.threadId !== threadId) return
+    if ((method === 'item/started' || method === 'item/completed') && item?.id) {
+      const step = describeItem(item, method === 'item/completed', turn.folder)
+      if (step) turn.onStep(item.id, step)
+    }
     if (method === 'turn/started') {
       turnId = params.turn.id
       if (turn.stop.aborted) interrupt()
@@ -111,6 +116,8 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       threadId,
       model: turn.model,
       effort: turn.effort,
+      // Without this, Codex says nothing about what it thinks.
+      summary: 'auto',
       input: [
         ...turn.images.map(({ type, data }) => ({ type: 'image', url: `data:${type};base64,${Buffer.from(data).toString('base64')}` })),
         ...(turn.message ? [{ type: 'text', text: turn.message, text_elements: [] }] : []),
@@ -140,10 +147,53 @@ function readItem(item: any) {
   if (item.type === 'fileChange') return (item.changes as Patch[]).map(readPatch)
   if (item.type !== 'mcpToolCall' || item.result?.isError) return []
   try {
-    return [readChange(toolName(item.server, item.tool), typeof item.arguments === 'string' ? JSON.parse(item.arguments) : item.arguments, item.result)].filter((change) => change !== null)
+    return [readChange(toolName(item.server, item.tool), readArguments(item.arguments), item.result)].filter((change) => change !== null)
   } catch {
     // The tool took something Lemonade doesn't know. Only its diff is missing.
     return []
+  }
+}
+
+/** One of Codex's items as a step, or null if it isn't one, as with messages. */
+export function describeItem(item: any, ended: boolean, folder: string): StepReport | null {
+  const state = !ended ? 'running' : item.status === 'failed' || item.status === 'declined' ? 'failed' : 'done'
+  if (item.type === 'reasoning') {
+    const text = (item.summary?.length ? item.summary : (item.content ?? [])).join('\n\n')
+    return ended && text.trim() ? describeThought(text) : null
+  }
+  if (item.type === 'commandExecution') {
+    const script = readScript(item.command) ?? item.command
+    // Codex's own guess at what the command is for, which is good enough to name it.
+    const actions: any[] = item.commandActions ?? []
+    const all = (...types: string[]) => actions.length > 0 && actions.every(({ type }) => types.includes(type))
+    const about = all('read')
+      ? { kind: 'read' as const, subject: actions.map(({ path, name }) => (path ? shortPath(folder, path) : name)).join(', ') }
+      : all('search') && actions.every(({ query }) => query)
+        ? { kind: 'search' as const, subject: actions.map(({ query }) => query).join(', ') }
+        : { kind: 'command' as const, subject: script }
+    const code = ended && item.exitCode ? `Exit code ${item.exitCode}` : ''
+    return { ...about, state, detail: script, output: [item.aggregatedOutput?.trimEnd(), code].filter(Boolean).join('\n') }
+  }
+  if (item.type === 'fileChange') {
+    const changes = (item.changes as Patch[]).map(readPatch)
+    return { kind: 'edit', subject: changes.map(({ file }) => shortPath(folder, file)).join(', '), state, detail: changes.map(({ file, lines }) => [file, '', ...lines].join('\n')).join('\n\n') }
+  }
+  if (item.type === 'mcpToolCall') {
+    const about = describeCall(toolName(item.server, item.tool), readArguments(item.arguments), folder)
+    return { ...about, state: ended && item.result?.isError ? 'failed' : state, output: readOutput(item.result?.content) ?? item.error?.message }
+  }
+  if (item.type === 'webSearch') return { kind: 'web', subject: item.query || 'the web', state }
+  if (item.type === 'collabAgentToolCall') return { kind: 'agent', subject: item.prompt || item.tool, state, detail: item.prompt }
+  if (item.type === 'dynamicToolCall') return { kind: 'tool', subject: item.tool, state, detail: JSON.stringify(item.arguments, null, 2) }
+  return null
+}
+
+/** Codex sends a tool's input as text at times. */
+function readArguments(input: unknown): Record<string, unknown> {
+  try {
+    return Object(typeof input === 'string' ? JSON.parse(input) : input)
+  } catch {
+    return {}
   }
 }
 

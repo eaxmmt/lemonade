@@ -236,6 +236,33 @@ test('a turn streams, reports its edits and usage, and leaves out subagents', as
   assert.deepEqual(calls['thread/resume'].config.projects, distrust(folder).projects)
 })
 
+test('thoughts, commands and tools are steps, and messages and subagents are not', async () => {
+  const command = { type: 'commandExecution', id: 'c', command: powershell('node -e "process.exit(3)"'), status: 'inProgress', commandActions: [{ type: 'unknown' }] }
+  const read = { type: 'commandExecution', id: 'r', command: powershell('cat src/a.lua'), status: 'completed', exitCode: 0, aggregatedOutput: 'print(1)\n', commandActions: [{ type: 'read', name: 'a.lua', path: `${folder}\\src\\a.lua` }] }
+  const { said, calls } = await play([
+    begun,
+    ['item/started', { item: { type: 'reasoning', id: 't', summary: [] } }],
+    ['item/completed', { item: { type: 'reasoning', id: 't', summary: ['**Planning**\n\nFirst'] } }],
+    ['item/started', { item: command }],
+    ['item/completed', { item: { ...command, status: 'failed', exitCode: 3 } }],
+    ['item/completed', { item: read }],
+    ['item/completed', { item: { ...read, id: 'other' }, threadId: 'subagent' }],
+    ['item/completed', { item: { type: 'mcpToolCall', id: 'm', server: 'Roblox_Studio', tool: 'script_read', status: 'completed', arguments: '{"studio_id":"a"}', result: { isError: true, content: [{ type: 'text', text: 'Closed' }] } } }],
+    ['item/completed', { item: { type: 'fileChange', id: 'e', status: 'completed', changes: [{ path: `${folder}\\b.lua`, kind: { type: 'add' }, diff: 'x\n' }] } }],
+    ['item/completed', { item: { type: 'agentMessage', id: 'a', text: 'Done' } }],
+    done,
+  ])
+  assert.deepEqual(said.steps.map(([id, { kind, subject, state, output }]) => [id, kind, subject, state, output || null]), [
+    ['t', 'thinking', 'Planning', 'done', null],
+    ['c', 'command', 'node -e "process.exit(3)"', 'running', null],
+    ['c', 'command', 'node -e "process.exit(3)"', 'failed', 'Exit code 3'],
+    ['r', 'read', 'src\\a.lua', 'done', 'print(1)'],
+    ['m', 'tool', "Studio's script_read", 'failed', 'Closed'],
+    ['e', 'edit', 'b.lua', 'done', null],
+  ])
+  assert.equal(calls['turn/start'].summary, 'auto')
+})
+
 test('Codex records completed Studio edits and skips failed calls', async () => {
   const args = { file_path: 'game.Jump', edits: [{ old_string: 'before', new_string: 'after' }] }
   const item = { type: 'mcpToolCall', status: 'completed', server: 'Roblox_Studio', tool: 'multi_edit', arguments: args }
