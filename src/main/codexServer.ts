@@ -58,14 +58,28 @@ export function openCodex({ cwd, onNotice, onRequest }: Options, start: (cwd: st
     }
   }
 
+  const stopNow = (error: Error): void => {
+    end(error)
+    stop(child)
+  }
+
+  function notice(method: string, params: any): void {
+    if (method === 'serverRequest/resolved') asked.get(params?.requestId)?.abort()
+    try {
+      onNotice?.(method, params)
+    } catch (error) {
+      // Nothing else would catch it here. Going on could lose what Codex said.
+      stopNow(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+
   createInterface(child.stdout!).on('line', (line) => {
+    // More can arrive after the turn is over, when nothing is left to take it.
+    if (ended) return
     const { id, method, params, result, error } = parse(line)
     if (method !== undefined) {
       if (id !== undefined) void answer(id, method, params)
-      else {
-        if (method === 'serverRequest/resolved') asked.get(params?.requestId)?.abort()
-        onNotice?.(method, params)
-      }
+      else notice(method, params)
       return
     }
     const request = waiting.get(id)
@@ -97,15 +111,13 @@ export function openCodex({ cwd, onNotice, onRequest }: Options, start: (cwd: st
     failed,
     /** Lets Codex end by itself, or ends it if it doesn't. */
     close(): void {
+      end(new Error('Codex was closed.'))
       child.stdin!.end()
       const timer = setTimeout(() => stop(child), END_TIME)
       child.once('close', () => clearTimeout(timer))
     },
-    /** Ends Codex now, failing whatever still waits with this error. */
-    stop(error: Error): void {
-      end(error)
-      stop(child)
-    },
+    /** Ends Codex now, failing whatever still waits with an error. */
+    stop: stopNow,
   }
 }
 

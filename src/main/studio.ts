@@ -98,7 +98,7 @@ function connect(child: ChildProcess, time: number) {
   createInterface({ input: child.stdout! }).on('line', (line) => {
     let reply: { id?: number; result?: unknown }
     try {
-      reply = JSON.parse(line)
+      reply = JSON.parse(line) ?? {}
     } catch {
       return
     }

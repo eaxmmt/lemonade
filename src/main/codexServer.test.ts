@@ -55,6 +55,28 @@ test("Codex's own questions are answered, and dropped when they stop mattering",
   assert.equal(signals.at(-1)?.aborted, true)
 })
 
+test('nothing that arrives after the end is passed on', async () => {
+  for (const how of ['close', 'stop'] as const) {
+    const { say, start } = fakeCodex()
+    const heard: string[] = []
+    const codex = openCodex({ cwd: '.', onNotice: (method) => heard.push(method) }, start)
+    say({ method: 'early' })
+    await settle()
+    codex[how](new Error('Enough'))
+    say({ method: 'late' })
+    await settle()
+    assert.deepEqual(heard, ['early'], how)
+  }
+})
+
+test("a message that can't be handled ends Codex with the reason", async () => {
+  const { child, say, start } = fakeCodex()
+  const codex = openCodex({ cwd: '.', onNotice: (_method, { item }) => item.type }, start)
+  child.stdout.write('null\n5\nnot JSON\n')
+  say({ method: 'item/completed' })
+  await assert.rejects(codex.failed, /undefined/)
+})
+
 test('everything fails when Codex ends', async () => {
   const { child, start } = fakeCodex()
   const codex = openCodex({ cwd: '.' }, start)

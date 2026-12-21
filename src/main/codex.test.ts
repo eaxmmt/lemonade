@@ -172,6 +172,9 @@ test('a turn streams, reports its edits and usage, and leaves out subagents', as
     ['item/completed', { ...reply('No'), threadId: 'subagent' }],
     ['item/completed', { item: edit }],
     ['item/completed', { item: { ...edit, status: 'declined' } }],
+    // Neither is worth failing a turn for.
+    ['item/completed', {}],
+    ['item/completed', { item: { type: 'mcpToolCall', status: 'completed', server: 'Roblox_Studio', tool: 'multi_edit', arguments: {} } }],
     ['thread/tokenUsage/updated', usage(1500)],
     ['thread/tokenUsage/updated', usage(1500)],
     ['item/completed', reply('Done')],

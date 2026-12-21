@@ -32,7 +32,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
 
   function onNotice(method: string, params: any): void {
     const item = params?.item
-    if (method === 'item/started' && item.type === 'fileChange') edits.set(item.id, item.changes)
+    if (method === 'item/started' && item?.type === 'fileChange') edits.set(item.id, item.changes)
     if (method === 'item/completed') for (const change of readItem(item)) if (change.lines.length > 0) turn.onChange(change)
     // The rest is only about this thread. Subagents have their own.
     if (!threadId || params?.threadId !== threadId) return
@@ -40,7 +40,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       turnId = params.turn.id
       if (turn.stop.aborted) interrupt()
     } else if (method === 'item/agentMessage/delta') turn.onDelta(params.delta)
-    else if (method === 'item/completed' && item.type === 'agentMessage' && item.text) turn.onText(item.text)
+    else if (method === 'item/completed' && item?.type === 'agentMessage' && item.text) turn.onText(item.text)
     // Codex repeats the last turn's usage when it resumes a thread.
     else if (method === 'thread/tokenUsage/updated' && params.turnId === turnId) usage.add(params.tokenUsage)
     else if (method === 'turn/completed') finish(params.turn)
@@ -113,10 +113,15 @@ type Patch = Parameters<typeof readPatch>[0]
 
 /** The files or Studio scripts that a finished step changed. */
 function readItem(item: any) {
-  if (item.status !== 'completed') return []
+  if (item?.status !== 'completed') return []
   if (item.type === 'fileChange') return (item.changes as Patch[]).map(readPatch)
   if (item.type !== 'mcpToolCall' || item.result?.isError) return []
-  return [readChange(toolName(item.server, item.tool), item.arguments, item.result)].filter((change) => change !== null)
+  try {
+    return [readChange(toolName(item.server, item.tool), item.arguments, item.result)].filter((change) => change !== null)
+  } catch {
+    // The tool took something Lemonade doesn't know. Only its diff is missing.
+    return []
+  }
 }
 
 /** What Claude Code would call it, which is what the rest of Lemonade goes by. */
