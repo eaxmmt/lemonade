@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Group, State, Thread } from '../shared.ts'
 import { Vault } from './Vault.tsx'
 import { Changes } from './Changes.tsx'
-import { Integrations } from './Integrations.tsx'
+import { Connections } from './Connections.tsx'
 import { OpenPlaces } from './OpenPlaces.tsx'
 import { ResizeHandle } from './ResizeHandle.tsx'
 
@@ -20,14 +20,14 @@ interface Props {
 }
 
 const TAB_KEY = 'panelTab'
-const TABS = { changes: 'Changes', vault: 'Vault', integrations: 'Integrations' }
+const TABS = { changes: 'Changes', vault: 'Vault', connections: 'Connections' }
 type Tab = keyof typeof TABS
 
 /** The right side of the window, for what's going on around the threads. */
 export function Panel({ state, thread, group, run, load, onSelect, onNewThread }: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     const saved = localStorage.getItem(TAB_KEY)
-    return saved === 'vault' || saved === 'integrations' ? saved : 'changes'
+    return saved === 'vault' || saved === 'connections' ? saved : 'changes'
   })
 
   function show(tab: Tab): void {
@@ -55,10 +55,10 @@ export function Panel({ state, thread, group, run, load, onSelect, onNewThread }
           ) : (
             <p className="muted">Pick a thread to see what it changed.</p>
           ))}
-        {tab === 'integrations' && <Integrations state={state} onSelect={onSelect} onNewThread={onNewThread} />}
+        {tab === 'connections' && <Connections state={state} onSelect={onSelect} onNewThread={onNewThread} />}
       </div>
-      {/* Integrations already says all of this. */}
-      {tab !== 'integrations' && (
+      {/* Connections already says all of this. */}
+      {tab !== 'connections' && (
         <OpenPlaces open={state.open} blenderOpen={state.blenderOpen} groups={state.groups} threads={state.threads} onNewThread={onNewThread} />
       )}
     </aside>

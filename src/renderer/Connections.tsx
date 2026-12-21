@@ -9,17 +9,17 @@ interface Props {
 }
 
 /** What's open in Studio and Blender, with the threads that are working in each. */
-export function Integrations({ state, onSelect, onNewThread }: Props) {
+export function Connections({ state, onSelect, onNewThread }: Props) {
   const { places, unseen } = state.open
   const blenderThreads = state.threads.filter((thread) => thread.id === state.usingBlender)
   return (
-    <div className="integrations">
+    <div className="connections">
       <section aria-label="Roblox Studio">
         <h2>Roblox Studio</h2>
         <StudioHints places={places} unseen={unseen} />
         {places.length === 0 && !unseen && <p className="muted">Studio isn't open.</p>}
         {places.map((place) => (
-          <article key={place.studioId} className="integration" aria-label={place.name}>
+          <article key={place.studioId} className="connection" aria-label={place.name}>
             <header>
               <OpenDot />
               <h3 className="truncate" title={place.placeId ? `Place ${place.placeId}` : 'Local file'}>
@@ -42,7 +42,7 @@ export function Integrations({ state, onSelect, onNewThread }: Props) {
       <section aria-label="Blender">
         <h2>Blender</h2>
         {state.blenderOpen || blenderThreads.length > 0 ? (
-          <article className="integration" aria-label="Blender">
+          <article className="connection" aria-label="Blender">
             <header>
               {state.blenderOpen && <OpenDot label="Connected" />}
               <h3>{state.blenderOpen ? 'Connected' : 'Disconnected'}</h3>
