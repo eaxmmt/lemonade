@@ -150,7 +150,7 @@ export function App() {
           </p>
         )}
       </main>
-      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} onNewThread={startThread} />}
+      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} onSelect={select} onNewThread={startThread} />}
     </div>
   )
 }
