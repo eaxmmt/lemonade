@@ -83,6 +83,8 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     threadId = thread.id
     usage.fast = ['fast', 'priority'].includes(serviceTier)
     turn.onSession(threadId)
+    // Sending the message would only use the plan.
+    if (turn.stop.aborted) return
     // Only once, because the thread keeps it.
     const instructions = turn.sessionId ? null : readInstructions('codex', turn.folder)
     await codex.request('turn/start', {

@@ -213,5 +213,6 @@ test('a turn that fails or is signed out says why, and one that is stopped ends'
   assert.deepEqual(calls['turn/interrupt'], { threadId: 't', turnId: 'u' })
   // Before Codex said which turn it is.
   const early = new AbortController()
-  await play([begun], { stop: early.signal, onSession: () => early.abort() })
+  const { calls: sent } = await play([begun], { stop: early.signal, onSession: () => early.abort() })
+  assert.equal('turn/start' in sent, false)
 })

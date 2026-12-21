@@ -65,6 +65,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   mkdirSync(turn.folder, { recursive: true })
   // Loaded only once it's needed, because it takes about 20 MB.
   const { getSessionInfo, query } = await import('@anthropic-ai/claude-agent-sdk')
+  if (turn.stop.aborted) return
 
   const abortController = new AbortController()
   const apps = [robloxTools(turn.getPlace()), blenderTools(turn.isBlenderOpen(), turn.folder)].filter((tools) => tools !== null)
