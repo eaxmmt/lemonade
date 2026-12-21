@@ -193,6 +193,8 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .panel .muted { padding: 2px 8px; }
 .panel > .titlebar { padding: 0 8px; }
 .vault { overflow-wrap: anywhere; font-size: 13px; }
+.vault-preview { overflow: auto; max-height: 65vh; }
+.vault-preview img { display: block; }
 .vault .markdown { padding: 8px; line-height: 1.55; user-select: text; }
 .vault-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; }
 .vault-tools > :first-child { margin-right: auto; }
