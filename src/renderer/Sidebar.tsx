@@ -2,7 +2,7 @@ import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import type { Page } from './App.tsx'
 import { EditableName } from './EditableName.tsx'
-import { Icon, Lemon, ProviderIcon, StudioMark } from './icons.tsx'
+import { GroupBadge, Icon, Lemon, ProviderIcon, StudioMark } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
@@ -268,7 +268,7 @@ function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selecte
   const settled = thread.settledAt !== null
   const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
   const folder = group?.folder.split(/[\\/]/).filter(Boolean).at(-1)
-  const badge = <span className="project-badge" title={group?.name}>{group?.name.slice(0, 2)}</span>
+  const badge = <GroupBadge name={group?.name ?? ''} />
   const time = <span className="time">{age(thread.settledAt ?? workingSince ?? thread.activeAt)}</span>
 
   return (

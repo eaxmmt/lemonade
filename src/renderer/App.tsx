@@ -3,7 +3,7 @@ import { isBigNews, type ClaudeAccount, type ClaudeStatus, type State } from '..
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
-import { Icon, StudioMark } from './icons.tsx'
+import { GroupBadge, Icon, StudioMark } from './icons.tsx'
 import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -116,10 +116,14 @@ export function App() {
           {page && <h1>{PAGES[page]}</h1>}
           {thread && group && (
             <>
-              <h1>{thread.title}</h1>
-              <span className="muted truncate" title={group.folder}>
+              <GroupBadge name={group.name} />
+              <span className="title-group truncate" title={group.folder}>
                 {group.name}
               </span>
+              <span className="title-slash" aria-hidden="true">
+                /
+              </span>
+              <h1 title={thread.title}>{thread.title}</h1>
               {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
             </>
           )}

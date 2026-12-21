@@ -79,6 +79,9 @@ button:disabled { opacity: 0.42; cursor: default; }
 /* The Windows buttons are over the panel while it's open. */
 .app:not(.panel-open) main > .titlebar { padding-right: 150px; }
 h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The thread's own title keeps more of the room. */
+.title-group { flex: 0 1 auto; max-width: 40%; font-size: 14px; font-weight: 500; letter-spacing: -0.015em; color: var(--text-2); }
+.title-slash { flex: none; color: var(--text-3); }
 .brand { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
 
 .icon-button {

@@ -69,6 +69,15 @@ export function OpenDot({ label = 'Open in Studio' }) {
   return <span className="open-dot" role="img" aria-label={label} title={label} />
 }
 
+/** A group's first letters. */
+export function GroupBadge({ name }: { name: string }) {
+  return (
+    <span className="project-badge" title={name} aria-hidden="true">
+      {name.slice(0, 2)}
+    </span>
+  )
+}
+
 export function Lemon() {
   return <img className="lemon" src={lemon} alt="" draggable={false} />
 }
