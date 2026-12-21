@@ -66,6 +66,9 @@ export interface State {
   threads: Thread[]
 }
 
+/** Whether Claude Code is installed and signed in. */
+export type ClaudeStatus = 'missing' | 'signedOut' | 'ready'
+
 /** Everything the window can ask the main process to do. */
 export interface Api {
   getState(): Promise<State>
@@ -84,6 +87,14 @@ export interface Api {
   /** Ends a working thread's turn, keeping what was written so far. */
   stopTurn(threadId: string): Promise<void>
   answerApproval(threadId: string, approvalId: string, answer: Answer): Promise<void>
+  getClaudeStatus(): Promise<ClaudeStatus>
+  installClaude(): Promise<void>
+  /** Opens the browser. Resolves once signed in or cancelled. */
+  signIn(): Promise<void>
+  /** Opens the page again while signing in. It ends by showing a code. */
+  openSignInPage(): Promise<void>
+  sendSignInCode(code: string): Promise<void>
+  cancelSignIn(): Promise<void>
   /** Returns a function that stops listening. */
   onTurn(listener: (event: TurnEvent) => void): () => void
 }

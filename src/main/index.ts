@@ -4,6 +4,7 @@ import path from 'node:path'
 import { runTurn } from './claude.ts'
 import { openDb } from './db.ts'
 import { getBranch } from './git.ts'
+import { createSetup, installClaude } from './setup.ts'
 import { createTurns } from './turns.ts'
 
 let win: BrowserWindow | undefined
@@ -49,9 +50,11 @@ function start(): void {
     path.join(app.getPath('home'), 'Lemonade'),
   )
   app.on('will-quit', db.close)
+  const setup = createSetup((url) => shell.openExternal(url))
+  app.on('will-quit', setup.cancelSignIn)
   const turns = createTurns(db, runTurn, (event) => win?.webContents.send('turn', event))
 
-  for (const [name, call] of Object.entries({ ...db, ...turns, chooseFolder, getBranch })) {
+  for (const [name, call] of Object.entries({ ...db, ...turns, ...setup, installClaude, chooseFolder, getBranch })) {
     ipcMain.handle(name, (_event, ...args) => (call as (...args: unknown[]) => unknown)(...args))
   }
   createWindow()

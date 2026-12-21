@@ -143,7 +143,7 @@ export async function readTurn(messages: AsyncIterable<SDKMessage>, turn: Turn):
   }
 }
 
-function findClaude(): string | undefined {
+export function findClaude(): string | undefined {
   const folders = (process.env['PATH'] ?? '').split(path.delimiter).filter(Boolean)
   // Its installer uses this folder, which may not be on PATH yet.
   folders.push(path.join(homedir(), '.local', 'bin'))
