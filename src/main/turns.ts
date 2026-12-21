@@ -106,6 +106,7 @@ export function createTurns(
       // Keep what was written before it failed or was stopped.
       const draft = drafts.get(threadId)
       if (draft) saveReply(threadId, draft)
+      db.setWorked(threadId, Date.now() - started.get(threadId)!)
       if (blenderUser === threadId) blenderUser = undefined
       stops.delete(threadId)
       drafts.delete(threadId)

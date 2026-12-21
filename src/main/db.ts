@@ -25,7 +25,8 @@ const SCHEMA = `
     id INTEGER PRIMARY KEY,
     threadId TEXT NOT NULL REFERENCES threads(id),
     role TEXT NOT NULL,
-    text TEXT NOT NULL
+    text TEXT NOT NULL,
+    worked INTEGER
   ) STRICT;
   CREATE TABLE IF NOT EXISTS images (
     id INTEGER PRIMARY KEY,
@@ -57,10 +58,15 @@ export type Db = ReturnType<typeof openDb>
 export function openDb(file: string, defaultRoot: string) {
   const sql = new DatabaseSync(file)
   sql.exec(SCHEMA)
-  // Databases made before threads had these columns.
-  const columns = sql.prepare('PRAGMA table_info(threads)').all().map((column) => column['name'])
-  for (const column of ['activeAt INTEGER', 'cost REAL', 'context INTEGER']) {
-    if (!columns.includes(column.split(' ')[0]!)) sql.exec(`ALTER TABLE threads ADD COLUMN ${column}`)
+  // Databases made before these columns existed.
+  for (const [table, added] of [
+    ['threads', ['activeAt INTEGER', 'cost REAL', 'context INTEGER']],
+    ['messages', ['worked INTEGER']],
+  ] as const) {
+    const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
+    for (const column of added) {
+      if (!columns.includes(column.split(' ')[0]!)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
+    }
   }
 
   const groups = () => sql.prepare('SELECT * FROM groups ORDER BY rowid').all() as unknown as Group[]
@@ -147,6 +153,13 @@ export function openDb(file: string, defaultRoot: string) {
         ...(message as unknown as Message),
         images: images.all(message['id']!).map((image) => Number(image['id'])),
       }))
+    },
+
+    /** Saves how long a turn took with its last reply. Does nothing if it ended without one. */
+    setWorked(threadId: string, worked: number): void {
+      sql
+        .prepare("UPDATE messages SET worked = ? WHERE id = (SELECT max(id) FROM messages WHERE threadId = ?) AND role = 'assistant'")
+        .run(worked, threadId)
     },
 
     getImage(id: number): Image {

@@ -66,6 +66,8 @@ export interface Message {
   text: string
   /** IDs of the images sent with it. */
   images: number[]
+  /** How long the turn took, in milliseconds, on its last reply. Null on other messages. */
+  worked: number | null
 }
 
 export const TOKEN_KINDS = ['input', 'cacheRead', 'cacheWrite', 'thinking', 'output'] as const

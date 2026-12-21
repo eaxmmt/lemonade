@@ -61,6 +61,22 @@ test('a reply streams, is saved, and the next message resumes the session with i
   assert.deepEqual([next.model, next.effort], ['claude-haiku-5-5', 'low'])
 })
 
+test("how long a turn took is saved with its last reply, and never with an earlier turn's", async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  const id = newThread()
+  turns.sendMessage(id, 'Build a lobby', settings)
+  started[0]!.turn.onText('Looking')
+  started[0]!.turn.onText('Done')
+  t.mock.timers.setTime(4000)
+  started[0]!.finish()
+  await settle()
+  turns.sendMessage(id, 'Now a shop', settings)
+  t.mock.timers.setTime(9000)
+  started[1]!.fail(new Error('Usage limit reached'))
+  await settle()
+  assert.deepEqual(turns.getConversation(id).messages.map(({ worked }) => worked), [null, null, 3000, null])
+})
+
 test('a thread is named after its first message, then by its CLI, but never over a rename', () => {
   const title = (id: string) => db.getState().threads.find((thread) => thread.id === id)?.title
   const [kept, renamed] = [newThread(), newThread()]

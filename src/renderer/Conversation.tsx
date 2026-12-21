@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Conversation as Saved, Group, ModelSettings } from '../shared.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
+import { duration } from './duration.ts'
 import type { FileLink } from './fileLinks.ts'
 import { readImage } from './images.ts'
 import { MessageText, OpenFile } from './MessageText.tsx'
@@ -88,9 +89,12 @@ export function Conversation({ threadId, group, run, onFailed }: Props) {
           <OpenFile value={openFile}>
             {messages.map((message) =>
               message.role === 'assistant' ? (
-                <div key={message.id} className="message">
-                  <MessageText text={message.text} />
-                </div>
+                <Fragment key={message.id}>
+                  {message.worked !== null && <p className="worked muted">Worked for {duration(message.worked)}</p>}
+                  <div className="message">
+                    <MessageText text={message.text} />
+                  </div>
+                </Fragment>
               ) : (
                 <div key={message.id} className="message user">
                   {message.images.length > 0 && (
