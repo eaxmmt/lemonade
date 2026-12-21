@@ -1,8 +1,9 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { OpenPlaces, Place } from '../shared.ts'
+import { isProgramRunning } from './processes.ts'
 
 /** Starts Studio's own MCP server. */
 export const SERVER_FILE = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox', 'mcp.bat')
@@ -17,19 +18,10 @@ function startServer(): ChildProcess | null {
   })
 }
 
-function isStudioRunning(): Promise<boolean> {
-  const name = 'RobloxStudioBeta.exe'
-  return new Promise((resolve) => {
-    execFile('tasklist.exe', ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { windowsHide: true }, (_error, stdout) =>
-      resolve(stdout.includes(name)),
-    )
-  })
-}
-
 /** Keeps asking Studio which places are open, and calls back when that changes. Its server runs only while Studio does. */
 export function watchPlaces(
   onChange: () => void,
-  { start = startServer, isRunning = isStudioRunning, interval = 2000, closedInterval = 5000, time = 10_000 } = {},
+  { start = startServer, isRunning = () => isProgramRunning('RobloxStudioBeta.exe'), interval = 2000, closedInterval = 5000, time = 10_000 } = {},
 ) {
   let open: OpenPlaces = { places: [], unseen: false }
   let server: ReturnType<typeof connect> | undefined
