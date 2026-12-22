@@ -4,7 +4,7 @@ directories:
   buildResources: resources
 # Everything the app uses is bundled into out/.
 files:
-  - out/**
+  - out/{main,preload,renderer}/**
   - package.json
   - '!node_modules/**'
 electronLanguages: en-US
