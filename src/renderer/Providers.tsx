@@ -106,8 +106,8 @@ function Details({ status, data, ...props }: Props & { status: AgentStatus }) {
       {models.length > 0 && (
         <Block title="Models on this account">
           <ul className="models">
-            {models.map((model) => (
-              <li key={model}>{model}</li>
+            {models.map(({ id, name }) => (
+              <li key={id}>{name}</li>
             ))}
           </ul>
         </Block>

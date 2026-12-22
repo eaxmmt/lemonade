@@ -2,8 +2,9 @@ import type { ModelInfo, SDKControlGetUsageResponse } from '@anthropic-ai/claude
 import { mkdirSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
-import type { Agent, AgentDetails, Limit } from '../shared.ts'
+import type { Agent, AgentDetails, AgentModel, Limit } from '../shared.ts'
 import { AGENT_NAMES, findAgent, startAgent } from './agents.ts'
+import { toModel } from './antigravity.ts'
 import { openCodex } from './codexServer.ts'
 import { finish } from './processes.ts'
 
@@ -23,6 +24,25 @@ function nameWindow(hours: number): string {
   if (hours === SESSION) return 'Session'
   if (hours === WEEK) return 'Weekly'
   return hours % 24 === 0 ? `${hours / 24}-day` : `${Math.round(hours)}-hour`
+}
+
+/**
+ * Codex and Antigravity don't say which models are older. Those are the ones with a newer version of the same
+ * model, such as "GPT-6 Sol" next to "GPT-6.2 Sol", or that are a whole version behind the maker's newest.
+ */
+function markOlder(models: Omit<AgentModel, 'older'>[]): AgentModel[] {
+  const read = (name: string) => {
+    const [, major, minor] = /(\d+)(?:\.(\d+))?/.exec(name) ?? []
+    return { maker: name.split(/[ -]/)[0], kind: name.replace(/\d+(\.\d+)?/, ''), major: Number(major ?? 0), minor: Number(minor ?? 0) }
+  }
+  const versions = models.map(({ name }) => read(name))
+  return models.map((model, index) => {
+    const own = versions[index]!
+    const older = versions.some(
+      (other) => other.maker === own.maker && (other.major > own.major || (other.kind === own.kind && other.major === own.major && other.minor > own.minor)),
+    )
+    return { ...model, older }
+  })
 }
 
 async function askCodex(): Promise<AgentDetails> {
@@ -51,7 +71,12 @@ export function readCodexDetails(account: any, usage: any, models: any): AgentDe
       return [{ name: nameWindow(hours), percent: window.usedPercent, resetsAt: window.resetsAt ? window.resetsAt * 1000 : null, hours }]
     }),
     resets: usage?.rateLimitResetCredits?.availableCount ?? 0,
-    models: (models?.data ?? []).filter((model: any) => !model.hidden).map((model: any) => model.displayName),
+    models: markOlder(
+      (models?.data ?? [])
+        .filter((model: any) => !model.hidden)
+        // Only some have a dash before the last part, as in "GPT-6.2-Sol".
+        .map((model: any) => ({ id: model.model, name: model.displayName.replace(/^(GPT-[\d.]+)-/, '$1 ') })),
+    ),
   }
 }
 
@@ -87,7 +112,7 @@ async function askClaude(): Promise<AgentDetails> {
 /** `claude auth status` already says whose account it is. */
 export function readClaudeDetails(
   { rate_limits: limits }: Pick<SDKControlGetUsageResponse, 'rate_limits'>,
-  models: Pick<ModelInfo, 'value' | 'displayName'>[],
+  models: (Pick<ModelInfo, 'value' | 'displayName' | 'resolvedModel'> & { overflow?: boolean })[],
 ): AgentDetails {
   type Window = { utilization: number | null; resets_at: string | null } | null | undefined
   const windows: { name: string; window: Window; hours: number }[] = [
@@ -102,7 +127,10 @@ export function readClaudeDetails(
       typeof window?.utilization === 'number' ? [{ name, percent: window.utilization, resetsAt: time(window.resets_at), hours }] : [],
     ),
     resets: 0,
-    models: models.filter(({ value }) => value !== 'default').map(({ displayName }) => displayName),
+    models: models
+      .filter(({ value }) => value !== 'default')
+      // The newest go by names such as "opus", which would mean another model later on.
+      .map(({ value, resolvedModel, displayName, overflow }) => ({ id: resolvedModel ?? value, name: displayName, older: overflow ?? false })),
   }
 }
 
@@ -139,6 +167,6 @@ export function readAntigravityDetails(usage: any, models: string): AgentDetails
     plan: null,
     limits: limits.toSorted((a, b) => a.hours - b.hours),
     resets: 0,
-    models: [...new Set(names)],
+    models: markOlder([...new Set(names)].map((name) => ({ id: toModel(name), name }))),
   }
 }

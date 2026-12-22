@@ -140,7 +140,17 @@ export interface AgentDetails {
   limits: Limit[]
   /** How many times the limits can be reset for free. */
   resets: number
-  models: string[]
+  /** Best first. Empty if it didn't say. */
+  models: AgentModel[]
+}
+
+/** A model that an agent offers to this account. */
+export interface AgentModel {
+  /** What the agent knows it by. */
+  id: string
+  name: string
+  /** There's a newer one to use instead. */
+  older: boolean
 }
 
 /** What one agent used of one model in one day. */

@@ -11,14 +11,27 @@ test('reads what is left of a Codex plan', () => {
       rateLimits: { primary: { usedPercent: 9, windowDurationMins: 300, resetsAt: 100 }, secondary: null },
       rateLimitResetCredits: { availableCount: 1 },
     },
-    { data: [{ displayName: 'A', hidden: false }, { displayName: 'B', hidden: true }] },
+    {
+      data: [
+        { model: 'gpt-6.2-sol', displayName: 'GPT-6.2-Sol', hidden: false },
+        { model: 'gpt-6-sol', displayName: 'GPT-6-Sol', hidden: false },
+        { model: 'gpt-6-luna', displayName: 'GPT-6 Luna', hidden: false },
+        { model: 'gpt-5.6-terra', displayName: 'GPT-5.6-Terra', hidden: false },
+        { model: 'gpt-reserve', displayName: 'GPT-Reserve', hidden: true },
+      ],
+    },
   )
   assert.deepEqual(details, {
     account: 'dev@example.com',
     plan: 'ChatGPT Plus',
     limits: [{ name: 'Session', percent: 9, resetsAt: 100_000, hours: 5 }],
     resets: 1,
-    models: ['A'],
+    models: [
+      { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', older: false },
+      { id: 'gpt-6-sol', name: 'GPT-6 Sol', older: true },
+      { id: 'gpt-6-luna', name: 'GPT-6 Luna', older: false },
+      { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra', older: true },
+    ],
   })
   assert.deepEqual(readCodexDetails(undefined, undefined, undefined).limits, [])
 })
@@ -27,14 +40,21 @@ test('reads what is left of a Claude plan', () => {
   const weekly = { utilization: 10, resets_at: null }
   const { limits, models } = readClaudeDetails(
     { rate_limits: { five_hour: { utilization: 75, resets_at: resets }, seven_day: weekly, model_scoped: [{ display_name: 'Fable', ...weekly }] } },
-    [{ value: 'default', displayName: 'Default' }, { value: 'opus', displayName: 'Opus 5.5' }],
+    [
+      { value: 'default', displayName: 'Default', resolvedModel: 'claude-opus-5-6' },
+      { value: 'opus', displayName: 'Opus 5.6', resolvedModel: 'claude-opus-5-6' },
+      { value: 'claude-opus-5-5', displayName: 'Opus 5.5', overflow: true },
+    ],
   )
   assert.deepEqual(limits, [
     { name: 'Session', percent: 75, resetsAt: Date.parse(resets), hours: 5 },
     { name: 'Weekly', percent: 10, resetsAt: null, hours: 168 },
     { name: 'Fable · Weekly', percent: 10, resetsAt: null, hours: 168 },
   ])
-  assert.deepEqual(models, ['Opus 5.5'])
+  assert.deepEqual(models, [
+    { id: 'claude-opus-5-6', name: 'Opus 5.6', older: false },
+    { id: 'claude-opus-5-5', name: 'Opus 5.5', older: true },
+  ])
   assert.deepEqual(readClaudeDetails({ rate_limits: null }, []).limits, [])
 })
 
@@ -42,11 +62,12 @@ test('reads what is left of an Antigravity plan', () => {
   const buckets = [{ window: 'weekly', remaining_fraction: 0.25, reset_time: resets }, { window: '5h', remaining_fraction: 1 }]
   const { limits, models } = readAntigravityDetails(
     { command: { data: { groups: [{ name: 'Gemini Models', buckets }] } } },
-    'Fetching models...\na-high\tGemini 4 Neon (High)\r\na-low\tGemini 4 Neon (Low)\n',
+    'Fetching models...\na-high\tGemini 4 Neon (High)\r\na-low\tGemini 4 Neon (Low)\nb\tGemini 3.8 Flash (High)\nc\tClaude Opus 5.5 (High)\n',
   )
   assert.deepEqual(limits, [
     { name: 'Gemini Models · Session', percent: 0, resetsAt: null, hours: 5 },
     { name: 'Gemini Models · Weekly', percent: 75, resetsAt: Date.parse(resets), hours: 168 },
   ])
-  assert.deepEqual(models, ['Gemini 4 Neon'])
+  assert.deepEqual(models.map(({ name, older }) => [name, older]), [['Gemini 4 Neon', false], ['Gemini 3.8 Flash', true], ['Claude Opus 5.5', false]])
+  assert.equal(models[0]!.id, 'gemini-4-neon')
 })
