@@ -55,6 +55,14 @@ test("Codex's own questions are answered, and dropped when they stop mattering",
   assert.equal(signals.at(-1)?.aborted, true)
 })
 
+test("a crash ends what waits, even if something Codex started keeps its output open", async () => {
+  const { child, start } = fakeCodex()
+  const codex = openCodex({ cwd: '.' }, start)
+  const waiting = codex.request('one')
+  child.emit('exit', 1)
+  await assert.rejects(waiting, /stopped unexpectedly/)
+})
+
 test('nothing that arrives after the end is passed on', async () => {
   for (const how of ['close', 'stop'] as const) {
     const { say, start } = fakeCodex()

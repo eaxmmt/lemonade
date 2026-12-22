@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { endInput, onLines, stop } from './processes.ts'
+import { endInput, onLines, REST_TIME, stop } from './processes.ts'
 
 interface Options {
   /** Whose process it is, for errors. */
@@ -29,7 +29,10 @@ export function openRpc(child: ChildProcess, { name, onNotice, onRequest }: Opti
     for (const controller of asked.values()) controller.abort()
   }
   child.on('error', end)
-  child.on('close', () => end(new Error(`${name} stopped unexpectedly.`)))
+  const endUnexpectedly = () => end(new Error(`${name} stopped unexpectedly.`))
+  child.on('close', endUnexpectedly)
+  // What it started can keep its output open after it's gone, and then "close" doesn't come.
+  child.on('exit', () => setTimeout(endUnexpectedly, REST_TIME))
   child.stdin!.on('error', end)
   // Left alone, a full pipe would stop it.
   child.stderr?.resume()

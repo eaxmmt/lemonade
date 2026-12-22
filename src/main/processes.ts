@@ -66,7 +66,7 @@ export function endInput(child: ChildProcess, time = 5000): void {
 }
 
 /** How long to wait for the rest of the output. What a process started can keep that open after it's gone. */
-const REST_TIME = 2000
+export const REST_TIME = 2000
 
 interface Finished {
   code: number | null
