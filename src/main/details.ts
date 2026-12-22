@@ -28,7 +28,8 @@ function nameWindow(hours: number): string {
 
 /**
  * Codex and Antigravity don't say which models are older. Those are the ones with a newer version of the same
- * model, such as "GPT-6 Sol" next to "GPT-6.2 Sol", or that are a whole version behind the maker's newest.
+ * model, such as "GPT-6 Sol" next to "GPT-6.2 Sol", or that are a whole version behind the maker's newest. A name
+ * without a version says nothing.
  */
 function markOlder(models: Omit<AgentModel, 'older'>[]): AgentModel[] {
   const read = (name: string) => {
@@ -39,7 +40,7 @@ function markOlder(models: Omit<AgentModel, 'older'>[]): AgentModel[] {
   return models.map((model, index) => {
     const own = versions[index]!
     const older = versions.some(
-      (other) => other.maker === own.maker && (other.major > own.major || (other.kind === own.kind && other.major === own.major && other.minor > own.minor)),
+      (other) => own.major > 0 && other.maker === own.maker && (other.major > own.major || (other.kind === own.kind && other.major === own.major && other.minor > own.minor)),
     )
     return { ...model, older }
   })
@@ -171,13 +172,17 @@ export function readAntigravityDetails(usage: any, models: string): AgentDetails
       return [{ name: `${group.name} · ${nameWindow(hours)}`, percent, resetsAt: time(bucket.reset_time), hours }]
     }),
   )
-  // Each line is an ID and a name such as "Gemini 4 Neon (High)", once for each effort.
-  const names = models.split(/\r?\n/).flatMap((line) => line.split('\t')[1]?.split(' (')[0]?.trim() || [])
+  // Each line is an ID and a name, such as "gemini-4-neon-high" and "Gemini Neon (High)", once for each effort.
+  const names = new Map<string, string>()
+  for (const line of models.split(/\r?\n/)) {
+    const [id, name] = line.split('\t')
+    if (id && name && !names.has(toModel(id))) names.set(toModel(id), name.trim().replace(/ \((low|medium|high|xhigh|max)\)$/i, ''))
+  }
   return {
     account: null,
     plan: null,
     limits: limits.toSorted((a, b) => a.hours - b.hours),
     resets: 0,
-    models: markOlder([...new Set(names)].map((name) => ({ id: toModel(name), name }))),
+    models: markOlder([...names].map(([id, name]) => ({ id, name }))),
   }
 }

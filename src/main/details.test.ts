@@ -65,14 +65,31 @@ test('reads what is left of an Antigravity plan', () => {
   const buckets = [{ window: 'weekly', remaining_fraction: 0.25, reset_time: resets }, { window: '5h', remaining_fraction: 1 }]
   const { limits, models } = readAntigravityDetails(
     { command: { data: { groups: [{ name: 'Gemini Models', buckets }] } } },
-    'Fetching models...\na-high\tGemini 4 Neon (High)\r\na-low\tGemini 4 Neon (Low)\nb\tGemini 3.8 Flash (High)\nc\tClaude Opus 5.5 (High)\n',
+    [
+      'Fetching models...',
+      'gemini-4-neon-high\tGemini Neon (High)\r',
+      'gemini-4-neon-xhigh\tGemini Neon (XHigh)',
+      'gemini-5-flash-low\tGemini 5 Flash (Low)',
+      'gemini-3.8-flash-high\tGemini 3.8 Flash (High)',
+      'gemini-pro-orchestrator-neon\tOrchestrator (Neon)',
+      'gemini-pro-orchestrator\tOrchestrator (Carbon)',
+      'claude-opus-5-5-high\tClaude Opus 5.5 (High)',
+      '',
+    ].join('\n'),
   )
   assert.deepEqual(limits, [
     { name: 'Gemini Models · Session', percent: 0, resetsAt: null, hours: 5 },
     { name: 'Gemini Models · Weekly', percent: 75, resetsAt: Date.parse(resets), hours: 168 },
   ])
-  assert.deepEqual(models.map(({ name, older }) => [name, older]), [['Gemini 4 Neon', false], ['Gemini 3.8 Flash', true], ['Claude Opus 5.5', false]])
-  assert.equal(models[0]!.id, 'gemini-4-neon')
+  // Names leave out what IDs have, so a thread can only be started with the ID it gave.
+  assert.deepEqual(models.map(({ id, name, older }) => [id, name, older]), [
+    ['gemini-4-neon', 'Gemini Neon', false],
+    ['gemini-5-flash', 'Gemini 5 Flash', false],
+    ['gemini-3.8-flash', 'Gemini 3.8 Flash', true],
+    ['gemini-pro-orchestrator-neon', 'Orchestrator (Neon)', false],
+    ['gemini-pro-orchestrator', 'Orchestrator (Carbon)', false],
+    ['claude-opus-5-5', 'Claude Opus 5.5', false],
+  ])
 })
 
 test("Antigravity's own home follows whether the user is signed in", () => {
