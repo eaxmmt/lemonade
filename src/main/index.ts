@@ -18,7 +18,7 @@ import { runTurn, type Turn } from './claude.ts'
 import { runAntigravityTurn } from './antigravityTurn.ts'
 import { runCodexTurn } from './codex.ts'
 import { openDb } from './db.ts'
-import { getAgentDetails } from './details.ts'
+import { getAgentDetails, redeemReset } from './details.ts'
 import { openFile } from './files.ts'
 import { getBranch } from './git.ts'
 import { isFolder } from './paths.ts'
@@ -272,6 +272,7 @@ function start(): void {
     updateAgents: updater.updateAgents,
     updateApp: appUpdater.updateApp,
     getAgentDetails,
+    redeemReset,
     signInAgent: accounts.signInAgent,
     openAgentSignInPage: accounts.openAgentSignInPage,
     cancelAgentSignIn: accounts.cancelAgentSignIn,

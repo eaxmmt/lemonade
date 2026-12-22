@@ -157,8 +157,8 @@ export interface AgentDetails {
   plan: string | null
   /** Empty if no plan limits apply, as with an API key. */
   limits: Limit[]
-  /** How many times the limits can be reset for free. */
-  resets: number
+  /** Resets saved up to use at any time. Null if the agent doesn't say. */
+  resets: SavedResets | null
   /** Best first. Empty if it didn't say. */
   models: AgentModel[]
 }
@@ -203,6 +203,15 @@ export interface Limit {
   /** How long it takes from one reset to the next. */
   hours: number
 }
+
+export interface SavedResets {
+  count: number
+  /** When the first of them expires. */
+  expiresAt: number | null
+}
+
+/** What came of using a saved reset, in Codex's words. */
+export type ResetOutcome = 'reset' | 'nothingToReset' | 'noCredit' | 'alreadyRedeemed'
 
 /** One edit an agent made. */
 export interface Change {
@@ -373,6 +382,8 @@ export interface Api {
   /** Downloads the new version of Lemonade, or restarts into it once that's done. */
   updateApp(): Promise<void>
   getAgentDetails(agent: Agent): Promise<AgentDetails>
+  /** Uses up one of Codex's saved resets, which can't be undone. The other agents don't offer them. */
+  redeemReset(): Promise<ResetOutcome>
   /** Resolves once signed in or cancelled. */
   signInAgent(agent: BrowserAgent): Promise<void>
   /** Opens the page again while signing in. */

@@ -24,7 +24,7 @@ const details: AgentDetails = {
   account: null,
   plan: null,
   limits: [{ name: 'Weekly', percent: 40, resetsAt: 1, hours: 168 }],
-  resets: 0,
+  resets: null,
   models: [],
 }
 const report: UsageReport = { rows: [], sessions: [{ agent: 'codex', day: 89 }] }

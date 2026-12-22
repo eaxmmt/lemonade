@@ -81,6 +81,7 @@ The link button at the bottom of the sidebar shows what's open in Studio and Ble
 ### Usage
 
 - See plan limits, plus tokens and estimated cost for the last 7, 30 or 90 days, in a small window of its own.
+- See the limit resets Codex has saved up for you and when they expire, and use one.
 - It covers Codex, Claude Code and Antigravity on this PC, including use outside Lemonade.
 
 ### Settings

@@ -1,11 +1,12 @@
 import type { ModelInfo, SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk'
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
-import type { Agent, AgentDetails, AgentModel, Limit } from '../shared.ts'
+import type { Agent, AgentDetails, AgentModel, Limit, ResetOutcome, SavedResets } from '../shared.ts'
 import { AGENT_NAMES, findAgent, startAgent } from './agents.ts'
 import { toModel } from './antigravity.ts'
-import { openCodex } from './codexServer.ts'
+import { openCodex, type CodexServer } from './codexServer.ts'
 import { finish } from './processes.ts'
 
 const ANSWER_TIME = 20_000
@@ -46,18 +47,49 @@ function markOlder(models: Omit<AgentModel, 'older'>[]): AgentModel[] {
   })
 }
 
-async function askCodex(): Promise<AgentDetails> {
+async function withCodex<T>(use: (codex: CodexServer) => Promise<T>): Promise<T> {
   const codex = openCodex({ cwd: tmpdir() })
   const late = setTimeout(() => codex.stop(new Error('Codex took too long to answer.')), ANSWER_TIME)
   try {
-    // A question it can't answer shouldn't hide the others.
-    const ask = (method: string) => Promise.race([codex.failed, codex.request(method).catch(() => undefined)])
-    const [account, usage, models] = await Promise.all(['account/read', 'account/rateLimits/read', 'model/list'].map(ask))
-    return readCodexDetails(account, usage, models)
+    return await use(codex)
   } finally {
     clearTimeout(late)
     codex.close()
   }
+}
+
+function askCodex(): Promise<AgentDetails> {
+  return withCodex(async (codex) => {
+    // A question it can't answer shouldn't hide the others.
+    const ask = (method: string) => Promise.race([codex.failed, codex.request(method).catch(() => undefined)])
+    const [account, usage, models] = await Promise.all(['account/read', 'account/rateLimits/read', 'model/list'].map(ask))
+    return readCodexDetails(account, usage, models)
+  })
+}
+
+/**
+ * An attempt keeps its key until its outcome is known, so trying again after an error can't use up a second reset.
+ * Neither can asking again while one is underway.
+ */
+export function createRedeemer(redeem: (key: string) => Promise<ResetOutcome>): () => Promise<ResetOutcome> {
+  let key: string | undefined
+  let pending: Promise<ResetOutcome> | undefined
+  async function attempt(): Promise<ResetOutcome> {
+    const outcome = await redeem((key ??= randomUUID()))
+    key = undefined
+    return outcome
+  }
+  return () => (pending ??= attempt().finally(() => (pending = undefined)))
+}
+
+export const redeemReset = createRedeemer((idempotencyKey) =>
+  withCodex(async (codex) => (await codex.request('account/rateLimitResetCredit/consume', { idempotencyKey })).outcome),
+)
+
+function readResets(saved: any): SavedResets | null {
+  if (typeof saved?.availableCount !== 'number') return null
+  const expiries = (saved.credits ?? []).flatMap(({ status, expiresAt }: any) => (status === 'available' && expiresAt ? [expiresAt * 1000] : []))
+  return { count: saved.availableCount, expiresAt: expiries.length > 0 ? Math.min(...expiries) : null }
 }
 
 export function readCodexDetails(account: any, usage: any, models: any): AgentDetails {
@@ -71,7 +103,7 @@ export function readCodexDetails(account: any, usage: any, models: any): AgentDe
       const hours = window.windowDurationMins / 60
       return [{ name: nameWindow(hours), percent: window.usedPercent, resetsAt: window.resetsAt ? window.resetsAt * 1000 : null, hours }]
     }),
-    resets: usage?.rateLimitResetCredits?.availableCount ?? 0,
+    resets: readResets(usage?.rateLimitResetCredits),
     models: markOlder(
       (models?.data ?? [])
         .filter((model: any) => !model.hidden)
@@ -127,7 +159,7 @@ export function readClaudeDetails(
     limits: windows.flatMap(({ name, window, hours }) =>
       typeof window?.utilization === 'number' ? [{ name, percent: window.utilization, resetsAt: time(window.resets_at), hours }] : [],
     ),
-    resets: 0,
+    resets: null,
     models: models
       .filter(({ value }) => value !== 'default')
       // The newest go by names such as "opus", which would mean another model later on.
@@ -182,7 +214,7 @@ export function readAntigravityDetails(usage: any, models: string): AgentDetails
     account: null,
     plan: null,
     limits: limits.toSorted((a, b) => a.hours - b.hours),
-    resets: 0,
+    resets: null,
     models: markOlder([...names].map(([id, name]) => ({ id, name }))),
   }
 }

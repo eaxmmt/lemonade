@@ -1,5 +1,7 @@
-import type { Agent, Limit } from '../shared.ts'
-import type { DetailState } from './agentData.ts'
+import { useState } from 'react'
+import type { Agent, Limit, ResetOutcome, SavedResets } from '../shared.ts'
+import { refreshAgents, type DetailState } from './agentData.ts'
+import { describeError } from './errors.ts'
 import { Icon } from './icons.tsx'
 import { AGENTS, showTime } from './usageData.ts'
 
@@ -19,10 +21,79 @@ export function Limits({ agent, state }: { agent: Agent; state: DetailState | un
           <LimitCard key={limit.name} limit={limit} color={AGENTS[agent].color} />
         ))}
       </div>
-      {resets > 0 && (
-        <p className="quiet small">{resets === 1 ? '1 free limit reset available' : `${resets} free limit resets available`}</p>
-      )}
+      {resets && <Resets resets={resets} />}
     </>
+  )
+}
+
+const OUTCOMES: Record<ResetOutcome, string> = {
+  reset: 'Reset used. Your limits are full again.',
+  nothingToReset: 'There was nothing to reset, so none was used.',
+  noCredit: 'No resets are left.',
+  alreadyRedeemed: 'That reset was already used.',
+}
+
+/** The resets saved up on the account, and a button that uses one. */
+function Resets({ resets: { count, expiresAt } }: { resets: SavedResets }) {
+  const [step, setStep] = useState<'confirming' | 'using'>()
+  const [result, setResult] = useState<{ text: string; failed?: boolean }>()
+  if (count === 0 && !step && !result) return null
+
+  async function redeem(): Promise<void> {
+    setStep('using')
+    try {
+      setResult({ text: OUTCOMES[await window.lemonade.redeemReset()] })
+      await refreshAgents(true)
+    } catch (cause) {
+      setResult({ text: `The reset couldn't be used. ${describeError(cause)}`, failed: true })
+    }
+    setStep(undefined)
+  }
+
+  return (
+    <div className="resets">
+      {count > 0 && (
+        <p>
+          <span>
+            {count === 1 ? '1 reset saved' : `${count} resets saved`}
+            {expiresAt !== null && (
+              <span className="quiet">
+                {' · '}
+                {count === 1 ? 'expires' : 'next expires'} in {showTime(expiresAt - Date.now())}
+              </span>
+            )}
+          </span>
+          {!step && (
+            <button
+              className="outline-button"
+              onClick={() => {
+                setResult(undefined)
+                setStep('confirming')
+              }}
+            >
+              Use reset
+            </button>
+          )}
+        </p>
+      )}
+      {step && (
+        <div className="confirm">
+          <p>Use a saved reset?</p>
+          <p className="quiet">This uses up one reset on your account and clears your current limits. It can't be undone.</p>
+          <button className="outline-button" disabled={step === 'using'} onClick={redeem}>
+            {step === 'using' ? 'Using…' : 'Use reset'}
+          </button>
+          <button className="outline-button" disabled={step === 'using'} onClick={() => setStep(undefined)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {result && (
+        <p className={result.failed ? 'failure' : undefined} role="status">
+          {result.text}
+        </p>
+      )}
+    </div>
   )
 }
 

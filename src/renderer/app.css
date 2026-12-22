@@ -432,7 +432,9 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .segmented [aria-pressed='true'] { background: var(--selected); color: var(--text); }
 
 .limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(210px, 34%), 1fr)); gap: 8px; }
-.limits + p { margin-top: 8px; }
+.resets { margin-top: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.resets > p { min-height: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.resets .confirm { margin: 4px 0; }
 .limit { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 12px; }
 .limit > p:first-child { color: var(--text-2); }
 .limit strong { margin-right: 3px; font-size: 18px; font-weight: 600; line-height: 1.55; color: var(--text); }

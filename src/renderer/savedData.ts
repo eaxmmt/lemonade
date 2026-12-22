@@ -6,7 +6,7 @@ type SavedReport = Pick<AgentData, 'report' | 'days'>
 
 // Apart, because the main window only checks the agents, and may have an older report than the usage window saved.
 // A change to what's in them needs new names, so what an older version saved isn't read.
-const AGENTS_KEY = 'agents.1'
+const AGENTS_KEY = 'agents.2'
 const REPORT_KEY = 'report.1'
 
 function read(key: string): any {

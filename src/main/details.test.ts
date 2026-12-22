@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { readAntigravityDetails, readClaudeDetails, readCodexDetails, shareAntigravityLogin } from './details.ts'
+import { createRedeemer, readAntigravityDetails, readClaudeDetails, readCodexDetails, shareAntigravityLogin } from './details.ts'
 
 const resets = '2026-12-21T05:10:00+00:00'
 
@@ -12,7 +12,15 @@ test('reads what is left of a Codex plan', () => {
     { account: { email: 'dev@example.com', planType: 'plus' } },
     {
       rateLimits: { primary: { usedPercent: 9, windowDurationMins: 300, resetsAt: 100 }, secondary: null },
-      rateLimitResetCredits: { availableCount: 1 },
+      rateLimitResetCredits: {
+        availableCount: 2,
+        credits: [
+          { status: 'redeemed', expiresAt: 100 },
+          { status: 'available', expiresAt: 300 },
+          { status: 'available', expiresAt: 200 },
+          { status: 'available', expiresAt: null },
+        ],
+      },
     },
     {
       data: [
@@ -28,7 +36,7 @@ test('reads what is left of a Codex plan', () => {
     account: 'dev@example.com',
     plan: 'ChatGPT Plus',
     limits: [{ name: 'Session', percent: 9, resetsAt: 100_000, hours: 5 }],
-    resets: 1,
+    resets: { count: 2, expiresAt: 200_000 },
     models: [
       { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', older: false },
       { id: 'gpt-6-sol', name: 'GPT-6 Sol', older: true },
@@ -36,7 +44,27 @@ test('reads what is left of a Codex plan', () => {
       { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra', older: true },
     ],
   })
-  assert.deepEqual(readCodexDetails(undefined, undefined, undefined).limits, [])
+  const nothing = readCodexDetails(undefined, undefined, undefined)
+  assert.deepEqual([nothing.limits, nothing.resets], [[], null])
+  const counted = readCodexDetails(undefined, { rateLimitResetCredits: { availableCount: 1, credits: null } }, undefined)
+  assert.deepEqual(counted.resets, { count: 1, expiresAt: null })
+})
+
+test('trying a reset again only uses a second one once the first is settled', async () => {
+  const keys: string[] = []
+  let offline = true
+  const redeem = createRedeemer(async (key) => {
+    keys.push(key)
+    if (offline) throw new Error('Offline')
+    return 'reset'
+  })
+  await assert.rejects(redeem(), /Offline/)
+  offline = false
+  assert.deepEqual(await Promise.all([redeem(), redeem()]), ['reset', 'reset'])
+  await redeem()
+  assert.equal(keys.length, 3)
+  assert.equal(keys[0], keys[1])
+  assert.notEqual(keys[1], keys[2])
 })
 
 test('reads what is left of a Claude plan', () => {

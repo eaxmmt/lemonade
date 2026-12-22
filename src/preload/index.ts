@@ -36,6 +36,7 @@ const api: Api = {
   updateAgents: () => ipcRenderer.invoke('updateAgents'),
   updateApp: () => ipcRenderer.invoke('updateApp'),
   getAgentDetails: (agent) => ipcRenderer.invoke('getAgentDetails', agent),
+  redeemReset: () => ipcRenderer.invoke('redeemReset'),
   signInAgent: (agent) => ipcRenderer.invoke('signInAgent', agent),
   openAgentSignInPage: (agent) => ipcRenderer.invoke('openAgentSignInPage', agent),
   cancelAgentSignIn: (agent) => ipcRenderer.invoke('cancelAgentSignIn', agent),
