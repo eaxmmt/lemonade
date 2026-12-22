@@ -197,7 +197,12 @@ function start(): void {
   const blender = linkBlender(path.join(app.getPath('userData'), 'blender.json'), onApps)
   app.on('will-quit', blender.stop)
   const blenderSetup = createBlenderSetup(blenderAddon)
-  blenderSetup.updateBlender()
+  try {
+    blenderSetup.updateBlender()
+  } catch (error) {
+    // Blender's folder may be locked or read-only. The rest of Lemonade works without it.
+    console.error("Blender's add-on couldn't be updated:", error)
+  }
   const onTurn = (event: TurnEvent) => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send('turn', event)
     if (isBigNews(event)) alertNeedsYou(turns.getState())
