@@ -45,4 +45,30 @@ test('finds what changed between two versions of a file', () => {
   assert.deepEqual(change.lines.filter((line) => /^[+-]/.test(line)).toSorted(), ['+TEN', '+TWO', '-ten', '-two'])
   assert.deepEqual(readTexts('a.txt', null, 'a\nb\n').lines, ['+a', '+b'])
   assert.deepEqual(readTexts('a.txt', 'a\n', 'a\n').lines, [])
+  assert.deepEqual(readTexts('a.txt', '', 'a\nb\n').lines, ['@@ line 1', '+a', '+b'])
+  assert.deepEqual(readTexts('a.txt', 'a\nb\n', '').lines, ['@@ line 1', '-a', '-b'])
+})
+
+test('both versions can be put together from what changed', () => {
+  let seed = 1
+  const random = (most: number) => (seed = (seed * 48271) % 2147483647) % most
+  for (let round = 0; round < 500; round++) {
+    const text = () => Array.from({ length: random(9) }, () => `${'abc'[random(3)]}\n`).join('')
+    const [before, after] = [text(), text()]
+    // Few enough lines that all of them are near a change.
+    const { lines } = readTexts('a.txt', before, after)
+    const without = (sign: string) => lines.filter((line) => !line.startsWith('@@') && !line.startsWith(sign)).map((line) => `${line.slice(1)}\n`).join('')
+    if (lines.length === 0) assert.equal(before, after)
+    else if (!lines.slice(1).some((line) => line.startsWith('@@')) && lines[0] === '@@ line 1' && before.length < 9 && after.length < 9) {
+      assert.deepEqual([without('+'), without('-')], [before, after])
+    }
+  }
+})
+
+test('rewriting a huge file is compared without running out of memory', () => {
+  const lines = (word: string) => Array.from({ length: 20_000 }, (_, index) => `${word} ${index}\n`).join('')
+  const change = readTexts('a.txt', lines('old'), lines('new'))
+  assert.deepEqual([change.added, change.removed, change.lines.length], [20_000, 20_000, 1001])
+  const small = readTexts('a.txt', lines('old'), lines('old').replace('old 15000', 'new'))
+  assert.deepEqual([small.added, small.removed], [1, 1])
 })

@@ -1,4 +1,3 @@
-import { diff } from 'node:util'
 import type { Change } from '../shared.ts'
 
 /** Longer changes are cut, so one huge file can't slow the window down. */
@@ -59,8 +58,7 @@ const CONTEXT = 3
 /** A file's whole text before and after an edit. Without `before`, it's new. */
 export function readTexts(file: string, before: string | null, after: string): Omit<Change, 'id'> {
   if (before === null) return toChange(file, false, signed('+', after))
-  // It says what the first has that the second doesn't, so the newer goes first.
-  const steps = diff(signed('', after), signed('', before)).map(([kind, text]) => (kind === 0 ? ' ' : kind === 1 ? '+' : '-') + text)
+  const steps = compare(signed('', before), signed('', after)) ?? [...signed('-', before), ...signed('+', after)]
   const near = steps.map((_, at) => steps.slice(Math.max(0, at - CONTEXT), at + CONTEXT + 1).some((step) => step[0] !== ' '))
   let line = 1
   const lines = steps.flatMap((step, at) => {
@@ -69,6 +67,47 @@ export function readTexts(file: string, before: string | null, after: string): O
     return near[at] ? [...start, step] : []
   })
   return toChange(file, false, lines)
+}
+
+/** The most lines two versions can differ by and still be compared, because that takes time and memory for its square. */
+const MAX_APART = 2000
+
+/** The lines of both, starting with a space if they're the same, "-" if only the old has it and "+" if only the new. Null if they differ too much. It's Myers' algorithm. */
+function compare(old: string[], now: string[]): string[] | null {
+  /** How far into the old each diagonal gets, for each number of differences. A diagonal is how much further that is than into the new. */
+  const reached: Int32Array[] = []
+  const from = (diagonal: number, apart: number) => {
+    const last = reached[apart - 1]!
+    const at = (diagonal: number) => last[diagonal + apart - 1]!
+    const adds = diagonal === -apart || (diagonal !== apart && at(diagonal - 1) < at(diagonal + 1))
+    return { adds, start: adds ? at(diagonal + 1) : at(diagonal - 1) + 1 }
+  }
+  for (let apart = 0; apart <= MAX_APART; apart++) {
+    const next = new Int32Array(2 * apart + 1)
+    reached.push(next)
+    for (let diagonal = -apart; diagonal <= apart; diagonal += 2) {
+      let at = apart === 0 ? 0 : from(diagonal, apart).start
+      while (at < old.length && at - diagonal < now.length && old[at] === now[at - diagonal]) at++
+      next[diagonal + apart] = at
+      if (at < old.length || at - diagonal < now.length) continue
+      return trace(apart)
+    }
+  }
+  return null
+
+  function trace(apart: number): string[] {
+    const lines: string[] = []
+    let at = old.length
+    let diagonal = old.length - now.length
+    for (; apart > 0; apart--) {
+      const { adds, start } = from(diagonal, apart)
+      while (at > start) lines.push(` ${old[--at]}`)
+      lines.push(adds ? `+${now[at - diagonal - 1]}` : `-${old[--at]}`)
+      diagonal += adds ? 1 : -1
+    }
+    while (at > 0) lines.push(` ${old[--at]}`)
+    return lines.reverse()
+  }
 }
 
 function toChange(file: string, inStudio: boolean, lines: string[]): Omit<Change, 'id'> {
