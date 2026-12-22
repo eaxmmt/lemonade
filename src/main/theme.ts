@@ -2,14 +2,16 @@ import { BrowserWindow, nativeTheme } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Theme } from '../shared.ts'
 
-/** The canvas and the Windows buttons on it, the same as in app.css. */
+/** The canvas, which shows until the page does, and the Windows buttons. They're the same as in app.css. */
 const COLORS = {
-  dark: { color: '#0B0C0E', symbolColor: '#B2B8C6' },
-  light: { color: '#FFFFFF', symbolColor: '#4F5561' },
+  dark: { canvas: '#1F1A24', buttons: '#E7D0DD' },
+  light: { canvas: '#FCF7FC', buttons: '#6E2355' },
 }
 
-export function windowColors() {
-  return COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']
+/** What a window looks like around its page. The buttons have no background, because what's under them changes. */
+export function windowLook() {
+  const { canvas, buttons } = COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']
+  return { backgroundColor: canvas, titleBarOverlay: { color: '#00000000', symbolColor: buttons } }
 }
 
 /** Keeps the theme in a file, so the windows open in the right color. The pages follow through CSS. */
@@ -18,8 +20,9 @@ export function createTheme(file: string) {
   // Windows can change its own theme at any time too.
   nativeTheme.on('updated', () => {
     for (const win of BrowserWindow.getAllWindows()) {
-      win.setBackgroundColor(windowColors().color)
-      win.setTitleBarOverlay(windowColors())
+      const { backgroundColor, titleBarOverlay } = windowLook()
+      win.setBackgroundColor(backgroundColor)
+      win.setTitleBarOverlay(titleBarOverlay)
     }
   })
   return {

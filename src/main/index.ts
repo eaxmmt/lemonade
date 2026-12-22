@@ -23,7 +23,7 @@ import { isFolder } from './paths.ts'
 import { createInstaller, createSetup } from './setup.ts'
 import { createSkills } from './skills.ts'
 import { watchPlaces } from './studio.ts'
-import { createTheme, windowColors } from './theme.ts'
+import { createTheme, windowLook } from './theme.ts'
 import { createTurns } from './turns.ts'
 import { createUpdater } from './updates.ts'
 import { addZoom, TITLEBAR } from './zoom.ts'
@@ -41,13 +41,14 @@ let tray: Tray | undefined
 
 /** Opens a window with Lemonade's page. `query` says what the page shows. */
 function openWindow(options: BrowserWindowConstructorOptions, query = ''): BrowserWindow {
+  const { backgroundColor, titleBarOverlay } = windowLook()
   const opened = new BrowserWindow({
     ...options,
     show: false,
     icon: iconFile,
-    backgroundColor: windowColors().color,
+    backgroundColor,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { ...windowColors(), height: TITLEBAR },
+    titleBarOverlay: { ...titleBarOverlay, height: TITLEBAR },
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), sandbox: true },
   })
   opened.once('ready-to-show', () => opened.show())
