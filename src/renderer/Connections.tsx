@@ -1,6 +1,6 @@
-import { isFor, type State, type Thread } from '../shared.ts'
+import { useState, type ReactNode } from 'react'
+import { isFor, type Group, type OpenPlaces, type Place, type State, type Thread } from '../shared.ts'
 import { Icon, OpenDot, ProviderIcon } from './icons.tsx'
-import { NewThreadIn, StudioHints } from './OpenPlaces.tsx'
 
 interface Props {
   state: State
@@ -63,6 +63,54 @@ export function Connections({ state, onSelect, onNewThread }: Props) {
         )}
       </section>
     </div>
+  )
+}
+
+/** What to do when threads can't tell what's open in Studio. */
+function StudioHints({ places, unseen }: OpenPlaces) {
+  const count = (place: Place) => places.filter((other) => !other.placeId && !place.placeId && other.name.toLowerCase() === place.name.toLowerCase()).length
+  const clash = places.find((place) => count(place) > 1)
+  return (
+    <>
+      {unseen && (
+        <details>
+          <summary>Can't see a place in Studio</summary>
+          <p className="muted">Open one, or in Studio turn on Assistant → … → Manage MCP Servers → Enable Studio as MCP server.</p>
+        </details>
+      )}
+      {clash && (
+        <details>
+          <summary>More than one {clash.name} is open</summary>
+          <p className="muted">Threads can't tell local files with the same name apart. Close the ones you don't mean, or rename a file.</p>
+        </details>
+      )}
+    </>
+  )
+}
+
+interface NewThreadProps {
+  place: Place
+  /** Added first if there's none. */
+  group: Group | undefined
+  onNewThread: Props['onNewThread']
+  className?: string
+  children: ReactNode
+}
+
+/** A button that starts a thread in a place. */
+function NewThreadIn({ place, group, onNewThread, className, children }: NewThreadProps) {
+  const [adding, setAdding] = useState(false)
+
+  async function add(): Promise<void> {
+    setAdding(true)
+    await onNewThread(() => group?.id ?? window.lemonade.createGroup(place.name, null, place.placeId))
+    setAdding(false)
+  }
+
+  return (
+    <button className={className} title={`New thread in ${place.name}`} aria-label={`New thread in ${place.name}`} disabled={adding} onClick={add}>
+      {children}
+    </button>
   )
 }
 

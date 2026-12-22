@@ -1,16 +1,14 @@
 import { useEffect, useEffectEvent, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import type { Group, State, Thread } from '../shared.ts'
+import type { Group, Thread } from '../shared.ts'
 import { Vault } from './Vault.tsx'
 import { Changes } from './Changes.tsx'
 import { Icon, type IconName } from './icons.tsx'
-import { OpenPlaces } from './OpenPlaces.tsx'
 import { ALL_TABS, closeTab, moveBelow, moveUp, openTab, TABS, type Layout, type Tab } from './panelLayout.ts'
 import { ResizeHandle } from './ResizeHandle.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
 
 interface Props {
-  state: State
   /** The one that's shown, with its group. */
   thread: Thread | undefined
   group: Group | undefined
@@ -25,7 +23,6 @@ interface Props {
   panelButton: ReactNode
   run: Run
   load: (read: () => Promise<unknown>) => void
-  onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
 }
 
 const ICONS: Record<Tab, IconName> = { changes: 'changes', vault: 'book' }
@@ -36,7 +33,7 @@ const KEYS: Record<Tab, string> = { changes: 'D', vault: 'V' }
 const SHARE_KEY = 'panelShare'
 
 /** The right side of the window, for what's going on around the threads. It can be split to show two tabs at once. */
-export function Panel({ state, thread, group, layout, onLayout, maximized, onMaximize, sidebarButton, panelButton, run, load, onNewThread }: Props) {
+export function Panel({ thread, group, layout, onLayout, maximized, onMaximize, sidebarButton, panelButton, run, load }: Props) {
   const { tabs, active, below } = layout
   const [share, setShare] = useState(() => Number(localStorage.getItem(SHARE_KEY)) || 0.5)
   const closed = ALL_TABS.filter((tab) => tab !== below && !tabs.includes(tab))
@@ -132,7 +129,6 @@ export function Panel({ state, thread, group, layout, onLayout, maximized, onMax
           </div>
         </>
       )}
-      <OpenPlaces open={state.open} blenderOpen={state.blenderOpen} groups={state.groups} threads={state.threads} onNewThread={onNewThread} />
     </aside>
   )
 }

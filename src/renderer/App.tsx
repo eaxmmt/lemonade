@@ -297,7 +297,6 @@ export function App() {
         </main>
         {state && showPanel && (
           <Panel
-            state={state}
             thread={thread}
             group={group}
             layout={layout}
@@ -308,7 +307,6 @@ export function App() {
             panelButton={panelButton}
             run={run}
             load={load}
-            onNewThread={startThread}
           />
         )}
       </div>

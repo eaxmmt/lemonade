@@ -99,7 +99,7 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 
 1. Install Blender with its regular installer.
 2. In Lemonade, open **Settings** and set up Blender under **Tools**.
-3. Open Blender, or restart it if it was open. It appears in the side panel once it's connected.
+3. Open Blender, or restart it if it was open. It appears under **Connections** once it's connected.
 
 ## Build the installer
 
