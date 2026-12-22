@@ -261,6 +261,14 @@ test('a thread can be handed off, and that one handed off again', async () => {
   turns.sendMessage(turns.handOff(second), 'Now a boss', settings)
   assert.match(started[2]!.turn.history!, /Build a lobby[^]*Now a shop/)
   assert.deepEqual(saved(second), [['user', 'Now a shop']])
+
+  // The first goes on by itself, which isn't part of what the second continues.
+  db.addMessage(first, 'user', 'Never mind the lobby')
+  started[1]!.finish()
+  await settle()
+  turns.sendMessage(second, 'Make it red', settings)
+  assert.match(started[3]!.turn.history!, /Build a lobby[^]*Now a shop/)
+  assert.doesNotMatch(started[3]!.turn.history!, /Never mind/)
 })
 
 test('a thread is named after its first message, then by its CLI, but never over a rename', () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { ACCESS, isFor, type Access, type AgentModel, type Answer, type Approval, type Cli, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
+import { ACCESS, isFor, type Access, type AgentModel, type Answer, type Approval, type Cli, type Conversation, type Group, type Image, type Message, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import { LostSession, type Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 import { pickModel, type Task } from './delegate.ts'
@@ -64,8 +64,14 @@ export function createTurns(
   function getHistory(threadId: string, sent = false): string | null {
     const { threads } = db.getState()
     const chain: string[] = []
-    for (let id: string | null = threadId; id !== null; id = threads.find((thread) => thread.id === id)?.continuesId ?? null) chain.unshift(id)
-    return describeHistory(chain.flatMap(db.getMessages).slice(0, sent ? -1 : undefined), chain.flatMap(db.getChanges))
+    const messages: Message[] = []
+    for (let id: string | null = threadId; id !== null; id = threads.find((thread) => thread.id === id)?.continuesId ?? null) {
+      chain.unshift(id)
+      // A thread that was handed off can go on by itself. Only what came before the next one's first message is part of it.
+      const next = messages[0]?.id ?? Infinity
+      messages.unshift(...db.getMessages(id).filter((message) => message.id < next))
+    }
+    return describeHistory(messages.slice(0, sent ? -1 : undefined), chain.flatMap(db.getChanges))
   }
 
   /** Whether the agent has answered or done anything since the last message. */
