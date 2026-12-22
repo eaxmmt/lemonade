@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Effort } from '../shared.ts'
 import { ANTIGRAVITY_HOME, startAgent } from './agents.ts'
@@ -40,8 +40,11 @@ const start = (cwd: string, home: string): ChildProcess | null =>
 
 /** Starts Antigravity's server for the Agent Client Protocol. Close it when done. */
 export function openAntigravity({ cwd, home, ...options }: Options, run = start) {
-  mkdirSync(path.join(home, 'antigravity-cli'), { recursive: true })
-  writeFileSync(path.join(home, 'antigravity-cli', 'settings.json'), JSON.stringify(SETTINGS))
+  const file = path.join(home, 'antigravity-cli', 'settings.json')
+  const settings = JSON.stringify(SETTINGS)
+  mkdirSync(path.dirname(file), { recursive: true })
+  // Writing empties it for a moment, when another thread's could be reading it.
+  if (!existsSync(file) || readFileSync(file, 'utf8') !== settings) writeFileSync(file, settings)
   const child = run(cwd, home)
   if (!child) throw new Error("Antigravity isn't installed.")
   const rpc = openRpc(child, { name: 'Antigravity', ...options })
