@@ -176,7 +176,8 @@ export function createTurns(
     try {
       const open = getPlaces().filter((place) => isFor(group, place))
       const last = db.getStudio(group.id)
-      let window = open.find(({ studioId }) => studioId === last) ?? (open.length === 1 ? open[0] : undefined)
+      // Nothing says which of several local files with the same name is meant, even if one was used before.
+      let window = open.length === 1 ? open[0] : undefined
       // Local files only have a name to go by, so this could be another file.
       if (window?.placeId === null && last !== null && window.studioId !== last) {
         const request = { title: `Use the ${window.name} that's open in Studio now?`, detail: REOPENED, always: null }

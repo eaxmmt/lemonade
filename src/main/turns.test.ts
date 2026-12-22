@@ -332,6 +332,8 @@ test('a local file in a new Studio window is only used once the user says so', a
   places = [window('a')]
   assert.equal(await send(), 'a')
   places = [window('b'), window('a')]
+  assert.equal(await send(), undefined)
+  places = [window('a')]
   assert.equal(await send(), 'a')
   places = [window('b')]
   assert.equal(await send('deny'), undefined)
