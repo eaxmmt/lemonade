@@ -45,8 +45,6 @@ export function createTurns(
   /** What each working thread is waiting for the user to answer. */
   const approvals = new Map<string, (Approval & { answer: (answer: Answer) => void })[]>()
 
-  /** The Studio window each group last used, by the group's ID. */
-  const windows = new Map<string, string>()
   /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
   let blenderUser: string | undefined
   /** The task each thread waits for. The thread that does it is null while it's about to start. */
@@ -177,15 +175,15 @@ export function createTurns(
     stop.signal.addEventListener('abort', stopDelegated, { once: true })
     try {
       const open = getPlaces().filter((place) => isFor(group, place))
-      const last = windows.get(group.id)
+      const last = db.getStudio(group.id)
       let window = open.find(({ studioId }) => studioId === last) ?? (open.length === 1 ? open[0] : undefined)
       // Local files only have a name to go by, so this could be another file.
-      if (window?.placeId === null && last !== undefined && window.studioId !== last) {
+      if (window?.placeId === null && last !== null && window.studioId !== last) {
         const request = { title: `Use the ${window.name} that's open in Studio now?`, detail: REOPENED, always: null }
         if ((await ask(threadId, request, stop.signal)) !== 'allow') window = undefined
         if (stop.signal.aborted) return
       }
-      if (window) windows.set(group.id, window.studioId)
+      if (window && window.studioId !== last) db.setStudio(group.id, window.studioId)
       // A local file's window can't change during a turn.
       const getPlace = () => getPlaces().find((place) => isFor(group, place) && (place.placeId !== null || place.studioId === window?.studioId)) ?? null
       if (window) {

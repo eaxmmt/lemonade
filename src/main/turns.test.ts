@@ -18,6 +18,18 @@ let models: AgentModel[]
 let dir: string
 let obby: string
 
+/** As after starting Lemonade, which only has what's saved. */
+function start() {
+  turns = createTurns(
+    db,
+    (turn) => new Promise((finish, fail) => started.push({ turn, finish, fail })),
+    (event) => events.push(event),
+    () => places,
+    () => null,
+    async () => models,
+  )
+}
+
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
   obby = path.join(dir, 'obby')
@@ -27,14 +39,7 @@ beforeEach(() => {
   places = []
   models = [{ id: 'gpt-7-old', name: 'GPT-7 Old', older: true }, { id: 'gpt-7', name: 'GPT-7', older: false }]
   started = []
-  turns = createTurns(
-    db,
-    (turn) => new Promise((finish, fail) => started.push({ turn, finish, fail })),
-    (event) => events.push(event),
-    () => places,
-    () => null,
-    async () => models,
-  )
+  start()
   db.createGroup('Obby', obby)
 })
 
@@ -332,6 +337,11 @@ test('a local file in a new Studio window is only used once the user says so', a
   assert.equal(await send('deny'), undefined)
   assert.equal(await send('allow'), 'b')
   assert.equal(await send(), 'b')
+  start()
+  assert.equal(await send(), 'b')
+  places = [window('d')]
+  start()
+  assert.equal(await send('deny'), undefined)
 
   places = [window('c')]
   const before = started.length

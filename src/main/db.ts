@@ -12,7 +12,8 @@ const SCHEMA = `
     folder TEXT NOT NULL,
     placeId TEXT UNIQUE,
     pinned INTEGER NOT NULL DEFAULT 0,
-    picked INTEGER NOT NULL DEFAULT 0
+    picked INTEGER NOT NULL DEFAULT 0,
+    studioId TEXT
   ) STRICT;
   CREATE TABLE IF NOT EXISTS threads (
     id TEXT PRIMARY KEY,
@@ -81,7 +82,7 @@ export function openDb(file: string, defaultRoot: string) {
   sql.exec(SCHEMA)
   // Databases made before these columns existed.
   for (const [table, added] of [
-    ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0']],
+    ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0', 'studioId TEXT']],
     ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0', 'parentId TEXT REFERENCES threads(id)']],
     ['messages', ['worked INTEGER', 'cli TEXT']],
   ] as const) {
@@ -102,7 +103,7 @@ export function openDb(file: string, defaultRoot: string) {
 
   const groups = () =>
     sql
-      .prepare('SELECT * FROM groups ORDER BY rowid')
+      .prepare('SELECT id, name, folder, placeId, pinned, picked FROM groups ORDER BY rowid')
       .all()
       .map((group) => ({ ...group, pinned: group['pinned'] === 1, picked: group['picked'] === 1 }) as unknown as Group)
 
@@ -149,6 +150,11 @@ export function openDb(file: string, defaultRoot: string) {
 
     setPinned: (id: string, pinned: boolean) =>
       update('UPDATE groups SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id),
+
+    /** The Studio window a group last used. Null before its first. */
+    getStudio: (id: string): string | null => (sql.prepare('SELECT studioId FROM groups WHERE id = ?').get(id)?.['studioId'] ?? null) as string | null,
+
+    setStudio: (id: string, studioId: string) => update('UPDATE groups SET studioId = ? WHERE id = ?', studioId, id),
 
     /** `continuesId` is the thread it's handed off from, and `parentId` the one whose agent started it, if any. */
     createThread(groupId: string, continuesId: string | null = null, parentId: string | null = null): string {
