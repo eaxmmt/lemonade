@@ -382,12 +382,16 @@ export function createTurns(
       error: errors.get(threadId) ?? null,
     }),
 
-    /** Starts a thread that continues this one. What was said is only read once it gets a message. */
+    /** Starts a thread that continues this one, with the same access. What was said is only read once it gets a message. */
     handOff(threadId: string): string {
       const thread = db.getState().threads.find((thread) => thread.id === threadId)
       if (!thread) throw new Error('That thread no longer exists.')
       if (db.getMessages(threadId).length === 0) throw new Error("There's nothing to hand off yet.")
-      return db.createThread(thread.groupId, threadId)
+      return db.together(() => {
+        const id = db.createThread(thread.groupId, threadId)
+        db.setAccess(id, thread.access)
+        return id
+      })
     },
 
     /** Does nothing if the thread isn't working. */

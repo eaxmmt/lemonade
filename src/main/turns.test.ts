@@ -679,19 +679,21 @@ test('a message that cannot be sent is refused and not saved', () => {
   assert.equal(started.length, 1)
 })
 
-test("access is a thread's own, starts at asking, and can't change while it works", async () => {
+test("access is a thread's own, starts at full, and can't change while it works", async () => {
   const [one, two] = [newThread(), newThread()]
-  turns.setAccess(one, 'full')
+  turns.setAccess(one, 'ask')
   assert.throws(() => turns.setAccess(one, 'everything' as Access), /access/)
   turns.sendMessage(one, 'Hi', settings)
   turns.sendMessage(two, 'Hi', settings)
-  assert.deepEqual(started.map(({ turn }) => turn.access), ['full', 'ask'])
-  assert.throws(() => turns.setAccess(one, 'ask'), /Stop this thread/)
+  assert.deepEqual(started.map(({ turn }) => turn.access), ['ask', 'full'])
+  assert.throws(() => turns.setAccess(one, 'full'), /Stop this thread/)
   started[0]!.finish()
   await settle()
   turns.setAccess(one, 'auto')
   turns.sendMessage(one, 'Again', settings)
   assert.equal(started[2]!.turn.access, 'auto')
+  const next = turns.handOff(one)
+  assert.equal(db.getState().threads.find(({ id }) => id === next)?.access, 'auto')
 })
 
 test('approvals wait for their own answer, and stop waiting when they no longer matter', async () => {

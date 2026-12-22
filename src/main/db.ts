@@ -177,11 +177,11 @@ export function openDb(file: string, defaultRoot: string) {
 
     setStudio: (id: string, studioId: string) => update('UPDATE groups SET studioId = ? WHERE id = ?', studioId, id),
 
-    /** `continuesId` is the thread it's handed off from, and `parentId` the one whose agent started it, if any. */
+    /** Has full access until that's changed. `continuesId` is the thread it's handed off from, and `parentId` the one whose agent started it, if any. */
     createThread(groupId: string, continuesId: string | null = null, parentId: string | null = null): string {
       const id = randomUUID()
       sql
-        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt, continuesId, parentId) VALUES (?, ?, ?, 'claude', ?, ?, ?)")
+        .prepare("INSERT INTO threads (id, groupId, title, cli, access, activeAt, continuesId, parentId) VALUES (?, ?, ?, 'claude', 'full', ?, ?, ?)")
         .run(id, groupId, NEW_THREAD, Date.now(), continuesId, parentId)
       return id
     },

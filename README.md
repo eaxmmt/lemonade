@@ -33,7 +33,7 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 
 ### Access
 
-Each thread has its own access level:
+Each thread has its own access level. New ones start with **Full access**, and a handed off one keeps the level it had:
 
 | Level | What the agent can do |
 |---|---|
