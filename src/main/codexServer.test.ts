@@ -55,12 +55,15 @@ test("Codex's own questions are answered, and dropped when they stop mattering",
   assert.equal(signals.at(-1)?.aborted, true)
 })
 
-test("a crash ends what waits, even if something Codex started keeps its output open", async () => {
+test("a crash ends what waits, even if something Codex started keeps its output open, and so does closing it", async () => {
   const { child, start } = fakeCodex()
   const codex = openCodex({ cwd: '.' }, start)
   const waiting = codex.request('one')
   child.emit('exit', 1)
-  await assert.rejects(waiting, /stopped unexpectedly/)
+  const deaf = fakeCodex()
+  const unheard = openCodex({ cwd: '.' }, deaf.start).request('one')
+  deaf.child.stdout.end()
+  await Promise.all([assert.rejects(waiting, /stopped unexpectedly/), assert.rejects(unheard, /stopped unexpectedly/)])
 })
 
 test('nothing that arrives after the end is passed on', async () => {

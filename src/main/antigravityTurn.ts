@@ -111,6 +111,8 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
   }
   turn.stop.addEventListener('abort', stop, { once: true })
   try {
+    // While the gate opened, nothing heard it.
+    if (turn.stop.aborted) return
     antigravity = open({
       cwd: turn.folder,
       home,

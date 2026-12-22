@@ -33,6 +33,8 @@ export function openRpc(child: ChildProcess, { name, onNotice, onRequest }: Opti
   child.on('close', endUnexpectedly)
   // What it started can keep its output open after it's gone, and then "close" doesn't come.
   child.on('exit', () => setTimeout(endUnexpectedly, REST_TIME))
+  // Nor does it if it goes on without its output, where no answer can come from anymore.
+  child.stdout!.on('end', () => setTimeout(endUnexpectedly, REST_TIME)).on('error', end)
   child.stdin!.on('error', end)
   // Left alone, a full pipe would stop it.
   child.stderr?.resume()
