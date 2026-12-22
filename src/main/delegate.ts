@@ -34,6 +34,8 @@ const TOOL: OwnServer['tools'][number] = {
     },
     required: ['agent', 'task'],
   },
+  // Otherwise Claude Code only shows it after a search, and Claude guesses its input first.
+  _meta: { 'anthropic/alwaysLoad': true },
 }
 
 /** Lets an agent give tasks to others, or null if it can't. */

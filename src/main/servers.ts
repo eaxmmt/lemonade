@@ -6,7 +6,7 @@ import { openRpc } from './rpc.ts'
 
 /** An MCP server that's part of Lemonade, instead of a program of its own. */
 export interface OwnServer {
-  tools: { name: string; description: string; inputSchema: object }[]
+  tools: { name: string; description: string; inputSchema: object; _meta?: object }[]
   /** Rejects with what to tell the agent if it didn't work. Images are PNGs in base64. */
   call: (tool: string, input: Record<string, unknown>) => Promise<{ text: string; images?: string[] }>
   /** Its calls can take hours. */
