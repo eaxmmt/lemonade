@@ -64,7 +64,10 @@ Open these as tabs, move one to the lower half to see two at once, or let the pa
 
 - **Changes:** the edits each thread made to files and Studio scripts, shown as diffs. This doesn't need Git. Changes made by shell commands or by running Luau aren't listed.
 - **Vault:** browse an Obsidian vault in its own folders, add notes to a message, and save screenshots to the vault. Only the notes you add are sent.
-- **Connections:** what's open in Studio and Blender, and which threads are working there.
+
+### Connections
+
+The link button at the bottom of the sidebar shows what's open in Studio and Blender, and which threads are working there. Start a thread in an open place from here too.
 
 ### Skills
 

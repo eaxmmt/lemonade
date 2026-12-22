@@ -230,8 +230,10 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .bottom-sections { margin-top: auto; }
 .no-matches { padding: 8px; }
 .sidebar-footer { flex: none; padding: 4px 8px 8px; display: flex; gap: 6px; }
-.sidebar-footer .icon-button { width: 30px; height: 30px; }
-.sidebar-footer .icon { width: 16px; height: 16px; }
+.sidebar-footer > .icon-button { width: 30px; height: 30px; }
+.sidebar-footer > button > .icon { width: 16px; height: 16px; }
+.connections-button { anchor-name: --connections-button; }
+.connections-button:has(+ :popover-open) { background: var(--selected); color: var(--text); }
 .update-button { flex: 0 1 auto; min-width: 0; height: 30px; margin-left: auto; color: var(--accent); }
 .app-update-button { flex: none; height: 30px; margin: 4px 8px 0; color: var(--accent); }
 :is(.update-button, .app-update-button).failed { color: var(--error); }
@@ -391,6 +393,13 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 :is(.launcher, .tab-menu) button:hover { background: var(--hover); }
 .launcher .icon { width: 16px; height: 16px; }
 
+.connections {
+  position: fixed; inset: auto; position-anchor: --connections-button; position-area: top span-right; margin: 0 0 8px;
+  width: 320px; max-height: 70vh; padding: 10px; overflow-y: auto;
+  border: 1px solid var(--border-hover); border-radius: 12px; background: var(--overlay); color: var(--text);
+  box-shadow: 0 16px 40px var(--shadow); font-size: 13px;
+}
+.connections .muted { padding: 2px 8px; }
 .connections section + section { margin-top: 18px; }
 .connections h2 { padding: 4px 8px 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .connections details { padding: 0 8px 8px; font-size: 12px; color: var(--text-2); }

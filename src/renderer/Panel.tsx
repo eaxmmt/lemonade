@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useState, type CSSProperties, type KeyboardE
 import type { Group, State, Thread } from '../shared.ts'
 import { Vault } from './Vault.tsx'
 import { Changes } from './Changes.tsx'
-import { Connections } from './Connections.tsx'
 import { Icon, type IconName } from './icons.tsx'
 import { OpenPlaces } from './OpenPlaces.tsx'
 import { ALL_TABS, closeTab, moveBelow, moveUp, openTab, TABS, type Layout, type Tab } from './panelLayout.ts'
@@ -26,19 +25,18 @@ interface Props {
   panelButton: ReactNode
   run: Run
   load: (read: () => Promise<unknown>) => void
-  onSelect: (threadId: string) => void
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
 }
 
-const ICONS: Record<Tab, IconName> = { changes: 'changes', vault: 'book', connections: 'link' }
+const ICONS: Record<Tab, IconName> = { changes: 'changes', vault: 'book' }
 /** Opens each tab from the empty panel. */
-const KEYS: Record<Tab, string> = { changes: 'D', vault: 'V', connections: 'C' }
+const KEYS: Record<Tab, string> = { changes: 'D', vault: 'V' }
 
 /** The upper half's share of the height. */
 const SHARE_KEY = 'panelShare'
 
 /** The right side of the window, for what's going on around the threads. It can be split to show two tabs at once. */
-export function Panel({ state, thread, group, layout, onLayout, maximized, onMaximize, sidebarButton, panelButton, run, load, onSelect, onNewThread }: Props) {
+export function Panel({ state, thread, group, layout, onLayout, maximized, onMaximize, sidebarButton, panelButton, run, load, onNewThread }: Props) {
   const { tabs, active, below } = layout
   const [share, setShare] = useState(() => Number(localStorage.getItem(SHARE_KEY)) || 0.5)
   const closed = ALL_TABS.filter((tab) => tab !== below && !tabs.includes(tab))
@@ -57,7 +55,6 @@ export function Panel({ state, thread, group, layout, onLayout, maximized, onMax
         <p className="muted">Pick a thread to see what it changed.</p>
       ),
     vault: () => <Vault threadId={thread?.id} run={run} />,
-    connections: () => <Connections state={state} onSelect={onSelect} onNewThread={onNewThread} />,
   }
 
   return (
@@ -135,10 +132,7 @@ export function Panel({ state, thread, group, layout, onLayout, maximized, onMax
           </div>
         </>
       )}
-      {/* Connections already says all of this. */}
-      {active !== 'connections' && below !== 'connections' && (
-        <OpenPlaces open={state.open} blenderOpen={state.blenderOpen} groups={state.groups} threads={state.threads} onNewThread={onNewThread} />
-      )}
+      <OpenPlaces open={state.open} blenderOpen={state.blenderOpen} groups={state.groups} threads={state.threads} onNewThread={onNewThread} />
     </aside>
   )
 }

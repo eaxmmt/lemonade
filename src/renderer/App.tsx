@@ -308,7 +308,6 @@ export function App() {
             panelButton={panelButton}
             run={run}
             load={load}
-            onSelect={select}
             onNewThread={startThread}
           />
         )}

@@ -1,6 +1,7 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { isFor, isListed, type Group, type State, type Thread } from '../shared.ts'
 import type { Page } from './App.tsx'
+import { Connections, CONNECTIONS_ID } from './Connections.tsx'
 import { EditableName } from './EditableName.tsx'
 import { GroupBadge, Icon, Lemon, ProviderIcon, StudioMark } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
@@ -182,6 +183,10 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
         <button className="icon-button" title="Usage" aria-label="Usage" onClick={() => run(window.lemonade.openUsage)}>
           <Icon name="chart" />
         </button>
+        <button className="icon-button connections-button" title="Connections" aria-label="Connections" popoverTarget={CONNECTIONS_ID}>
+          <Icon name="link" />
+        </button>
+        <Connections state={state} onSelect={onSelect} onNewThread={newThread} />
         <UpdateButton state={state} run={run} />
       </footer>
     </nav>

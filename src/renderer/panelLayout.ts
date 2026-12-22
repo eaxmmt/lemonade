@@ -1,5 +1,5 @@
 /** What the right panel can show. */
-export const TABS = { changes: 'Changes', vault: 'Vault', connections: 'Connections' }
+export const TABS = { changes: 'Changes', vault: 'Vault' }
 export type Tab = keyof typeof TABS
 export const ALL_TABS = Object.keys(TABS) as Tab[]
 

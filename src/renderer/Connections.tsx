@@ -8,12 +8,21 @@ interface Props {
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
 }
 
-/** What's open in Studio and Blender, with the threads that are working in each. */
+export const CONNECTIONS_ID = 'connections'
+
+/** What's open in Studio and Blender, with the threads that are working in each. It opens over its button in the sidebar. */
 export function Connections({ state, onSelect, onNewThread }: Props) {
   const { places, unseen } = state.open
   const blenderThreads = state.threads.filter((thread) => thread.id === state.usingBlender)
   return (
-    <div className="connections">
+    <div
+      id={CONNECTIONS_ID}
+      className="connections"
+      popover="auto"
+      role="dialog"
+      aria-label="Connections"
+      onClick={({ target, currentTarget }) => (target as Element).closest('button') && currentTarget.hidePopover()}
+    >
       <section aria-label="Roblox Studio">
         <h2>Roblox Studio</h2>
         <StudioHints places={places} unseen={unseen} />
