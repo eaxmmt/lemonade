@@ -202,11 +202,15 @@ test("a project's own rules can't allow commands, wherever Codex saved that it's
 async function play(notices: [method: string, params: object][], more: Partial<Turn> = {}, account: object | null = {}, onCall: (method: string, params: any) => void = () => {}) {
   const calls: [string, any][] = []
   const said = { sessions: [] as string[], deltas: '', texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[] }
-  let closed = false
+  let [closed, ended] = [false, false]
   const open = (({ onNotice }: Parameters<typeof openCodex>[0]) => ({
     failed: new Promise<never>(() => {}),
     stop: () => {},
-    close: () => (closed = true),
+    async close() {
+      closed = true
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      ended = true
+    },
     async request(method: string, params: any) {
       calls.push([method, params])
       onCall(method, params)
@@ -225,7 +229,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
     onPermission: () => {}, onTitle: () => {}, ...more,
   }
   await runCodexTurn(turn, open).finally(() => assert(closed))
-  return { calls: Object.fromEntries(calls), said }
+  return { calls: Object.fromEntries(calls), said, ended }
 }
 
 const begun: [string, object] = ['turn/started', { turn: { id: 'u' } }]
@@ -315,6 +319,12 @@ test('Codex can give out tasks through the gate, for as long as they take', asyn
 test('Codex is closed even if its usage can’t be saved', async () => {
   // `play` checks that it was closed.
   await assert.rejects(play([begun, done], { onUsage: () => { throw new Error('disk is full') } }), /disk is full/)
+})
+
+test('a stopped turn is only over once Codex has ended', async () => {
+  const stop = new AbortController()
+  const { ended } = await play([begun], { stop: stop.signal }, {}, (method) => method === 'turn/start' && setTimeout(() => stop.abort()))
+  assert.equal(ended, true)
 })
 
 test('only auto starts a second thread, which is never saved, to review calls', async () => {

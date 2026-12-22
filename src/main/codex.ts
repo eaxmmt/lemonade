@@ -153,9 +153,11 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
     // First, because saving the usage could fail.
-    codex.close()
+    const closed = codex.close()
     gate?.close()
     usage.report()
+    // A stopped agent mustn't go on changing things while the thread seems done, or after Lemonade quits.
+    if (turn.stop.aborted) await closed
   }
 }
 

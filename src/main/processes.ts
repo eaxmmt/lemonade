@@ -57,12 +57,21 @@ export function stop(child: ChildProcess): void {
   spawnSync(systemProgram('taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, timeout: 5000 })
 }
 
-/** Lets a process end by itself once it gets no more input, or ends it if it doesn't. */
-export function endInput(child: ChildProcess, time = 5000): void {
+/** Lets a process end by itself once it gets no more input, or ends it if it doesn't. Resolves once it has ended. */
+export function endInput(child: ChildProcess, time = 5000): Promise<void> {
   child.stdin!.end()
-  if (child.exitCode !== null) return
-  const timer = setTimeout(() => stop(child), time)
-  child.once('exit', () => clearTimeout(timer))
+  // Without an ID, it never started.
+  if (child.pid === undefined || child.exitCode !== null) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      stop(child)
+      resolve()
+    }, time)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
 }
 
 /** How long to wait for the rest of the output. What a process started can keep that open after it's gone. */

@@ -106,10 +106,10 @@ export function openRpc(child: ChildProcess, { name, onNotice, onRequest }: Opti
     drop: (id: number | string): void => asked.get(id)?.abort(),
     /** Rejects when the process ends, and never resolves. */
     failed,
-    /** Lets the process save what it has and end by itself, or ends it if it doesn't. */
-    close(): void {
+    /** Lets the process save what it has and end by itself, or ends it if it doesn't. Resolves once it has ended. */
+    close(): Promise<void> {
       end(new Error(`${name} was closed.`))
-      endInput(child)
+      return endInput(child)
     },
     /** Ends the process now, failing whatever still waits with an error. */
     stop: stopNow,

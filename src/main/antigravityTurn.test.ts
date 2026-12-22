@@ -138,7 +138,7 @@ async function run(updates: object[], more: Partial<Turn> = {}, fail?: string) {
       for (const update of updates) onNotice('session/update', { sessionId: 's', update })
       return { stopReason: 'end_turn' }
     },
-    notify: () => {}, drop: () => {}, failed: new Promise<never>(() => {}), close: () => {}, stop: () => {},
+    notify: () => {}, drop: () => {}, failed: new Promise<never>(() => {}), close: async () => {}, stop: () => {},
   })
   await runAntigravityTurn(turn, open, path.join(root, 'home'))
   return seen

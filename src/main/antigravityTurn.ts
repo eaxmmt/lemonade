@@ -163,9 +163,11 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
     // First, because saving the usage could fail.
-    antigravity?.close()
+    const closed = antigravity?.close()
     gate.close()
     usage.report()
+    // A stopped agent mustn't go on changing things while the thread seems done, or after Lemonade quits.
+    if (turn.stop.aborted) await closed
   }
 }
 

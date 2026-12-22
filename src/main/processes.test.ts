@@ -30,8 +30,15 @@ test('one that ignores the end of its input is stopped', async (t) => {
   const child = node("setTimeout(() => {}, 30000); console.log('ready')")
   t.after(() => stop(child))
   await once(child.stdout, 'data')
-  endInput(child, 100)
-  await once(child, 'exit')
+  await Promise.all([endInput(child, 100), once(child, 'exit')])
+  await endInput(child)
+})
+
+test('closing the input waits until the process has ended', async () => {
+  const child = node("process.stdin.resume().on('end', () => setTimeout(() => process.exit(7), 200)); console.log('ready')")
+  await once(child.stdout, 'data')
+  await endInput(child)
+  assert.equal(child.exitCode, 7)
 })
 
 test('lines arrive whole, whatever is in them', async () => {
