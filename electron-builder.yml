@@ -2,9 +2,10 @@
 appId: com.lemonade.app
 directories:
   buildResources: resources
-# Everything the app uses is bundled into out/.
+# Everything the app uses is bundled into out/, except the icon that the tray and notifications show.
 files:
   - out/{main,preload,renderer}/**
+  - resources/icon.png
   - package.json
   - '!node_modules/**'
 electronLanguages: en-US
