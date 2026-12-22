@@ -17,6 +17,9 @@ import { describeCall, describeThought, readOutput, shortPath, type StepReport }
 
 const STOP_TIME = 5000
 
+/** Codex runs other tools from scripts, which only wait a few seconds. Then the model has to keep asking, and can give up without a word. */
+const DIRECT = { 'features.code_mode.direct_only_tool_namespaces': [`mcp__${DELEGATE_SERVER}`] }
+
 /** Resolves when Codex is done, and rejects if the turn failed. */
 export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> {
   const own = [blenderTools(turn.getBlender, turn.folder), delegateTools(turn.delegate)].filter((tools) => tools !== null)
@@ -103,7 +106,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
       sandbox: 'danger-full-access',
-      config: { ...serverConfig(apps, gate?.servers), ...distrust(turn.folder) },
+      config: { ...serverConfig(apps, gate?.servers), ...DIRECT, ...distrust(turn.folder) },
     }
     if (turn.access === 'auto') {
       reviewer = codex.request('thread/start', { ...settings, ephemeral: true }).then(({ thread }) => thread.id)

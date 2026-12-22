@@ -295,6 +295,7 @@ test('Codex can give out tasks through the gate, for as long as they take', asyn
   const server = calls['thread/start'].config['mcp_servers.lemonade_threads']
   assert.match(server.url, /^http:\/\/127\.0\.0\.1:\d+\/lemonade_threads$/)
   assert.deepEqual([server.default_tools_approval_mode, server.tool_timeout_sec], ['prompt', 86_400])
+  assert.deepEqual(calls['thread/start'].config['features.code_mode.direct_only_tool_namespaces'], ['mcp__lemonade_threads'])
   assert.match(calls['turn/start'].additionalContext.lemonade.value, /delegate tool/)
 })
 
