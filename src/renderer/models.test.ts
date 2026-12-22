@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getModels, listModels, loadChoice, saveModels } from './models.ts'
+import { getModels, listModels, loadChoice, saveModels, updateChoice } from './models.ts'
 
 const saved = new Map<string, string>()
 globalThis.localStorage = {
@@ -25,6 +25,12 @@ test('an agent that says nothing keeps its models', () => {
   const before = names('codex')
   saveModels('codex', [])
   assert.deepEqual(names('codex'), before)
+})
+
+test('what was picked follows what its provider offers now', () => {
+  const pick = (id: string) => updateChoice({ model: { id, name: 'Old name', provider: 'codex' }, effort: 'high' })
+  saveModels('codex', [{ id: 'gpt-9', name: 'GPT-9', older: false }, { id: 'gpt-8', name: 'GPT-8', older: true }])
+  assert.deepEqual([pick('gpt-8').model.name, pick('gone').model.id, pick('gone').effort], ['GPT-8', 'gpt-9', 'high'])
 })
 
 test("Antigravity's copies of other providers' models are left out", () => {

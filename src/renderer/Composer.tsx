@@ -4,7 +4,7 @@ import type { Access, ModelSettings, Thread } from '../shared.ts'
 import { AccessPicker } from './AccessPicker.tsx'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
-import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
+import { getModels, loadChoice, PROVIDERS, saveChoice, subscribeModels, updateChoice, type Choice } from './models.ts'
 import { changeUnsent, subscribeUnsent, unsentIn, type Attachment } from './unsent.ts'
 import { useBranch } from './useBranch.ts'
 
@@ -22,7 +22,10 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   const notes = useSyncExternalStore(subscribeNotes, () => notesFor(threadId))
   const { text, images, sending } = useSyncExternalStore(subscribeUnsent, () => unsentIn(threadId))
   const filePicker = useRef<HTMLInputElement>(null)
-  const [choice, setChoice] = useState(() => loadChoice(thread.sessionId === null ? null : thread.cli))
+  const [picked, setPicked] = useState(() => loadChoice(thread.sessionId === null ? null : thread.cli))
+  // Shows this again once a provider says what it offers.
+  useSyncExternalStore(subscribeModels, getModels)
+  const choice = updateChoice(picked)
   const branch = useBranch(folder, working)
   const provider = PROVIDERS[choice.model.provider]
   const takesOver = thread.sessionId !== null && choice.model.provider !== thread.cli
@@ -43,7 +46,7 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
 
   function choose(next: Choice): void {
     saveChoice(next)
-    setChoice(next)
+    setPicked(next)
   }
 
   async function submit(event: SubmitEvent): Promise<void> {

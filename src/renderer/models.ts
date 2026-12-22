@@ -31,14 +31,10 @@ const BUILT_IN: Model[] = [
   { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', provider: 'codex', older: true },
   { id: 'gpt-6-astra', name: 'GPT-6 Astra', provider: 'codex', older: true },
   { id: 'gpt-6-sol', name: 'GPT-6 Sol', provider: 'codex', older: true },
-  { id: 'gemini-4-neon', name: 'Gemini 4 Neon', provider: 'antigravity' },
-  { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon', provider: 'antigravity' },
-  { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', provider: 'antigravity' },
-  { id: 'gemini-4-argon', name: 'Gemini 4 Argon', provider: 'antigravity' },
-  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', provider: 'antigravity', older: true },
-  { id: 'gemini-3.7-flash', name: 'Gemini 3.7 Flash', provider: 'antigravity', older: true },
-  { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', provider: 'antigravity', older: true },
-  { id: 'gemini-3.1-pro', name: 'Gemini 3.1 Pro', provider: 'antigravity', older: true },
+  { id: 'gemini-4-neon', name: 'Gemini Neon', provider: 'antigravity' },
+  { id: 'gemini-4-carbon', name: 'Gemini Carbon', provider: 'antigravity' },
+  { id: 'gemini-helium', name: 'Gemini Helium', provider: 'antigravity' },
+  { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen', provider: 'antigravity' },
 ]
 
 export const EFFORTS: Record<Effort, string> = {
@@ -112,6 +108,13 @@ export function loadChoice(only: Provider | null): Choice {
     model: allowed.find((model) => model.id === saved?.model) ?? allowed[0]!,
     effort: saved?.effort && saved.effort in EFFORTS ? (saved.effort as Effort) : 'medium',
   }
+}
+
+/** The choice as its provider offers it now. What was picked may have been renamed since, or be gone. */
+export function updateChoice(choice: Choice): Choice {
+  const { id, provider } = choice.model
+  const model = models.find((model) => model.id === id && model.provider === provider) ?? loadChoice(provider).model
+  return { ...choice, model }
 }
 
 export function saveChoice({ model, effort }: Choice): void {
