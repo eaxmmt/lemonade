@@ -86,18 +86,28 @@ export function linkBlender(file: string, onChange: () => void) {
     })
     send({ nonce: ours })
   })
-  server.on('error', (error) => console.error("Blender can't connect:", error))
+  const report = (error: unknown) => console.error("Blender can't connect:", error)
+  server.on('error', report)
   server.listen(0, '127.0.0.1', () => {
-    writeFileSync(file, JSON.stringify({ port: (server.address() as AddressInfo).port, key: key.toString('hex') }), { mode: 0o600 })
+    try {
+      writeFileSync(file, JSON.stringify({ port: (server.address() as AddressInfo).port, key: key.toString('hex') }), { mode: 0o600 })
+    } catch (error) {
+      // The disk may be full, or the file locked. The rest of Lemonade works without Blender.
+      report(error)
+    }
   })
 
   return {
     /** Null while Blender isn't open. */
     getBlender: () => ask,
     stop(): void {
-      rmSync(file, { force: true })
       server.close()
       for (const socket of sockets) socket.destroy()
+      try {
+        rmSync(file, { force: true })
+      } catch {
+        // Left behind, it only leads to a port that nobody answers with the right proof.
+      }
     },
   }
 }

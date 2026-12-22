@@ -80,3 +80,14 @@ test('nothing gets in without the key', async (t) => {
   assert.equal(await noisy.next(), null)
   assert.equal(link.getBlender(), null)
 })
+
+test("a file that can't be written or removed is no reason to crash", async (t) => {
+  // A folder in its place refuses both.
+  const file = mkdtempSync(path.join(tmpdir(), 'lemonade-'))
+  t.after(() => rmSync(file, { recursive: true }))
+  const reported = new Promise((resolve) => t.mock.method(console, 'error', (...said: unknown[]) => resolve(said[0])))
+  const link = linkBlender(file, () => {})
+  assert.equal(await reported, "Blender can't connect:")
+  link.stop()
+  assert.equal(link.getBlender(), null)
+})
