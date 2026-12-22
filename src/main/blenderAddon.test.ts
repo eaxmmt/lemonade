@@ -6,6 +6,8 @@ import { findBlender } from './blender.ts'
 
 const ADDON = path.join(import.meta.dirname, '../../resources/blender/lemonade_blender.py')
 const version = findBlender()
+/** Blender takes seconds to start, and longer on a busy PC. */
+const BLENDER = { skip: !version && "Blender isn't installed", timeout: 60_000 }
 
 /** Runs each script as an agent would, in a Blender without a window, and gives what the agent hears back. */
 function runScripts(scripts: string[], maxTime: number): string[] {
@@ -27,7 +29,7 @@ print("ANSWERS" + json.dumps([run(script) for script in json.loads(${JSON.string
   return JSON.parse(/^ANSWERS(.*)$/m.exec(output)![1]!)
 }
 
-test('scripts can change the scene, but not reach past it', { skip: !version && "Blender isn't installed" }, () => {
+test('scripts can change the scene, but not reach past it', BLENDER, () => {
   const [made, texts, ...stars] = runScripts(
     [
       'import bpy\nfor x in range(3):\n  bpy.ops.mesh.primitive_cube_add(location=(x, 0, 0))\nprint(bpy.context.object.location.x)',
@@ -42,7 +44,7 @@ test('scripts can change the scene, but not reach past it', { skip: !version && 
   for (const star of stars) assert.match(star, /^ImportError on line 1/)
 })
 
-test('endless loops are stopped, even when they catch everything', { skip: !version && "Blender isn't installed" }, () => {
+test('endless loops are stopped, even when they catch everything', BLENDER, () => {
   const answers = runScripts(
     [
       'print("before")\nwhile True:\n  pass',
@@ -70,7 +72,7 @@ test('endless loops are stopped, even when they catch everything', { skip: !vers
   assert.equal(answers[10], '[2, 2, 4, 4] 5')
 })
 
-test('scripts have no other way to what is blocked', { skip: !version && "Blender isn't installed" }, () => {
+test('scripts have no other way to what is blocked', BLENDER, () => {
   const answers = runScripts(
     [
       // Another group of operators, such as those that run files or open websites.
@@ -96,7 +98,7 @@ test('scripts have no other way to what is blocked', { skip: !version && "Blende
   assert.match(answers[7]!, /can't use popup_menu/)
 })
 
-test('scripts can still copy and make things', { skip: !version && "Blender isn't installed" }, () => {
+test('scripts can still copy and make things', BLENDER, () => {
   const [copied, made] = runScripts(
     [
       'import bpy\nmesh = bpy.data.meshes.new("a")\nitem = bpy.data.objects.new("b", mesh)\nprint(item.copy().name, mesh.copy().name, {1: 2}.copy(), [1].copy(), item.matrix_world.copy() == item.matrix_world, item.matrix_world.row[0].project(item.matrix_world.row[0]).x)',
