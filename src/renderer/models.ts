@@ -13,10 +13,12 @@ export interface Model {
 export const PROVIDERS: Record<Provider, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 
 export const MODELS: Model[] = [
-  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'claude' },
-  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'claude' },
+  { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', provider: 'claude' },
+  { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', provider: 'claude' },
   { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', provider: 'claude' },
   { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', provider: 'claude' },
+  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'claude', older: true },
+  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'claude', older: true },
   { id: 'claude-opus-5', name: 'Claude Opus 5', provider: 'claude', older: true },
   { id: 'claude-sonnet-5', name: 'Claude Sonnet 5', provider: 'claude', older: true },
   { id: 'claude-fable-5', name: 'Claude Fable 5', provider: 'claude', older: true },
