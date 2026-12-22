@@ -55,3 +55,41 @@ test('endless loops are stopped, even when they catch everything', { skip: !vers
   assert.match(answers[1]!, /^TooSlow on line 1/)
   assert.match(answers[2]!, /^TooSlow on line 3/)
 })
+
+test('scripts have no other way to what is blocked', { skip: !version && "Blender isn't installed" }, () => {
+  const answers = runScripts(
+    [
+      // Another group of operators, such as those that run files or open websites.
+      'import bpy\nprint(type(bpy.ops.mesh)("wm").url_open)',
+      'import bpy\nclass Other(type(bpy.ops.mesh)):\n  _group = "wm"\nprint(Other().url_open.poll())',
+      // A context's copy finds everything by name, in anything.
+      'import bpy\nprint(bpy.context.copy()["preferences"])',
+      'import bpy\nprint(type(bpy.context).copy(bpy.data)["texts"])',
+      'import bpy\nclass Mine(dict):\n  def copy(self):\n    return type(bpy.context).copy(bpy.data)\nprint(Mine().copy()["texts"])',
+      'from bpy.context import copy\nprint(copy()["preferences"])',
+      // These write to any path.
+      'import bpy\nbpy.context.evaluated_depsgraph_get().debug_relations_graphviz(**{"file" + "path": "C:/no/such/folder/a.dot"})',
+      'import bpy\nbpy.context.window_manager.popup_menu(print)',
+    ],
+    60,
+  )
+  assert.match(answers[0]!, /^TypeError on line 2/)
+  // It's still the group it came from, which has no such operator.
+  assert.match(answers[1]!, /^(AttributeError|KeyError|RuntimeError) on line 4|^False/)
+  for (const answer of answers.slice(2, 5)) assert.match(answer, /^Refused on line \d: Scripts can't copy this/)
+  assert.match(answers[5]!, /can't import copy/)
+  assert.match(answers[6]!, /can't use debug_relations_graphviz/)
+  assert.match(answers[7]!, /can't use popup_menu/)
+})
+
+test('scripts can still copy and make things', { skip: !version && "Blender isn't installed" }, () => {
+  const [copied, made] = runScripts(
+    [
+      'import bpy\nmesh = bpy.data.meshes.new("a")\nitem = bpy.data.objects.new("b", mesh)\nprint(item.copy().name, mesh.copy().name, {1: 2}.copy(), [1].copy(), item.matrix_world.copy() == item.matrix_world, item.matrix_world.row[0].project(item.matrix_world.row[0]).x)',
+      'import bpy, bmesh\nmaterial = bpy.data.materials.new(name="m")\nmaterial.use_nodes = True\nprint(material.node_tree.nodes.new("ShaderNodeTexNoise").type)\nshape = bmesh.new()\nbmesh.ops.create_cube(shape, size=1)\nprint(len(shape.copy().verts), bpy.ops.object.mode_set.poll())',
+    ],
+    60,
+  )
+  assert.equal(copied, 'b.001 a.001 {1: 2} [1] True 1.0')
+  assert.match(made!, /^TEX_NOISE\n8 (True|False)$/)
+})

@@ -135,10 +135,11 @@ BLOCKED = re.compile(
     r"_|(gi|cr|ag|tb|co)_|f_(back|builtins|code|generator|globals|locals|trace)|mro$"
     r"|(format|format_map|path_resolve)$|bl_rna_get"
     # Files.
-    r"|.*(file_?path|file_?name|director(y|ies))|(files|base_path|libraries|sequence_editor.*)$"
-    r"|(load|save|reload|unpack)(_|$)"
+    r"|.*(file_?path|file_?name|director(y|ies)|output_path|external)|(files|base_path|libraries|sequence_editor.*)$"
+    r"|(load|save|reload|unpack|debug)(_|$)|new_(image|movie|sound)$|(factory|asset_libraries)$"
     # Code that runs later or outside this check, and the user's settings and clipboard.
-    r"|(script|texts$|as_module|driver|expression$|handlers$|timers$|keyconfigs|operators$|active_operator)"
+    r"|(script|texts$|all_ids$|as_module|use_module$|from_string$|write$|driver|expression$|handlers$|timers$|keyconfigs)"
+    r"|(operators$|active_operator|popup_|popover|draw_handler|draw_cursor|invoke_)"
     r"|(execute|invoke|modal|preferences|clipboard)$"
 )
 
@@ -169,6 +170,9 @@ def check_script(tree):
             for name in [getattr(node, "module", None) or "", *(alias.name for alias in node.names)]:
                 for part in name.split("."):
                     check(part, line)
+                    # Only an attribute goes through `guard_copy`.
+                    if part == "copy":
+                        raise Refused(f"Line {line}: scripts can't import copy. Use an object's own copy().")
         # It reads attributes that a class picks while the script runs.
         elif isinstance(node, ast.MatchClass):
             raise Refused(f"Line {line}: scripts can't match classes. Use isinstance.")
@@ -177,7 +181,7 @@ def check_script(tree):
 
 
 class Guard(ast.NodeTransformer):
-    """Has every `nodes.new` go through `guard_new`, and every loop check the time. Nothing else can stop an endless one."""
+    """Has every `new` and `copy` go through their guards, and every loop check the time. Nothing else can stop an endless one."""
 
     def visit_loop(self, node):
         self.generic_visit(node)
@@ -189,9 +193,9 @@ class Guard(ast.NodeTransformer):
 
     def visit_Attribute(self, node):
         self.generic_visit(node)
-        if node.attr != "new" or not isinstance(node.ctx, ast.Load):
+        if node.attr not in {"new", "copy"} or not isinstance(node.ctx, ast.Load):
             return node
-        guard = ast.Name("__guard_new__", ast.Load())
+        guard = ast.Name(f"__guard_{node.attr}__", ast.Load())
         return ast.fix_missing_locations(ast.copy_location(ast.Call(guard, [node.value], []), node))
 
 
@@ -200,9 +204,22 @@ def guard_new(owner):
         # These nodes read any file.
         if any(isinstance(value, str) and str.__contains__(value, "NodeImport") for value in (*args, *options.values())):
             raise Refused("Scripts can't use nodes that import files.")
+        for option in options:
+            check(option)
         return owner.new(*args, **options)
 
     return new
+
+
+def guard_copy(owner):
+    def copy(*args, **options):
+        copied = owner.copy(*args, **options)
+        # A context's copy has everything in it by name, even what's blocked. It can do that to other things too.
+        if isinstance(copied, dict) and not isinstance(owner, dict):
+            raise Refused("Scripts can't copy this.")
+        return copied
+
+    return copy
 
 
 def open_part(module, parts=()):
@@ -215,22 +232,22 @@ def open_part(module, parts=()):
     return types.SimpleNamespace(**offered)
 
 
-class Operators:
-    """One group of Blender's operators, such as bpy.ops.mesh."""
+def open_operators(group):
+    """One group of Blender's operators, such as bpy.ops.mesh. Its class can't be told the group, or scripts could make others."""
 
-    def __init__(self, group):
-        self._group = group
+    class Operators:
+        def __getattr__(self, name):
+            operator = getattr(getattr(bpy.ops, group), name)
 
-    def __getattr__(self, name):
-        operator = getattr(getattr(bpy.ops, self._group), name)
+            def run(*args, **options):
+                for option in options:
+                    check(option)
+                return operator(*args, **options)
 
-        def run(*args, **options):
-            for option in options:
-                check(option)
-            return operator(*args, **options)
+            run.poll = operator.poll
+            return run
 
-        run.poll = operator.poll
-        return run
+    return Operators()
 
 
 def make_time_check():
@@ -251,7 +268,7 @@ def make_scope(output):
         app=types.SimpleNamespace(version=bpy.app.version),
         context=bpy.context,
         data=bpy.data,
-        ops=types.SimpleNamespace(**{group: Operators(group) for group in OPERATORS}),
+        ops=types.SimpleNamespace(**{group: open_operators(group) for group in OPERATORS}),
     )
 
     def find(name, _globals=None, _locals=None, wanted=(), _level=0):
@@ -268,7 +285,7 @@ def make_scope(output):
     errors = {name: value for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, Exception)}
     offered = {name: getattr(builtins, name) for name in BUILTINS}
     show = lambda *values, sep=" ", end="\n": print(*values, sep=sep, end=end, file=output)
-    own = {"__import__": find, "__guard_new__": guard_new, "__check_time__": make_time_check(), "print": show}
+    own = {"__import__": find, "__guard_new__": guard_new, "__guard_copy__": guard_copy, "__check_time__": make_time_check(), "print": show}
     return {"__builtins__": {**errors, **offered, **own}, "__name__": "__main__", "bpy": modules["bpy"]}
 
 
