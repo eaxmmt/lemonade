@@ -286,6 +286,14 @@ def make_endless(maker, check_time):
     return endless
 
 
+def make_timed(call, check_time):
+    def timed():
+        check_time()
+        return call()
+
+    return timed
+
+
 def make_scope(output):
     check_time = make_time_check()
     modules = {name: open_part(__import__(name), parts) for name, parts in MODULES.items()}
@@ -314,7 +322,7 @@ def make_scope(output):
     errors = {name: value for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, Exception)}
     offered = {name: getattr(builtins, name) for name in BUILTINS}
     # With two, it calls the first until that gives the second.
-    offered["iter"] = lambda *args: make_endless(iter, check_time)(*args) if len(args) == 2 else iter(*args)
+    offered["iter"] = lambda *args: iter(make_timed(args[0], check_time), args[1]) if len(args) == 2 else iter(*args)
     show = lambda *values, sep=" ", end="\n": print(*values, sep=sep, end=end, file=output)
     own = {"__import__": find, "__guard_new__": guard_new, "__guard_copy__": guard_copy, "__check_time__": check_time, "print": show}
     return {"__builtins__": {**errors, **offered, **own}, "__name__": "__main__", "bpy": modules["bpy"]}
