@@ -48,12 +48,18 @@ test('endless loops are stopped, even when they catch everything', { skip: !vers
       'print("before")\nwhile True:\n  pass',
       'while True:\n  try:\n    while True:\n      pass\n  except:\n    pass',
       'import itertools\ndef go():\n  for x in itertools.count():\n    pass\ntry:\n  go()\nexcept Exception:\n  print("caught")',
+      'print(any(x < 0 for x in iter(int, 1)))',
+      'import itertools\nsum(itertools.count())',
+      'import itertools\nprint([x * y for x in range(3) for y in itertools.repeat(2, 2) if x], next(itertools.count(5)))',
     ],
     0.3,
   )
   assert.match(answers[0]!, /^before\n+TooSlow on line 2: stopped after/)
   assert.match(answers[1]!, /^TooSlow on line 1/)
   assert.match(answers[2]!, /^TooSlow on line 3/)
+  assert.match(answers[3]!, /^TooSlow on line 1/)
+  assert.match(answers[4]!, /^TooSlow on line 2/)
+  assert.equal(answers[5], '[2, 2, 4, 4] 5')
 })
 
 test('scripts have no other way to what is blocked', { skip: !version && "Blender isn't installed" }, () => {

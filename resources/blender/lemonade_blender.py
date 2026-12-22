@@ -191,6 +191,13 @@ class Guard(ast.NodeTransformer):
 
     visit_For = visit_While = visit_loop
 
+    def visit_comprehension(self, node):
+        self.generic_visit(node)
+        # It has no body, only conditions.
+        in_time = ast.Call(ast.Name("__check_time__", ast.Load()), [], [])
+        node.ifs.insert(0, ast.fix_missing_locations(ast.copy_location(in_time, node.target)))
+        return node
+
     def visit_Attribute(self, node):
         self.generic_visit(node)
         if node.attr not in {"new", "copy"} or not isinstance(node.ctx, ast.Load):
@@ -256,14 +263,29 @@ def make_time_check():
     def check_time():
         if time.monotonic() > end:
             raise TooSlow(f"stopped after {MAX_TIME} seconds. What it already changed is still there. Do less in each script.")
+        return True
 
     return check_time
 
 
+def make_endless(maker, check_time):
+    """An endless iterator that checks the time. Python's own code can go through one without a loop, such as in sum()."""
+
+    def endless(*args, **options):
+        for item in maker(*args, **options):
+            check_time()
+            yield item
+
+    return endless
+
+
 def make_scope(output):
+    check_time = make_time_check()
     modules = {name: open_part(__import__(name), parts) for name, parts in MODULES.items()}
     for name, some in SOME_OF.items():
         modules[name] = types.SimpleNamespace(**{part: getattr(__import__(name), part) for part in some})
+    for name in ("count", "cycle", "repeat"):
+        setattr(modules["itertools"], name, make_endless(getattr(modules["itertools"], name), check_time))
     modules["bpy"] = types.SimpleNamespace(
         app=types.SimpleNamespace(version=bpy.app.version),
         context=bpy.context,
@@ -285,7 +307,7 @@ def make_scope(output):
     errors = {name: value for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, Exception)}
     offered = {name: getattr(builtins, name) for name in BUILTINS}
     show = lambda *values, sep=" ", end="\n": print(*values, sep=sep, end=end, file=output)
-    own = {"__import__": find, "__guard_new__": guard_new, "__guard_copy__": guard_copy, "__check_time__": make_time_check(), "print": show}
+    own = {"__import__": find, "__guard_new__": guard_new, "__guard_copy__": guard_copy, "__check_time__": check_time, "print": show}
     return {"__builtins__": {**errors, **offered, **own}, "__name__": "__main__", "bpy": modules["bpy"]}
 
 
