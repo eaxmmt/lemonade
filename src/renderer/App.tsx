@@ -196,7 +196,7 @@ export function App() {
   )
   const panelButton = (
     <button
-      className="icon-button"
+      className="icon-button panel-button"
       title={`${panelOpen ? 'Hide' : 'Show'} panel (Ctrl+Alt+B)`}
       aria-label="Panel"
       aria-pressed={panelOpen}
@@ -241,17 +241,7 @@ export function App() {
               </>
             )}
             <span className="titlebar-gap" />
-            {thread && (
-              <button
-                className="icon-button details-button"
-                title="Thread details (Ctrl+Shift+B)"
-                aria-label="Thread details"
-                {...(roomy ? { 'aria-pressed': detailsOpen, onClick: toggleDetails } : { popoverTarget: DETAILS_ID })}
-              >
-                <Icon name="details" />
-              </button>
-            )}
-            {!page && !panelOpen && panelButton}
+            {!page && panelButton}
           </header>
           {showDetails && (
             <ThreadDetails
@@ -304,7 +294,7 @@ export function App() {
             maximized={maximized}
             onMaximize={() => setMaximized(!maximized)}
             sidebarButton={maximized && sidebarButton}
-            panelButton={panelButton}
+            panelButton={maximized && panelButton}
             run={run}
             load={load}
           />

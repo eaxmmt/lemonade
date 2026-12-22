@@ -19,7 +19,7 @@ interface Props {
   onMaximize: () => void
   /** The button that shows the sidebar, when it's hidden and nothing else has room for it. */
   sidebarButton: ReactNode
-  /** The button that hides the panel. */
+  /** The button that hides the panel, when the panel covers the one in the title bar. */
   panelButton: ReactNode
   run: Run
   load: (read: () => Promise<unknown>) => void
