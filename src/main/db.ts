@@ -79,24 +79,42 @@ export type Db = ReturnType<typeof openDb>
 /** `defaultRoot` is where groups without a chosen folder get one. */
 export function openDb(file: string, defaultRoot: string) {
   const sql = new DatabaseSync(file)
-  sql.exec(SCHEMA)
-  // Databases made before these columns existed.
-  for (const [table, added] of [
-    ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0', 'studioId TEXT']],
-    ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0', 'parentId TEXT REFERENCES threads(id)']],
-    ['messages', ['worked INTEGER', 'cli TEXT']],
-  ] as const) {
-    const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
-    for (const column of added) {
-      const name = column.split(' ')[0]!
-      if (columns.includes(name)) continue
-      sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
-      // Folders that Lemonade made are all in its own one.
-      if (name === 'picked') sql.prepare('UPDATE groups SET picked = 1 WHERE placeId IS NULL AND lower(substr(folder, 1, ?)) <> lower(?)').run(defaultRoot.length + 1, defaultRoot + path.sep)
-      // Which CLIs a thread had before isn't known, only its last.
-      if (table === 'messages' && name === 'cli') sql.exec("UPDATE messages SET cli = (SELECT cli FROM threads WHERE id = threadId) WHERE role = 'user'")
+
+  /** Saves all of what `work` does, or none of it if it fails. Within another, it's part of that one. */
+  function together<T>(work: () => T): T {
+    if (sql.isTransaction) return work()
+    sql.exec('BEGIN')
+    try {
+      const result = work()
+      sql.exec('COMMIT')
+      return result
+    } catch (error) {
+      // SQLite may have undone it already, such as when the disk is full.
+      if (sql.isTransaction) sql.exec('ROLLBACK')
+      throw error
     }
   }
+
+  sql.exec(SCHEMA)
+  // Databases made before these columns existed. Ending halfway, what fills them would be left out for good.
+  together(() => {
+    for (const [table, added] of [
+      ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0', 'studioId TEXT']],
+      ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0', 'parentId TEXT REFERENCES threads(id)']],
+      ['messages', ['worked INTEGER', 'cli TEXT']],
+    ] as const) {
+      const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
+      for (const column of added) {
+        const name = column.split(' ')[0]!
+        if (columns.includes(name)) continue
+        sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`)
+        // Folders that Lemonade made are all in its own one.
+        if (name === 'picked') sql.prepare('UPDATE groups SET picked = 1 WHERE placeId IS NULL AND lower(substr(folder, 1, ?)) <> lower(?)').run(defaultRoot.length + 1, defaultRoot + path.sep)
+        // Which CLIs a thread had before isn't known, only its last.
+        if (table === 'messages' && name === 'cli') sql.exec("UPDATE messages SET cli = (SELECT cli FROM threads WHERE id = threadId) WHERE role = 'user'")
+      }
+    }
+  })
 
   // Lemonade ended while these were running.
   sql.exec("UPDATE steps SET state = 'stopped' WHERE state = 'running'")
@@ -126,6 +144,8 @@ export function openDb(file: string, defaultRoot: string) {
 
   return {
     close: () => sql.close(),
+
+    together,
 
     getState: (): Pick<State, 'groups' | 'threads'> => ({
       groups: groups(),
@@ -183,28 +203,15 @@ export function openDb(file: string, defaultRoot: string) {
       const positions = sql
         .prepare('SELECT coalesce(position, rowid) AS position FROM threads WHERE groupId = ? ORDER BY position DESC')
         .all(groupId)
-      sql.exec('BEGIN')
-      try {
-        order.forEach((id, i) => update('UPDATE threads SET position = ? WHERE id = ?', Number(positions[i]!['position']), id))
-        sql.exec('COMMIT')
-      } catch (error) {
-        sql.exec('ROLLBACK')
-        throw error
-      }
+      together(() => order.forEach((id, i) => update('UPDATE threads SET position = ? WHERE id = ?', Number(positions[i]!['position']), id)))
     },
 
     /** Hands a thread to another CLI, which can't use the last one's session or what it was always allowed. */
-    setCli(id: string, cli: Cli): void {
-      sql.exec('BEGIN')
-      try {
+    setCli: (id: string, cli: Cli): void =>
+      together(() => {
         update('UPDATE threads SET cli = ?, sessionId = NULL, context = NULL, earlierCost = coalesce(cost, 0) WHERE id = ?', cli, id)
         sql.prepare('DELETE FROM permissions WHERE threadId = ?').run(id)
-        sql.exec('COMMIT')
-      } catch (error) {
-        sql.exec('ROLLBACK')
-        throw error
-      }
-    },
+      }),
 
     setAccess: (id: string, access: Access) => update('UPDATE threads SET access = ? WHERE id = ?', access, id),
 
@@ -301,21 +308,15 @@ export function openDb(file: string, defaultRoot: string) {
     },
 
     /** `cli` is the one a user's message is sent to. */
-    addMessage(threadId: string, role: Message['role'], text: string, images: Image[] = [], cli: Cli | null = null): void {
-      sql.exec('BEGIN')
-      try {
+    addMessage: (threadId: string, role: Message['role'], text: string, images: Image[] = [], cli: Cli | null = null): void =>
+      together(() => {
         const { lastInsertRowid } = sql
           .prepare('INSERT INTO messages (threadId, role, text, cli) VALUES (?, ?, ?, ?)')
           .run(threadId, role, text, cli)
         const insert = sql.prepare('INSERT INTO images (messageId, type, data) VALUES (?, ?, ?)')
         for (const { type, data } of images) insert.run(lastInsertRowid, type, data)
-        sql.exec('COMMIT')
-      } catch (error) {
-        sql.exec('ROLLBACK')
-        throw error
-      }
-      update('UPDATE threads SET activeAt = ? WHERE id = ?', Date.now(), threadId)
-    },
+        update('UPDATE threads SET activeAt = ? WHERE id = ?', Date.now(), threadId)
+      }),
   }
 }
 

@@ -286,6 +286,17 @@ test('older threads without a title get one from their first message', () => {
   assert.deepEqual([titles[used], titles[empty]], ['Build a lobby', 'New thread'])
 })
 
+test("a message that can't be saved whole isn't saved at all, so it can be sent again", () => {
+  const id = newThread()
+  const { renameThread } = db
+  db.renameThread = () => { throw new Error('disk is full') }
+  assert.throws(() => turns.sendMessage(id, 'Hello', { ...settings, cli: 'codex' }), /disk is full/)
+  assert.deepEqual([saved(id), db.getState().threads[0]!.cli, turns.getConversation(id).draft, started.length], [[], 'claude', null, 0])
+  db.renameThread = renameThread
+  turns.sendMessage(id, 'Hello', settings)
+  assert.deepEqual([saved(id), started.length], [[['user', 'Hello']], 1])
+})
+
 test('a long first message is cut after a whole word', () => {
   assert.equal(titleFrom('Make the lobby bigger and add twelve spawn points around the fountain'), 'Make the lobby bigger and add twelve spawn points around…')
   assert.equal(titleFrom('x'.repeat(70)), `${'x'.repeat(60)}…`)

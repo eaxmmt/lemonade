@@ -252,6 +252,27 @@ test('a picked folder is told apart from places and groups, also in a database f
   assert.deepEqual(picked(), [true, false, false])
 })
 
+test('an upgrade that is cut short starts over the next time', (t) => {
+  db.createGroup('Obby', null)
+  const id = db.createThread(firstGroup().id)
+  db.addMessage(id, 'user', 'Hi')
+  db.close()
+  const change = (...statements: string[]) => {
+    const old = new DatabaseSync(path.join(dir, 'test.db'))
+    for (const statement of statements) old.exec(statement)
+    old.close()
+  }
+  change('ALTER TABLE messages DROP COLUMN cli', "CREATE TRIGGER broken BEFORE UPDATE ON messages BEGIN SELECT raise(ABORT, 'disk is full'); END")
+  const exec = t.mock.method(DatabaseSync.prototype, 'exec')
+  assert.throws(open, /disk is full/)
+  // Lemonade would have ended here, which closes it too.
+  ;(exec.mock.calls.at(-1)!.this as DatabaseSync).close()
+  exec.mock.restore()
+  change('DROP TRIGGER broken')
+  db = open()
+  assert.equal(db.getMessages(id)[0]?.cli, 'claude')
+})
+
 test('bad input is refused instead of saved', () => {
   db.createGroup('Obby', null)
   const id = db.createThread(firstGroup().id)

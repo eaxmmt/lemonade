@@ -283,18 +283,21 @@ export function createTurns(
     // Windows would blame the CLI's program for this.
     if (!isFolder(group.folder)) throw new Error(`This group's folder is missing: ${group.folder}`)
     const switching = thread.cli !== cli
-    if (switching) db.setCli(threadId, cli)
     const sessionId = switching ? null : thread.sessionId
     const history = sessionId === null ? getHistory(threadId) : null
 
-    db.addMessage(threadId, 'user', message, images, cli)
-    if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
-    if (thread.settledAt !== null) db.setSettled(threadId, false)
+    // Saving only some of it would look like it failed, and trying again would repeat the message.
+    db.together(() => {
+      if (switching) db.setCli(threadId, cli)
+      db.addMessage(threadId, 'user', message, images, cli)
+      if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
+      if (thread.settledAt !== null) db.setSettled(threadId, false)
+    })
+    const permissions = db.getPermissions(threadId)
     errors.delete(threadId)
     started.set(threadId, Date.now())
     setDraft(threadId, '')
     notify({ threadId })
-    const permissions = db.getPermissions(threadId)
     const turn = work(threadId, { group, parentId: thread.parentId }, {
       message,
       images,
