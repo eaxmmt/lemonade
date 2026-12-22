@@ -3,7 +3,7 @@ import { isFor, isListed, type Group, type State, type Thread } from '../shared.
 import type { Page } from './App.tsx'
 import { Connections, CONNECTIONS_ID } from './Connections.tsx'
 import { EditableName } from './EditableName.tsx'
-import { GroupBadge, Icon, Lemon, ProviderIcon, StudioBadge, StudioMark } from './icons.tsx'
+import { GroupBadge, Icon, Lemon, ProviderIcon, StudioBadge } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
@@ -340,7 +340,13 @@ function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selecte
             </span>
             {title}
             <span className="card-group" title={group?.folder}>
-              {usingStudio ? <StudioMark label="Using Roblox Studio" /> : <Icon name="folder" />}
+              {usingStudio ? (
+                <span className="using-studio" role="img" aria-label="Using Roblox Studio" title="Using Roblox Studio">
+                  <Icon name="folder" />
+                </span>
+              ) : (
+                <Icon name="folder" />
+              )}
               <span className="truncate">{folder ?? group?.name}</span>
               {thread.editCount > 0 && (
                 <span className="edit-count" title="Recorded edits in Changes">
