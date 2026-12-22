@@ -53,9 +53,13 @@ Each thread has its own access level:
 - Their scripts can only change the scene. They can't reach your files, other programs or the internet.
 - Only one thread has Blender at a time, so agents don't undo each other's work.
 
+### Thread details
+
+A card on the conversation shows where the thread works, how full its context is, what it has cost, and the threads it was handed off from or gave tasks to. Hand a thread off from here too.
+
 ### Side panel
 
-Split the panel to see two of these at once, such as the changes and what's connected.
+Open these as tabs, move one to the lower half to see two at once, or let the panel cover the conversation.
 
 - **Changes:** the edits each thread made to files and Studio scripts, shown as diffs. This doesn't need Git. Changes made by shell commands or by running Luau aren't listed.
 - **Vault:** browse an Obsidian vault in its own folders, add notes to a message, and save screenshots to the vault. Only the notes you add are sent.
@@ -78,6 +82,7 @@ Split the panel to see two of these at once, such as the changes and what's conn
 - Install, sign in to and sign out of Claude Code, Codex and Antigravity. When one has a new version, a button at the bottom of the sidebar installs it with the agent's own updater.
 - Hide account emails with streamer mode, which is on by default.
 - Zoom with Ctrl and +, - or 0.
+- Hide the sidebar with Ctrl+B, the side panel with Ctrl+Alt+B and the thread details with Ctrl+Shift+B. Ctrl+[ and Ctrl+] go back and forward through the threads you had open.
 - Choose light, dark or system colors, with the default or Citrus theme.
 
 
@@ -104,4 +109,4 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 
 Lemonade is an independent project. It isn't affiliated with Roblox, Anthropic, OpenAI, Google or the Blender Foundation.
 
-Lemonade is heavily inspired by t3code. 
+Lemonade is heavily inspired by t3code, and its default colors follow t3code's T3 Chat theme. It isn't affiliated with T3 Tools. 

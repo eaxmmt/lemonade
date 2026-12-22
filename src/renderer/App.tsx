@@ -6,16 +6,20 @@ import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
 import { GroupBadge, Icon, StudioMark } from './icons.tsx'
 import { Panel } from './Panel.tsx'
-import { parseLayout, type Layout } from './panelLayout.ts'
+import { openTab, parseLayout, type Layout } from './panelLayout.ts'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { Skills } from './Skills.tsx'
+import { DETAILS_ID, ThreadDetails } from './ThreadDetails.tsx'
 import { step, visit, type Trail } from './trail.ts'
 
 export const SELECTED_KEY = 'selectedThread'
 const SIDEBAR_KEY = 'sidebar'
 const PANEL_KEY = 'panel'
 const LAYOUT_KEY = 'panelLayout'
+const DETAILS_KEY = 'details'
+/** How wide the conversation has to be for the details to go next to it. */
+const DETAILS_ROOM = 900
 const LOOK_EVERY = 60 * 60_000
 
 const PAGES = { settings: 'Settings', skills: 'Skills' }
@@ -34,6 +38,8 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'closed')
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
   const [layout, setLayout] = useState(() => parseLayout(localStorage.getItem(LAYOUT_KEY)))
+  const [detailsOpen, setDetailsOpen] = useState(() => localStorage.getItem(DETAILS_KEY) !== 'closed')
+  const [roomy, setRoomy] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -85,6 +91,8 @@ export function App() {
     localStorage.setItem(SELECTED_KEY, id)
     setTrail((trail) => visit(trail, id))
     setPage(null)
+    // The panel would cover it.
+    setMaximized(false)
     setError(undefined)
   }, [])
 
@@ -123,26 +131,26 @@ export function App() {
     setSidebarOpen(!sidebarOpen)
   }
 
-  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    // AltGr counts as Ctrl and Alt, and types characters such as brackets.
-    if (!event.ctrlKey || event.metaKey || event.getModifierState('AltGraph')) return
-    const shortcut = `${event.altKey ? 'alt ' : ''}${event.shiftKey ? 'shift ' : ''}${event.key.toLowerCase()}`
-    const action = { b: toggleSidebar, 'alt b': page ? undefined : togglePanel, '[': () => goTo(back), ']': () => goTo(forward) }[shortcut]
-    if (!action) return
-    event.preventDefault()
-    action()
-  })
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => onShortcut(event)
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [])
-
   function togglePanel(): void {
     localStorage.setItem(PANEL_KEY, panelOpen ? 'closed' : 'open')
     setPanelOpen(!panelOpen)
     setMaximized(false)
   }
+
+  function toggleDetails(): void {
+    // Without room, it's a popover, which starts closed each time.
+    if (!roomy) return void document.getElementById(DETAILS_ID)?.togglePopover()
+    localStorage.setItem(DETAILS_KEY, detailsOpen ? 'closed' : 'open')
+    setDetailsOpen(!detailsOpen)
+  }
+
+  /** Follows how much room the conversation has. */
+  const measure = useCallback((main: HTMLElement | null) => {
+    if (!main) return
+    const observer = new ResizeObserver(() => setRoomy(main.clientWidth >= DETAILS_ROOM))
+    observer.observe(main)
+    return () => observer.disconnect()
+  }, [])
 
   function changeLayout(next: Layout): void {
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(next))
@@ -155,6 +163,27 @@ export function App() {
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    // AltGr counts as Ctrl and Alt, and types characters such as brackets.
+    if (!event.ctrlKey || event.metaKey || event.getModifierState('AltGraph')) return
+    const shortcut = `${event.altKey ? 'alt ' : ''}${event.shiftKey ? 'shift ' : ''}${event.key.toLowerCase()}`
+    const action = { b: toggleSidebar, 'alt b': page ? undefined : togglePanel, 'shift b': thread && toggleDetails, '[': () => goTo(back), ']': () => goTo(forward) }[shortcut]
+    if (!action) return
+    event.preventDefault()
+    action()
+  })
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onShortcut(event)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
+
+  function showChanges(): void {
+    changeLayout(openTab(layout, 'changes'))
+    if (!panelOpen) togglePanel()
+  }
+
+  const showDetails = thread && group && (!roomy || detailsOpen)
   const sidebarButton = !sidebarOpen && (
     <button className="icon-button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" onClick={toggleSidebar}>
       <Icon name="sidebar" />
@@ -189,81 +218,95 @@ export function App() {
         />
       )}
       <div className={`workspace${showPanel ? ' panel-open' : ''}${showPanel && maximized ? ' maximized' : ''}`}>
-      <main inert={showPanel && maximized}>
-        <header className="titlebar">
-          {sidebarButton}
-          {page && <h1>{PAGES[page]}</h1>}
-          {thread && group && (
-            <>
-              <GroupBadge name={group.name} />
-              <span className="title-group truncate" title={group.folder}>
-                {group.name}
-              </span>
-              <span className="title-slash" aria-hidden="true">
-                /
-              </span>
-              <h1 title={thread.title}>{thread.title}</h1>
-              {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
-            </>
+        <main ref={measure} className={showDetails && roomy ? 'with-details' : undefined} inert={showPanel && maximized}>
+          <header className="titlebar">
+            {sidebarButton}
+            {page && <h1>{PAGES[page]}</h1>}
+            {thread && group && (
+              <>
+                <GroupBadge name={group.name} />
+                <span className="title-group truncate" title={group.folder}>
+                  {group.name}
+                </span>
+                <span className="title-slash" aria-hidden="true">
+                  /
+                </span>
+                <h1 title={thread.title}>{thread.title}</h1>
+                {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
+              </>
+            )}
+            <span className="titlebar-gap" />
+            {thread && (
+              <button
+                className="icon-button details-button"
+                title="Thread details (Ctrl+Shift+B)"
+                aria-label="Thread details"
+                {...(roomy ? { 'aria-pressed': detailsOpen, onClick: toggleDetails } : { popoverTarget: DETAILS_ID })}
+              >
+                <Icon name="details" />
+              </button>
+            )}
+            {!page && !panelOpen && panelButton}
+          </header>
+          {showDetails && (
+            <ThreadDetails
+              key={`${thread.id} ${roomy}`}
+              state={state!}
+              thread={thread}
+              group={group}
+              popover={!roomy}
+              onSelect={select}
+              onChanges={showChanges}
+              onHandOff={() => void open(() => window.lemonade.handOff(thread.id))}
+            />
           )}
-          <span className="titlebar-gap" />
-          {thread && thread.sessionId !== null && (
-            <button
-              className="icon-button"
-              title="Hand off to a new thread, which knows what was said here"
-              aria-label="Hand off to a new thread"
-              onClick={() => void open(() => window.lemonade.handOff(thread.id))}
-            >
-              <Icon name="handOff" />
-            </button>
-          )}
-          {!page && !panelOpen && panelButton}
-        </header>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {claude && claude.status !== 'ready' && !page && (thread?.cli ?? 'claude') === 'claude' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
-        {page === 'skills' && <Skills run={run} load={load} onClose={() => togglePage('skills')} />}
-        {page === 'settings' && state && (
-          <Settings
-            working={Object.keys(state.working).join()}
-            blenderOpen={state.blenderOpen}
-            updates={state.updates}
+          <div className="main-body">
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {claude && claude.status !== 'ready' && !page && (thread?.cli ?? 'claude') === 'claude' && <ClaudeSetup status={claude.status} run={run} check={checkClaude} />}
+            {page === 'skills' && <Skills run={run} load={load} onClose={() => togglePage('skills')} />}
+            {page === 'settings' && state && (
+              <Settings
+                working={Object.keys(state.working).join()}
+                blenderOpen={state.blenderOpen}
+                updates={state.updates}
+                run={run}
+                checkClaude={checkClaude}
+                onClose={() => togglePage('settings')}
+              />
+            )}
+            {thread && group && (
+              <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} parent={state?.threads.find(({ id }) => id === thread.parentId)} onSelect={select} run={run} load={load} onFailed={checkClaude} />
+            )}
+            {state && !page && !thread && (
+              <p className="empty">
+                {state.groups.length === 0
+                  ? 'Open a place in Studio, or add a project in the sidebar, to get started.'
+                  : 'Pick a thread, or start a new one.'}
+              </p>
+            )}
+          </div>
+        </main>
+        {state && showPanel && (
+          <Panel
+            state={state}
+            thread={thread}
+            group={group}
+            layout={layout}
+            onLayout={changeLayout}
+            maximized={maximized}
+            onMaximize={() => setMaximized(!maximized)}
+            sidebarButton={maximized && sidebarButton}
+            panelButton={panelButton}
             run={run}
-            checkClaude={checkClaude}
-            onClose={() => togglePage('settings')}
+            load={load}
+            onSelect={select}
+            onNewThread={startThread}
           />
         )}
-        {thread && group && (
-          <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} parent={state?.threads.find(({ id }) => id === thread.parentId)} onSelect={select} run={run} load={load} onFailed={checkClaude} />
-        )}
-        {state && !page && !thread && (
-          <p className="empty">
-            {state.groups.length === 0
-              ? 'Open a place in Studio, or add a project in the sidebar, to get started.'
-              : 'Pick a thread, or start a new one.'}
-          </p>
-        )}
-      </main>
-      {state && showPanel && (
-        <Panel
-          state={state}
-          thread={thread}
-          group={group}
-          layout={layout}
-          onLayout={changeLayout}
-          maximized={maximized}
-          onMaximize={() => setMaximized(!maximized)}
-          sidebarButton={maximized && sidebarButton}
-          panelButton={panelButton}
-          run={run}
-          load={load}
-          onSelect={select}
-          onNewThread={startThread}
-        />
-      )}
       </div>
     </div>
   )

@@ -1,10 +1,11 @@
 import { notesFor, removeNotes, subscribeNotes, withNotes } from './notes.ts'
-import { useSyncExternalStore, useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import { useSyncExternalStore, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import type { Access, ModelSettings, Thread } from '../shared.ts'
 import { AccessPicker } from './AccessPicker.tsx'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
+import { useBranch } from './useBranch.ts'
 
 interface Props {
   thread: Thread
@@ -33,27 +34,11 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   const filePicker = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
   const [choice, setChoice] = useState(() => loadChoice(thread.sessionId === null ? null : thread.cli))
-  const [branch, setBranch] = useState<string | null>(null)
+  const branch = useBranch(folder, working)
   const provider = PROVIDERS[choice.model.provider]
   const takesOver = thread.sessionId !== null && choice.model.provider !== thread.cli
 
   const ready = !working && !sending && (text.trim() !== '' || images.length > 0 || notes.length > 0)
-
-  // Agents and other apps can switch branches, so look again after each turn and on coming back.
-  useEffect(() => {
-    let closed = false
-    const load = async () => {
-      // Not worth an error. It's only shown.
-      const found = await window.lemonade.getBranch(folder).catch(() => null)
-      if (!closed) setBranch(found)
-    }
-    void load()
-    window.addEventListener('focus', load)
-    return () => {
-      closed = true
-      window.removeEventListener('focus', load)
-    }
-  }, [folder, working])
 
   function change(value: string): void {
     unsent.set(threadId, value)

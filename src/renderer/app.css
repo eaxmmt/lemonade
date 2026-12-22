@@ -433,16 +433,37 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
   .workspace main > .titlebar { padding-right: var(--window-buttons); }
 }
 
-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+main { position: relative; container-type: inline-size; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* On the conversation if there's room next to it, and otherwise a popover under its button. */
+.details-card {
+  position: absolute; z-index: 1; top: calc(var(--titlebar) + 8px); right: 12px; width: 280px; max-height: calc(100% - var(--titlebar) - 24px); overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 32px -12px var(--shadow); font-size: 13px;
+}
+.details-button { anchor-name: --details-button; }
+.details-card[popover] { position: fixed; inset: auto; position-anchor: --details-button; position-area: bottom span-left; margin: 6px 0 0; max-height: 80vh; background: var(--overlay); }
+.details-card section { padding: 8px; }
+.details-card section + section { border-top: 1px solid var(--border); }
+.details-card h2 { padding: 4px 8px 6px; font-size: 11px; font-weight: 500; color: var(--text-3); }
+.details-card :is(p, button) { width: 100%; min-height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 9px; border-radius: 8px; text-align: left; }
+.details-card button:hover { background: var(--hover); }
+.details-card :is(.icon, .provider) { width: 15px; height: 15px; flex: none; }
+.details-card .icon { color: var(--text-2); }
+.details-card .time .icon { width: 13px; height: 13px; color: inherit; }
+.details-card .open-dot { margin: 0 4px; }
+.details-card .meter { height: 5px; margin: 2px 8px 6px; }
+.details-card .meter div { background: var(--accent); }
+/* Moves the conversation only as far as the card would cover it. 784px is its width, and 304px the card's with its margins. */
+.with-details > .main-body { padding-right: clamp(0px, 1392px - 100cqw, 304px); }
+.main-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .empty { margin: auto; color: var(--text-3); }
 .error { margin: 12px; padding: 8px 12px; border: 1px solid var(--error); border-radius: 8px; color: var(--error); user-select: text; }
 
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat.new { justify-content: center; }
-.chat h2 { padding: 0 24px; margin-bottom: 28px; font-size: 28px; font-weight: 400; line-height: 1.25; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
+.chat h2 { padding: 0 24px; margin-bottom: 28px; font-size: 30px; font-weight: 400; line-height: 1.25; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
 .chat strong { font-weight: 600; }
 .conversation { flex: 1; min-height: 0; overflow-y: auto; }
-.messages { max-width: 808px; margin: 0 auto; padding: 24px 24px 32px; display: flex; flex-direction: column; gap: 20px; font-size: 14px; line-height: 1.625; }
+.messages { max-width: 784px; margin: 0 auto; padding: 24px 24px 32px; display: flex; flex-direction: column; gap: 20px; font-size: 14px; line-height: 1.625; }
 .messages .error { margin: 0; }
 .worked { padding-bottom: 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .worked + .message { margin-top: -8px; }
@@ -514,7 +535,7 @@ button.step:hover, button.step:hover .step-subject { color: var(--text); }
 /* The height is fixed so the conversation doesn't jump when an image loads. */
 .message-images img { height: 180px; max-width: 100%; object-fit: contain; border-radius: 10px; }
 
-.approval { width: calc(100% - 48px); max-width: 760px; margin: 0 auto 10px; padding: 12px 12px 10px 16px; flex: none; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-hover); }
+.approval { width: calc(100% - 48px); max-width: 736px; margin: 0 auto 10px; padding: 12px 12px 10px 16px; flex: none; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-hover); }
 .approval p { overflow-wrap: anywhere; }
 .approval p:first-child { font-weight: 500; }
 .approval pre { max-height: 220px; margin: 8px 0 10px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--canvas); color: var(--text-2); font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
@@ -522,7 +543,7 @@ button.step:hover, button.step:hover .step-subject { color: var(--text); }
 .approval p.muted { margin-bottom: 10px; }
 .approval span.muted { margin-right: auto; }
 
-.setup { width: calc(100% - 48px); max-width: 760px; margin: 16px auto; padding: 12px 12px 10px 16px; flex: none; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-hover); }
+.setup { width: calc(100% - 48px); max-width: 736px; margin: 16px auto; padding: 12px 12px 10px 16px; flex: none; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-hover); }
 .setup p:first-child { font-weight: 500; }
 .setup input { width: 100%; height: 30px; margin-top: 10px; padding: 0 8px; border: 1px solid var(--border-hover); border-radius: 6px; user-select: text; }
 .setup .form-actions { margin-top: 10px; }
@@ -596,9 +617,9 @@ button.step:hover, button.step:hover .step-subject { color: var(--text); }
 .email { overflow-wrap: anywhere; user-select: text; }
 .blurred { filter: blur(4px); }
 
-.composer { width: calc(100% - 48px); max-width: 760px; margin: 0 auto 12px; flex: none; }
+.composer { width: calc(100% - 48px); max-width: 736px; margin: 0 auto 12px; flex: none; }
 .composer-box { padding: 14px 10px 8px 16px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
-.composer-box:focus-within { box-shadow: inset 0 0 0 1px var(--border-hover); }
+.composer-box:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-hover) 60%, transparent); }
 .composer textarea { display: block; width: 100%; min-height: 44px; max-height: 240px; padding-right: 6px; resize: none; outline: none; field-sizing: content; font-size: 14px; line-height: 1.625; }
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 12px; }
 .attachments div { position: relative; width: 68px; height: 68px; }
@@ -609,7 +630,9 @@ button.step:hover, button.step:hover .step-subject { color: var(--text); }
 .composer-tools > .icon-button { width: 32px; height: 32px; }
 .composer-tools > input + .icon-button { margin-left: -8px; }
 .composer-gap { flex: 1; }
-.send { width: 34px; height: 34px; padding: 0; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.composer .send { background: radial-gradient(circle at 80% 15%, var(--art-glow), transparent 75%), linear-gradient(120deg, var(--art-from), var(--art-to)); color: var(--text); }
+.composer .send:hover:enabled { filter: brightness(1.15); }
+.send { width: 32px; height: 32px; padding: 0; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 .icon-stop { fill: currentColor; }
 .composer-info { display: flex; gap: 16px; padding: 8px 16px 0; font-size: 12px; color: var(--text-3); }
 .composer-info > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
