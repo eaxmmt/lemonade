@@ -142,6 +142,8 @@ test("nothing starts in a folder that's gone, until its group is pointed at the 
   assert.throws(() => turns.sendMessage(id, 'Build a lobby', settings), /folder is missing/)
   assert.deepEqual([started.length, saved(id).length], [0, 0])
   assert.throws(() => turns.setFolder(group, path.join(dir, 'other')), /doesn't exist/)
+  const shop = db.createGroup('Shop', null)
+  assert.throws(() => turns.setFolder(group, db.getState().groups.find(({ id }) => id === shop)!.folder), /already has a group: Shop/)
   turns.setFolder(group, moved)
   turns.sendMessage(id, 'Build a lobby', settings)
   assert.equal(started[0]!.turn.folder, moved)

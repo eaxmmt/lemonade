@@ -132,7 +132,7 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
           <Icon name="compose" />
         </button>
       </div>
-      {adding && <NewGroup run={run} onNewThread={newThread} onClose={() => setAdding(false)} />}
+      {adding && <NewGroup groups={state.groups} run={run} onNewThread={newThread} onClose={() => setAdding(false)} />}
       <div className="threads">
         {needsYou.length > 0 && (
           <Section name="Needs you" count={needsYou.length}>

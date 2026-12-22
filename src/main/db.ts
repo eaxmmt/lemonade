@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Access, Change, Cli, Group, Image, Message, State, Step, StepDetails, Thread } from '../shared.ts'
+import { findByFolder, type Access, type Change, type Cli, type Group, type Image, type Message, type State, type Step, type StepDetails, type Thread } from '../shared.ts'
 import type { StepReport } from './steps.ts'
 
 const SCHEMA = `
@@ -128,10 +128,10 @@ export function openDb(file: string, defaultRoot: string) {
 
   /** Two groups called "Obby" must not end up working in the same folder. */
   function defaultFolder(name: string): string {
-    const taken = new Set(groups().map((group) => group.folder.toLowerCase()))
+    const all = groups()
     const base = path.join(defaultRoot, folderName(name))
     let folder = base
-    for (let n = 2; taken.has(folder.toLowerCase()); n++) folder = `${base} ${n}`
+    for (let n = 2; findByFolder(all, folder); n++) folder = `${base} ${n}`
     return folder
   }
 
@@ -149,7 +149,10 @@ export function openDb(file: string, defaultRoot: string) {
       threads: threads(),
     }),
 
+    /** A folder has one group, so opening it again gives the ID of the group it has. */
     createGroup(name: string, folder: string | null, placeId: string | null = null): string {
+      const existing = folder !== null && findByFolder(groups(), folder)
+      if (existing) return existing.id
       const id = randomUUID()
       const title = required(name)
       const own = folder ?? defaultFolder(title)

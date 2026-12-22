@@ -17,7 +17,7 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 - Pick Claude Code, Codex or Antigravity for each thread, along with a model and reasoning effort. You can switch any of them mid-thread: a new provider gets the conversation so far, but not what you always allowed the last one.
 - Hand a thread off to a new one that knows what was said, when it gets too long or you want to branch off.
 - See where context was handed off, from which agent or thread to which.
-- Keep threads in groups. Each group is a folder that its agents work in: open one you already have, or let Lemonade make a new one for a Roblox place or a project. You can search and pin groups, and drag threads to reorder them.
+- Keep threads in groups. Each group is a folder that its agents work in: open one you already have, or let Lemonade make a new one for a Roblox place or a project. A folder has one group, so opening it again starts a thread in the group it has. You can search and pin groups, and drag threads to reorder them.
 - Settle a thread when you're done with it. Sending another message brings it back.
 - Attach images to messages.
 - Read code in color, in replies and diffs, for the languages of Roblox, s&box, Godot, Unity and Unreal. Copy it with a click.

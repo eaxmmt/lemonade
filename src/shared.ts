@@ -24,6 +24,12 @@ export function isFor(group: Group, place: Place): boolean {
   return group.name.toLowerCase() === place.name.toLowerCase()
 }
 
+/** The group for a folder. Windows ignores case, and a slash at the end changes nothing. */
+export function findByFolder(groups: Group[], folder: string): Group | undefined {
+  const plain = (folder: string) => folder.replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase()
+  return groups.find((group) => plain(group.folder) === plain(folder))
+}
+
 /** Groups without active threads are only found by searching, unless they're pinned. */
 export function isListed(group: Group, threads: Thread[]): boolean {
   return group.pinned || threads.some((thread) => thread.groupId === group.id && thread.settledAt === null)
@@ -334,10 +340,10 @@ export interface Api {
   getBranch(folder: string): Promise<string | null>
   /** Opens a file an agent linked to, from `folder` unless it's a full path. */
   openFile(folder: string, file: string, line: number | null): Promise<void>
-  /** Resolves to its ID. Without a folder, it gets its own inside the Lemonade folder in the user's home folder. */
+  /** Resolves to its ID, or to that of the group the folder already has. Without a folder, it gets its own inside the Lemonade folder in the user's home folder. */
   createGroup(name: string, folder: string | null, placeId?: string | null): Promise<string>
   renameGroup(id: string, name: string): Promise<void>
-  /** Points a group at another folder. Fails while any of its threads are working. */
+  /** Points a group at another folder. Fails while any of its threads are working, or if the folder has a group. */
   setFolder(groupId: string, folder: string): Promise<void>
   setPinned(groupId: string, pinned: boolean): Promise<void>
   createThread(groupId: string): Promise<string>

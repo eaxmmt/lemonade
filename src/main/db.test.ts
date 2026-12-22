@@ -228,6 +228,14 @@ test('groups with the same name get separate default folders', () => {
   assert.deepEqual(folders, ['Obby', 'obby 2', 'Obby 3'])
 })
 
+test('a folder has one group, however it is written', () => {
+  const id = db.createGroup('my-game', 'D:\\my-game')
+  assert.equal(db.createGroup('Another name', 'd:\\My-Game\\'), id)
+  assert.equal(db.createGroup('Another name', 'D:/my-game'), id)
+  assert.notEqual(db.createGroup('Inside', 'D:\\my-game\\inside'), id)
+  assert.deepEqual(db.getState().groups.map(({ name }) => name), ['my-game', 'Inside'])
+})
+
 test('a group keeps its place, and a place has one group', () => {
   db.createGroup('Obby', null, '97732181471990')
   restart()

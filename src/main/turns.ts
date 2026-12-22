@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { ACCESS, isFor, type Access, type AgentModel, type Answer, type Approval, type Cli, type Conversation, type Group, type Image, type Message, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
+import { ACCESS, findByFolder, isFor, type Access, type AgentModel, type Answer, type Approval, type Cli, type Conversation, type Group, type Image, type Message, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import { LostSession, type Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 import { pickModel, type Task } from './delegate.ts'
@@ -391,6 +391,8 @@ export function createTurns(
       if (db.getState().threads.some((thread) => thread.groupId === groupId && drafts.has(thread.id))) {
         throw new Error("Stop this group's threads before changing its folder.")
       }
+      const other = findByFolder(db.getState().groups.filter((group) => group.id !== groupId), folder)
+      if (other) throw new Error(`That folder already has a group: ${other.name}`)
       db.setFolder(groupId, folder)
     },
 
