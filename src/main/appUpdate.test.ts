@@ -8,6 +8,7 @@ function updaterWith({ busy = false } = {}) {
   const calls: string[] = []
   const source = {
     autoDownload: true,
+    autoInstallOnAppQuit: true,
     async checkForUpdates() {
       if (releases.offline) throw new Error('No internet.')
       return { isUpdateAvailable: releases.newer, updateInfo: { version: releases.version } }
@@ -35,7 +36,7 @@ function updaterWith({ busy = false } = {}) {
 
 test('a new version is only downloaded when asked, and installed when asked again', async () => {
   const updater = updaterWith()
-  assert.equal(updater.source.autoDownload, false)
+  assert.deepEqual([updater.source.autoDownload, updater.source.autoInstallOnAppQuit], [false, false])
   await updater.look()
   await updater.look()
   assert.deepEqual([updater.seen, updater.calls], [['found 0'], []])

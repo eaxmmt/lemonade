@@ -3,7 +3,7 @@ import type { AppUpdate } from '../shared.ts'
 
 const LOOK_EVERY = 60 * 60_000
 
-type Source = Pick<AppUpdater, 'autoDownload' | 'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall' | 'on'>
+type Source = Pick<AppUpdater, 'autoDownload' | 'autoInstallOnAppQuit' | 'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall' | 'on'>
 
 /**
  * Looks for new versions of Lemonade among its GitHub releases. Nothing is downloaded until the user asks.
@@ -25,6 +25,7 @@ export function createAppUpdater(source: Source, isBusy: () => boolean, onChange
   }
 
   source.autoDownload = false
+  source.autoInstallOnAppQuit = false
   source.on('download-progress', ({ percent }) => {
     const whole = Math.floor(percent)
     if (update?.stage === 'downloading' && whole !== update.percent) set({ ...update, percent: whole })
