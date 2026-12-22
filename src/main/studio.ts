@@ -1,9 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { createInterface } from 'node:readline'
 import type { OpenPlaces, Place } from '../shared.ts'
-import { endInput, isProgramRunning, limitedEnv, systemProgram } from './processes.ts'
+import { endInput, isProgramRunning, limitedEnv, onLines, systemProgram } from './processes.ts'
 
 /** Starts Studio's own MCP server. */
 export const SERVER_FILE = path.join(process.env['LOCALAPPDATA'] ?? '', 'Roblox', 'mcp.bat')
@@ -96,7 +95,7 @@ function connect(child: ChildProcess, time: number) {
   child.on('exit', fail)
   // Writing to a server that just ended.
   child.stdin!.on('error', fail)
-  createInterface({ input: child.stdout! }).on('line', (line) => {
+  onLines(child.stdout!, (line) => {
     let reply: { id?: number; result?: unknown }
     try {
       reply = JSON.parse(line) ?? {}

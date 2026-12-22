@@ -1,6 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { createInterface } from 'node:readline'
-import { endInput, stop } from './processes.ts'
+import { endInput, onLines, stop } from './processes.ts'
 
 interface Options {
   /** Whose process it is, for errors. */
@@ -65,7 +64,7 @@ export function openRpc(child: ChildProcess, { name, onNotice, onRequest }: Opti
     }
   }
 
-  createInterface(child.stdout!).on('line', (line) => {
+  onLines(child.stdout!, (line) => {
     // More can arrive after the turn is over, when nothing is left to take it.
     if (ended) return
     const { id, method, params, result, error } = parse(line)

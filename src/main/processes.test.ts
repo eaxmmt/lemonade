@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { endInput, finish, limitedEnv, stop } from './processes.ts'
+import { endInput, finish, limitedEnv, onLines, stop } from './processes.ts'
 
 const node = (script: string) => spawn(process.execPath, ['-e', script])
 
@@ -31,6 +32,18 @@ test('one that ignores the end of its input is stopped', async (t) => {
   await once(child.stdout, 'data')
   endInput(child, 100)
   await once(child, 'exit')
+})
+
+test('lines arrive whole, whatever is in them', async () => {
+  const output = new PassThrough()
+  const heard: string[] = []
+  onLines(output, (line) => heard.push(line))
+  // JSON leaves these as they are, and é takes two bytes.
+  const bytes = Buffer.from('{"a":"\u2028\u2029é"}\nb\n\nunfinished')
+  for (const byte of bytes) output.write(Buffer.from([byte]))
+  output.end()
+  await once(output, 'end')
+  assert.deepEqual(heard, ['{"a":"\u2028\u2029é"}', 'b', ''])
 })
 
 test("others' programs don't get the user's keys", (t) => {

@@ -1,6 +1,7 @@
 import { execFile, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import type { Readable } from 'node:stream'
 
 /**
  * Finds a program on PATH, or in one of the other folders. By its name alone, Windows would first run one from
@@ -33,6 +34,20 @@ export function isProgramRunning(name: string): Promise<boolean> {
     execFile(systemProgram('tasklist.exe'), ['/fi', `imagename eq ${name}`, '/fo', 'csv', '/nh'], { windowsHide: true }, (_error, stdout) =>
       resolve(stdout.includes(name)),
     )
+  })
+}
+
+/** Hears each line a process says. Node's own readline also splits at two rare characters that JSON can have within a line. */
+export function onLines(output: Readable, hear: (line: string) => void): void {
+  let parts: string[] = []
+  output.setEncoding('utf8').on('data', (data: string) => {
+    const [first, ...rest] = data.split('\n')
+    parts.push(first!)
+    for (const next of rest) {
+      const line = parts.join('')
+      parts = [next]
+      hear(line)
+    }
   })
 }
 
