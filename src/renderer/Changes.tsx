@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { isBigNews, type Change, type Group } from '../shared.ts'
+import { Code } from './Code.tsx'
 import { Icon } from './icons.tsx'
+import { languageOf } from './languages.ts'
 
 interface Props {
   threadId: string
@@ -63,15 +65,9 @@ function File({ file, edits, folder }: { file: string; edits: Change[]; folder: 
       {open &&
         edits.map((edit) => (
           <pre key={edit.id} className="diff" tabIndex={0}>
-            {edit.lines.map((line, index) => (
-              <span key={index} className={KINDS[line[0]!]}>
-                {line.startsWith('@@') ? line.slice(3) : line}
-              </span>
-            ))}
+            <Code lines={edit.lines} language={inStudio ? 'luau' : languageOf(file)} isDiff />
           </pre>
         ))}
     </>
   )
 }
-
-const KINDS: Record<string, string> = { '+': 'added', '-': 'removed', '@': 'gap' }

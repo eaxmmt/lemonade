@@ -1,7 +1,9 @@
 import Markdown from 'markdown-to-jsx/react'
-import { createContext, memo, useContext, type ReactNode } from 'react'
+import { createContext, memo, useContext, useMemo, type ReactElement, type ReactNode } from 'react'
+import { Code } from './Code.tsx'
 import { readFileLink, type FileLink } from './fileLinks.ts'
 import { Icon } from './icons.tsx'
+import { findLanguage } from './languages.ts'
 
 /** Opens a file that a message links to. */
 export const OpenFile = createContext<(link: FileLink) => void>(() => {})
@@ -19,7 +21,7 @@ export const MessageText = memo(function MessageText({ text, streaming = false }
         disableParsingRawHTML: true,
         disableFrontmatter: true,
         optimizeForStreaming: streaming,
-        overrides: { a: Link, img: ImageLink, table: Table },
+        overrides: { a: Link, img: ImageLink, pre: CodeBlock, table: Table },
       }}
     >
       {text}
@@ -59,6 +61,20 @@ function Link({ href = '', children }: { href?: string; children?: ReactNode }) 
 /** Loading an image would tell its website that the reply was read. */
 function ImageLink({ src, alt }: { src?: string; alt?: string }) {
   return <Link href={src}>{alt || src}</Link>
+}
+
+/** The code comes as an element of its own, with its language as a class. */
+function CodeBlock({ children }: { children: ReactElement<{ className?: string; children?: string }> }) {
+  const { className = '', children: code = '' } = children.props
+  const name = /^language-(\S+)/.exec(className)?.[1] ?? ''
+  const lines = useMemo(() => code.split('\n'), [code])
+  return (
+    <pre tabIndex={0}>
+      <code>
+        <Code lines={lines} language={findLanguage(name)} />
+      </code>
+    </pre>
+  )
 }
 
 function Table({ children }: { children?: ReactNode }) {

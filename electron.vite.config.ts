@@ -16,6 +16,8 @@ export default defineConfig({
     // Less script for the window to keep in memory.
     // Images stay files, because the page's policy blocks ones that are part of the script.
     build: { minify: true, assetsInlineLimit: 0 },
+    // The one that colors code loads each language when it's needed, which needs modules.
+    worker: { format: 'es' },
     plugins: [
       react(),
       {

@@ -22,6 +22,15 @@
   --open: light-dark(#1a7a3d, #5fcf80);
   --error: light-dark(#c22a24, #ff7f86);
   --code: light-dark(oklch(0.5 0.15 310 / 10%), oklch(0.8 0.07 307 / 13%));
+  /* Code is colored like T3 Code's, the same in every palette. */
+  --code-red: light-dark(#c4183c, #ff7d9d);
+  --code-orange: light-dark(#9a4a00, #ffa359);
+  --code-yellow: light-dark(#7d5a00, #ffd452);
+  --code-green: light-dark(#13703a, #5ecc71);
+  --code-cyan: light-dark(#0b6a80, #68cdf2);
+  --code-blue: light-dark(#0b62ad, #69b1ff);
+  --code-violet: light-dark(#6a35c9, #b48cff);
+  --code-pink: light-dark(#9c2bb0, #e08af0);
   --scrollbar: light-dark(oklch(0.45 0.13 325 / 25%), oklch(0.85 0.06 320 / 20%));
   --shadow: light-dark(rgba(60, 0, 50, 0.16), rgba(0, 0, 0, 0.5));
   /* The send button's gradient. */
@@ -489,10 +498,24 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .diff { max-height: 360px; margin: 2px 2px 6px; padding: 6px 0; overflow: auto; border-radius: 8px; background: var(--canvas); font: 12px/1.55 Consolas, monospace; tab-size: 4; user-select: text; }
 /* As wide as the longest line, so its color doesn't stop halfway when scrolled. */
 .diff { display: grid; }
-.diff span { min-height: 1.55em; padding: 0 10px; white-space: pre; color: var(--text-2); }
-.diff .added { background: color-mix(in srgb, var(--open) 10%, transparent); color: var(--text); }
-.diff .removed { background: color-mix(in srgb, var(--error) 10%, transparent); color: var(--text); }
+.diff > span { min-height: 1.55em; padding: 0 10px; white-space: pre; color: var(--text-2); }
+.diff > .added { background: color-mix(in srgb, var(--open) 10%, transparent); color: var(--text); }
+.diff > .removed { background: color-mix(in srgb, var(--error) 10%, transparent); color: var(--text); }
 .diff .gap { color: var(--text-3); }
+
+/* The parts of code. See colors.ts. */
+[class^='code-'] { font-style: normal; }
+.code-keyword { color: var(--code-red); }
+.code-variable { color: var(--code-orange); }
+.code-constant { color: var(--code-yellow); }
+.code-string, .code-added { color: var(--code-green); }
+.code-number, .code-operator { color: var(--code-cyan); }
+.code-attribute { color: var(--code-blue); }
+.code-function { color: var(--code-violet); }
+.code-type { color: var(--code-pink); }
+.code-parameter { color: var(--text-2); }
+.code-comment, .code-punctuation { color: var(--text-3); }
+.code-removed { color: var(--error); }
 /* Without room for three columns, the panel covers the conversation's edge. */
 @media (max-width: 1080px) {
   .workspace:not(.maximized) .panel { --panel-room: 80px; position: absolute; z-index: 2; top: var(--titlebar); right: 0; bottom: 0; box-shadow: -12px 0 32px var(--shadow); }
