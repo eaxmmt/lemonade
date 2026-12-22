@@ -3,7 +3,7 @@ import { ACCESS, findByFolder, isFor, type Access, type AgentModel, type Answer,
 import { LostSession, type Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
 import { pickModel, type Task } from './delegate.ts'
-import { describeHistory } from './history.ts'
+import { describeHistory, describeThread } from './history.ts'
 import { isFolder } from './paths.ts'
 import { shorten } from './steps.ts'
 
@@ -69,19 +69,39 @@ export function createTurns(
     if (first) db.renameThread(id, titleFrom(first.text))
   }
 
-  /** What was said in a thread, and in those it was handed off from, for a session that doesn't have it. `sent` leaves out the last message, which goes along by itself. */
-  function getHistory(threadId: string, sent = false): string | null {
+  /** What was said in a thread before a message, and in those it was handed off from. */
+  function collect(threadId: string, before = Infinity) {
     const { threads } = db.getState()
     const chain: string[] = []
     const messages: Message[] = []
     for (let id: string | null = threadId; id !== null; id = threads.find((thread) => thread.id === id)?.continuesId ?? null) {
       chain.unshift(id)
       // A thread that was handed off can go on by itself. Only what came before the next one's first message is part of it.
-      const next = messages[0]?.id ?? Infinity
+      const next = messages[0]?.id ?? before
       messages.unshift(...db.getMessages(id).filter((message) => message.id < next))
     }
-    return describeHistory(messages.slice(0, sent ? -1 : undefined), chain.flatMap(db.getChanges))
+    return { messages, changes: chain.flatMap(db.getChanges) }
   }
+
+  /** For a session that doesn't have it. `sent` leaves out the last message, which goes along by itself, but not the threads attached to it. */
+  function getHistory(threadId: string, sent = false): string | null {
+    const { messages, changes } = collect(threadId)
+    return joinParts([describeHistory(messages.slice(0, sent ? -1 : undefined), changes), describeAttached(messages)])
+  }
+
+  /** What was said in the threads attached to these messages, each as far as it was when it was last attached. */
+  function describeAttached(messages: Pick<Message, 'id' | 'threads'>[]): string | null {
+    const { groups, threads } = db.getState()
+    const attached = new Map(messages.flatMap(({ id, threads }) => threads.map((thread) => [thread, id] as const)))
+    return joinParts([...attached].map(([id, before]) => {
+      const thread = threads.find((thread) => thread.id === id)
+      if (!thread) throw new Error('An attached thread no longer exists.')
+      const { messages, changes } = collect(id, before)
+      return messages.length === 0 ? null : describeThread(thread.title, groups.find((group) => group.id === thread.groupId)!.folder, messages, changes)
+    }))
+  }
+
+  const joinParts = (parts: (string | null)[]): string | null => parts.filter((part) => part !== null).join('\n\n') || null
 
   /** Whether the agent has answered or done anything since the last message. */
   function hasResponse(threadId: string): boolean {
@@ -268,7 +288,7 @@ export function createTurns(
         if (draft) saveReply(threadId, draft)
         db.stopSteps(threadId)
         // It may have ended before the session got the history, so the next message sends it again.
-        if (turn.history !== null && !hasResponse(threadId)) db.dropSession(threadId)
+        if (turn.sessionId === null && turn.history !== null && !hasResponse(threadId)) db.dropSession(threadId)
         db.setWorked(threadId, Date.now() - started.get(threadId)!)
       } catch (error) {
         // The thread still has to end, or nothing could use it or Blender again.
@@ -287,7 +307,7 @@ export function createTurns(
   }
 
   /** Resolves once the reply is saved, or the turn ended without one. */
-  function send(threadId: string, text: string, { cli, model, effort }: ModelSettings, images: Image[] = []): Promise<void> {
+  function send(threadId: string, text: string, { cli, model, effort }: ModelSettings, images: Image[] = [], attached: string[] = []): Promise<void> {
     const message = text.trim()
     if (!message && images.length === 0) throw new Error('A message is required.')
     if (drafts.has(threadId)) throw new Error('This thread is still working.')
@@ -299,12 +319,19 @@ export function createTurns(
     if (!isFolder(group.folder)) throw new Error(`This group's folder is missing: ${group.folder}`)
     const switching = thread.cli !== cli
     const sessionId = switching ? null : thread.sessionId
-    const history = sessionId === null ? getHistory(threadId) : null
+    if (attached.includes(threadId)) throw new Error("A thread can't be attached to itself.")
+    const before = db.getMessages(threadId)
+    // The session may not have got the ones from a turn that ended without a reply.
+    const unanswered = sessionId === null ? [] : before.slice(before.findLastIndex(({ role }) => role === 'assistant') + 1)
+    const history = joinParts([
+      sessionId === null ? getHistory(threadId) : null,
+      describeAttached([...unanswered, { id: Infinity, threads: attached }]),
+    ])
 
     // Saving only some of it would look like it failed, and trying again would repeat the message.
     const permissions = db.together(() => {
       if (switching) db.setCli(threadId, cli)
-      db.addMessage(threadId, 'user', message, images, cli)
+      db.addMessage(threadId, 'user', message, images, cli, attached)
       if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
       if (thread.settledAt !== null) db.setSettled(threadId, false)
       return db.getPermissions(threadId)
@@ -403,6 +430,6 @@ export function createTurns(
     },
 
     /** Returns once the message is saved. The reply arrives through `notify`. */
-    sendMessage: (threadId: string, text: string, settings: ModelSettings, images: Image[] = []): void => void send(threadId, text, settings, images).catch(() => {}),
+    sendMessage: (threadId: string, text: string, settings: ModelSettings, images: Image[] = [], attached: string[] = []): void => void send(threadId, text, settings, images, attached).catch(() => {}),
   }
 }

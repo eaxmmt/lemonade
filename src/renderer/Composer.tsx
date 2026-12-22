@@ -2,7 +2,7 @@ import { notesFor, removeNotes, subscribeNotes, withNotes } from './notes.ts'
 import { useSyncExternalStore, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import type { Access, ModelSettings, Thread } from '../shared.ts'
 import { AccessPicker } from './AccessPicker.tsx'
-import { Icon } from './icons.tsx'
+import { Icon, ProviderIcon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { getModels, loadChoice, PROVIDERS, saveChoice, subscribeModels, updateChoice, type Choice } from './models.ts'
 import { changeUnsent, subscribeUnsent, unsentIn, type Attachment } from './unsent.ts'
@@ -10,17 +10,19 @@ import { useBranch } from './useBranch.ts'
 
 interface Props {
   thread: Thread
+  /** All of them, for the names of attached ones. */
+  threads: Thread[]
   folder: string
   working: boolean
-  onSend: (text: string, settings: ModelSettings, images: File[]) => Promise<boolean>
+  onSend: (text: string, settings: ModelSettings, images: File[], attached: string[]) => Promise<boolean>
   onStop: () => void
   onAccess: (access: Access) => void
 }
 
-export function Composer({ thread, folder, working, onSend, onStop, onAccess }: Props) {
+export function Composer({ thread, threads, folder, working, onSend, onStop, onAccess }: Props) {
   const threadId = thread.id
   const notes = useSyncExternalStore(subscribeNotes, () => notesFor(threadId))
-  const { text, images, sending } = useSyncExternalStore(subscribeUnsent, () => unsentIn(threadId))
+  const { text, images, threads: attached, sending } = useSyncExternalStore(subscribeUnsent, () => unsentIn(threadId))
   const filePicker = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState(() => loadChoice(thread.sessionId === null ? null : thread.cli))
   // Shows this again once a provider says what it offers.
@@ -54,9 +56,9 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
     if (!ready) return
     changeUnsent(threadId, { sending: true })
     const files = images.map((image) => image.file)
-    if (await onSend(withNotes(text, notes), { cli: choice.model.provider, model: choice.model.id, effort: choice.effort }, files)) {
+    if (await onSend(withNotes(text, notes), { cli: choice.model.provider, model: choice.model.id, effort: choice.effort }, files, attached)) {
       removeNotes(threadId, notes)
-      changeUnsent(threadId, { text: '', images: [] })
+      changeUnsent(threadId, { text: '', images: [], threads: [] })
       for (const image of images) URL.revokeObjectURL(image.url)
     }
     changeUnsent(threadId, { sending: false })
@@ -71,6 +73,13 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   return (
     <form className="composer" onSubmit={submit}>
       <div className="composer-box">
+        {threads.filter(({ id }) => attached.includes(id)).map(({ id, cli, title }) => (
+          <button key={id} className="text-button note-chip" type="button" disabled={sending}
+            title={`Remove ${title}. What was said in it goes along with your message.`} aria-label={`Remove ${title}`}
+            onClick={() => changeUnsent(threadId, { threads: attached.filter((other) => other !== id) })}>
+            <ProviderIcon provider={cli} /><span className="truncate">{title}</span><Icon name="close" />
+          </button>
+        ))}
         {notes.map(note => (
           <button key={JSON.stringify([note.root, note.file])} className="text-button note-chip" type="button"
             disabled={sending} title={'Remove ' + note.file} onClick={() => removeNotes(threadId, [note])}>

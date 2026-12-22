@@ -3,6 +3,7 @@ import { isBigNews, type Conversation as Saved, type Group, type Message, type M
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { Composer } from './Composer.tsx'
 import { Handoff } from './Handoff.tsx'
+import { ProviderIcon } from './icons.tsx'
 import { duration } from './duration.ts'
 import { MissingFolder } from './MissingFolder.tsx'
 import type { FileLink } from './fileLinks.ts'
@@ -14,6 +15,8 @@ import { Steps, Thinking } from './Steps.tsx'
 interface Props {
   thread: Thread
   group: Group
+  /** All of them, for the names of attached ones. */
+  threads: Thread[]
   /** The thread it was handed off from. */
   continues: Thread | undefined
   /** The thread whose agent started it. */
@@ -33,7 +36,7 @@ function withStep(steps: Step[], step: Step): Step[] {
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ thread, group, continues, parent, onSelect, run, load, onFailed }: Props) {
+export function Conversation({ thread, group, threads, continues, parent, onSelect, run, load, onFailed }: Props) {
   const threadId = thread.id
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
@@ -70,10 +73,10 @@ export function Conversation({ thread, group, continues, parent, onSelect, run, 
     if (atBottom.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
   }, [conversation])
 
-  function send(text: string, settings: ModelSettings, files: File[]): Promise<boolean> {
+  function send(text: string, settings: ModelSettings, files: File[], attached: string[]): Promise<boolean> {
     atBottom.current = true
     return run(async () =>
-      window.lemonade.sendMessage(threadId, text, settings, await Promise.all(files.map(readImage))),
+      window.lemonade.sendMessage(threadId, text, settings, await Promise.all(files.map(readImage)), attached),
     )
   }
 
@@ -106,7 +109,7 @@ export function Conversation({ thread, group, continues, parent, onSelect, run, 
   const isBusy = conversation.steps.some(({ state }) => state === 'running')
 
   return (
-    <div className={`chat${isNew ? ' new' : ''}`}>
+    <div className={`chat${isNew ? ' new' : ''}`} data-chat={threadId}>
       {isNew && (
         <h2>
           {continues ? (
@@ -143,6 +146,12 @@ export function Conversation({ thread, group, continues, parent, onSelect, run, 
                 <Fragment key={message.id}>
                   {handoffBefore(message, index)}
                   <div className="message user">
+                    {threads.filter(({ id }) => message.threads.includes(id)).map(({ id, cli, title }) => (
+                      <button key={id} className="text-button note-chip" title={`Open ${title}`} onClick={() => onSelect(id)}>
+                        <ProviderIcon provider={cli} />
+                        <span className="truncate">{title}</span>
+                      </button>
+                    ))}
                     {message.images.length > 0 && (
                       <div className="message-images">
                         {message.images.map((id) => (
@@ -181,6 +190,7 @@ export function Conversation({ thread, group, continues, parent, onSelect, run, 
       <MissingFolder group={group} run={run} />
       <Composer
         thread={thread}
+        threads={threads}
         folder={group.folder}
         working={draft !== null}
         onSend={send}

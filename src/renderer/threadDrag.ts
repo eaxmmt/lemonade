@@ -1,9 +1,12 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Thread } from '../shared.ts'
 
-type Destination = { settle: true } | { settle: false; beforeId: string | null }
+type Destination = { attachTo: string } | { settle: true } | { settle: false; beforeId: string | null }
 
-/** Keep the real row under the pointer. Measure layout positions, which ignore the animated translations. */
+/**
+ * Moves a thread in the sidebar, or attaches it to the open one when it's dropped there.
+ * Keep the real row under the pointer. Measure layout positions, which ignore the animated translations.
+ */
 export function startThreadDrag(
   event: ReactPointerEvent<HTMLButtonElement>,
   thread: Thread,
@@ -14,13 +17,19 @@ export function startThreadDrag(
   const button: HTMLButtonElement = event.currentTarget
   const row = button.closest<HTMLElement>('[data-thread]')!
   const list = row.closest<HTMLElement>('.threads')!
-  const { pointerId, clientY: startY } = event
+  const { pointerId, clientX: startX, clientY: startY } = event
   const grabOffset = startY - row.getBoundingClientRect().top
   const settled = thread.settledAt !== null
   const suppressClick = (click: MouseEvent) => click.stopPropagation()
   const events = new AbortController()
   const options = { signal: events.signal }
+  let x = startX
   let y = startY
+  /** Follows the pointer outside the sidebar, which would cut the row off. */
+  const label = document.createElement('div')
+  label.className = 'drag-label'
+  label.textContent = thread.title
+  let chat: HTMLElement | null = null
   let frame = 0
   let dragging = false
   let destination: Destination | null = null
@@ -28,6 +37,19 @@ export function startThreadDrag(
   function paint() {
     if (!row.isConnected) return cancel()
     const bounds = list.getBoundingClientRect()
+    const outside = x > bounds.right
+    const over = outside ? document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chat]') ?? null : null
+    showChat(over?.dataset['chat'] === thread.id ? null : over)
+    if (outside) {
+      if (!label.isConnected) document.body.append(label)
+      label.style.translate = `${x + 12}px ${y + 12}px`
+      label.toggleAttribute('data-can-drop', chat !== null)
+      settleRows()
+      destination = chat ? { attachTo: chat.dataset['chat']! } : null
+      frame = requestAnimationFrame(paint)
+      return
+    }
+    label.remove()
     const speed = y < bounds.top + 24 ? -10 : y > bounds.bottom - 24 ? 10 : 0
     if (speed) list.scrollTop += speed
     const top = Math.max(bounds.top, Math.min(y - grabOffset, bounds.bottom - row.offsetHeight))
@@ -71,13 +93,27 @@ export function startThreadDrag(
     frame = requestAnimationFrame(paint)
   }
 
+  function showChat(next: HTMLElement | null) {
+    if (next === chat) return
+    chat?.removeAttribute('data-attaching')
+    chat = next
+    chat?.setAttribute('data-attaching', '')
+  }
+
+  /** Puts every row back where it was. */
+  function settleRows() {
+    list.querySelectorAll<HTMLElement>('[data-thread]').forEach(item => item.style.translate = '')
+    list.querySelector('.dropping')?.classList.remove('dropping')
+    row.removeAttribute('data-restore')
+  }
+
   function finish(commit: boolean) {
     events.abort()
     cancelAnimationFrame(frame)
     if (!dragging) return
-    list.querySelectorAll<HTMLElement>('[data-thread]').forEach(item => item.style.translate = '')
-    list.querySelector('.dropping')?.classList.remove('dropping')
-    row.removeAttribute('data-restore')
+    settleRows()
+    showChat(null)
+    label.remove()
     row.removeAttribute('data-lifted')
     onEnd(commit ? destination : null)
   }
@@ -86,8 +122,9 @@ export function startThreadDrag(
   button.setPointerCapture(pointerId)
   button.addEventListener('pointermove', e => {
     if (e.pointerId !== pointerId) return
+    x = e.clientX
     y = e.clientY
-    if (dragging || Math.abs(y - startY) < 4) return
+    if (dragging || Math.hypot(x - startX, y - startY) < 4) return
     dragging = true
     row.setAttribute('data-lifted', '')
     // A captured pointer still clicks its button on release, even after a drag.
@@ -102,11 +139,12 @@ export function startThreadDrag(
   button.addEventListener('pointerup', e => {
     if (e.pointerId !== pointerId) return
     if (dragging) {
+      x = e.clientX
       y = e.clientY
       cancelAnimationFrame(frame)
       paint()
       const bounds = list.getBoundingClientRect()
-      finish(e.clientX >= bounds.left && e.clientX <= bounds.right && y >= bounds.top && y <= bounds.bottom)
+      finish(chat !== null || (x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom))
     } else finish(false)
   }, options)
   button.addEventListener('lostpointercapture', cancel, options)

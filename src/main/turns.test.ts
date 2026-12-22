@@ -273,6 +273,53 @@ test('a thread can be handed off, and that one handed off again', async () => {
   assert.doesNotMatch(started[3]!.turn.history!, /Never mind/)
 })
 
+test('an attached thread goes along once, as far as it was then', async () => {
+  const [other, id] = [newThread(), newThread()]
+  db.addMessage(other, 'user', 'Build a lobby')
+  db.addMessage(other, 'assistant', 'Built')
+  assert.throws(() => turns.sendMessage(id, 'Hi', settings, [], [id]), /to itself/)
+
+  turns.sendMessage(id, 'Match that lobby', settings, [], [other])
+  const first = started[0]!
+  assert.equal(first.turn.message, 'Match that lobby')
+  assert.match(first.turn.history!, /<attached_conversation>[^]*Build a lobby[^]*Built/)
+  assert.doesNotMatch(first.turn.history!, /earlier_conversation/)
+  assert.deepEqual(turns.getConversation(id).messages[0]!.threads, [other])
+  first.turn.onSession('session')
+  first.turn.onText('Matched')
+  first.finish()
+  await settle()
+
+  // The session has it now.
+  db.addMessage(other, 'user', 'Never mind the lobby')
+  turns.sendMessage(id, 'Thanks', settings)
+  assert.deepEqual([started[1]!.turn.sessionId, started[1]!.turn.history], ['session', null])
+  started[1]!.turn.onText('Welcome')
+  started[1]!.finish()
+  await settle()
+
+  // Another agent has its own session, so it needs both.
+  turns.sendMessage(id, 'Now a shop', codex)
+  assert.match(started[2]!.turn.history!, /<earlier_conversation>[^]*Match that lobby[^]*<attached_conversation>[^]*Build a lobby/)
+  assert.doesNotMatch(started[2]!.turn.history!, /Never mind/)
+})
+
+test('an attached thread goes along again if the turn it was sent with had no reply, and the session stays', async () => {
+  const [other, id] = [newThread(), newThread()]
+  db.addMessage(other, 'user', 'Build a lobby')
+  turns.sendMessage(id, 'Hi', settings)
+  started[0]!.turn.onSession('session')
+  started[0]!.turn.onText('Hello')
+  started[0]!.finish()
+  await settle()
+  turns.sendMessage(id, 'Match that lobby', settings, [], [other])
+  started[1]!.fail(new Error('Offline'))
+  await settle()
+  turns.sendMessage(id, 'Try again', settings)
+  assert.equal(started[2]!.turn.sessionId, 'session')
+  assert.match(started[2]!.turn.history!, /Build a lobby/)
+})
+
 test('a thread is named after its first message, then by its CLI, but never over a rename', () => {
   const title = (id: string) => db.getState().threads.find((thread) => thread.id === id)?.title
   const [kept, renamed] = [newThread(), newThread()]

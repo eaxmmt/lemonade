@@ -36,7 +36,8 @@ const SCHEMA = `
     role TEXT NOT NULL,
     text TEXT NOT NULL,
     worked INTEGER,
-    cli TEXT
+    cli TEXT,
+    threads TEXT NOT NULL DEFAULT '[]'
   ) STRICT;
   CREATE TABLE IF NOT EXISTS images (
     id INTEGER PRIMARY KEY,
@@ -100,7 +101,7 @@ export function openDb(file: string, defaultRoot: string) {
     for (const [table, added] of [
       ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'studioId TEXT']],
       ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0', 'parentId TEXT REFERENCES threads(id)']],
-      ['messages', ['worked INTEGER', 'cli TEXT']],
+      ['messages', ['worked INTEGER', 'cli TEXT', "threads TEXT NOT NULL DEFAULT '[]'"]],
     ] as const) {
       const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
       for (const column of added) {
@@ -290,6 +291,7 @@ export function openDb(file: string, defaultRoot: string) {
       const images = sql.prepare('SELECT id FROM images WHERE messageId = ? ORDER BY id')
       return messages.map((message) => ({
         ...(message as unknown as Message),
+        threads: JSON.parse(String(message['threads'])),
         images: images.all(message['id']!).map((image) => Number(image['id'])),
       }))
     },
@@ -308,11 +310,11 @@ export function openDb(file: string, defaultRoot: string) {
     },
 
     /** `cli` is the one a user's message is sent to. */
-    addMessage: (threadId: string, role: Message['role'], text: string, images: Image[] = [], cli: Cli | null = null): void =>
+    addMessage: (threadId: string, role: Message['role'], text: string, images: Image[] = [], cli: Cli | null = null, attached: string[] = []): void =>
       together(() => {
         const { lastInsertRowid } = sql
-          .prepare('INSERT INTO messages (threadId, role, text, cli) VALUES (?, ?, ?, ?)')
-          .run(threadId, role, text, cli)
+          .prepare('INSERT INTO messages (threadId, role, text, cli, threads) VALUES (?, ?, ?, ?, ?)')
+          .run(threadId, role, text, cli, JSON.stringify(attached))
         const insert = sql.prepare('INSERT INTO images (messageId, type, data) VALUES (?, ?, ?)')
         for (const { type, data } of images) insert.run(lastInsertRowid, type, data)
         update('UPDATE threads SET activeAt = ? WHERE id = ?', Date.now(), threadId)

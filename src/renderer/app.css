@@ -296,6 +296,11 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 }
 .row[data-lifted] .row-name { cursor: grabbing; }
 .row[data-restore] .row-name::after { content: 'Unsettle'; color: var(--accent); margin-left: auto; font-size: 12px; }
+.drag-label {
+  position: fixed; z-index: 3; top: 0; left: 0; max-width: 260px; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  border: 1px solid var(--border-hover); border-radius: 8px; background: var(--overlay); color: var(--text-2); box-shadow: 0 4px 14px var(--shadow); font-size: 13px;
+}
+.drag-label[data-can-drop] { border-color: var(--accent); color: var(--text); }
 .dropping { border-radius: 8px; background: var(--selected); }
 @media (prefers-reduced-motion: no-preference) {
   .threads:has([data-lifted]) .row[data-thread]:not([data-lifted]) { transition: translate 150ms ease; }
@@ -354,6 +359,8 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .vault-tools > :first-child { margin-right: auto; }
 .vault-tools strong { flex: 1; }
 .note-chip { max-width: 100%; }
+.note-chip .provider { width: 14px; height: 14px; }
+.message.user .note-chip { max-width: calc(100% + 18px); margin: -4px -9px 4px; }
 /* Tabs get narrower instead of leaving the strip. */
 .tabs { flex: 0 1 auto; min-width: 0; display: flex; gap: 2px; }
 .tab { position: relative; flex: 0 1 auto; min-width: 28px; height: 26px; display: flex; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
@@ -694,6 +701,7 @@ button.step:hover, button.step:hover .step-subject { color: var(--text); }
 .composer { width: calc(100% - 48px); max-width: 736px; margin: 0 auto 12px; flex: none; }
 .composer-box { padding: 14px 10px 8px 16px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .composer-box:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-hover) 60%, transparent); }
+[data-attaching] .composer-box { box-shadow: inset 0 0 0 2px var(--accent); }
 .composer textarea { display: block; width: 100%; min-height: 44px; max-height: 240px; padding-right: 6px; resize: none; outline: none; field-sizing: content; font-size: 14px; line-height: 1.625; }
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 12px; }
 .attachments div { position: relative; width: 68px; height: 68px; }

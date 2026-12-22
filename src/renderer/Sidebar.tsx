@@ -7,6 +7,7 @@ import { GroupBadge, Icon, Lemon, ProviderIcon, StudioBadge, StudioMark } from '
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
+import { attachThread } from './unsent.ts'
 import { ResizeHandle } from './ResizeHandle.tsx'
 import { AppUpdateButton } from './AppUpdateButton.tsx'
 import { UpdateButton } from './UpdateButton.tsx'
@@ -73,6 +74,7 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
     startThreadDrag(event, thread, () => setDragged(thread), (destination) => {
       setDragged(null)
       if (!destination) return
+      if ('attachTo' in destination) return attachThread(destination.attachTo, thread.id)
       void run(async () => {
         if (destination.settle) return window.lemonade.setSettled(thread.id, true)
         if (thread.settledAt !== null) await window.lemonade.setSettled(thread.id, false)

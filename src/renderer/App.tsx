@@ -238,7 +238,7 @@ export function App() {
               />
             )}
             {thread && group && (
-              <Conversation key={thread.id} thread={thread} group={group} continues={state?.threads.find(({ id }) => id === thread.continuesId)} parent={state?.threads.find(({ id }) => id === thread.parentId)} onSelect={select} run={run} load={load} onFailed={checkClaude} />
+              <Conversation key={thread.id} thread={thread} group={group} threads={state!.threads} continues={state?.threads.find(({ id }) => id === thread.continuesId)} parent={state?.threads.find(({ id }) => id === thread.parentId)} onSelect={select} run={run} load={load} onFailed={checkClaude} />
             )}
             {state && !page && !thread && (
               <p className="empty">

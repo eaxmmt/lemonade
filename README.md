@@ -58,6 +58,8 @@ Each thread has its own access level:
 
 Point at a thread in the sidebar and click the arrow to carry on in a new thread that knows what was said. It gets the messages, or their newest part if they're long, and which files were edited, but not the tool calls or images.
 
+Or drag a thread from the sidebar onto the open one to attach it. What was said in it so far goes along with your next message, once.
+
 ### Side panel
 
 Open these as tabs, move one to the lower half to see two at once, or let the panel cover the conversation.

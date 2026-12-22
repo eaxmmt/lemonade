@@ -100,6 +100,8 @@ export interface Message {
   text: string
   /** IDs of the images sent with it. */
   images: number[]
+  /** IDs of the threads whose conversations were sent along with it. */
+  threads: string[]
   /** How long the turn took, in milliseconds, on its last reply. Null on other messages. */
   worked: number | null
   /** The CLI it was sent to. Null on replies. */
@@ -358,8 +360,8 @@ export interface Api {
   getStep(id: number): Promise<StepDetails>
   /** Oldest first. */
   getChanges(threadId: string): Promise<Change[]>
-  /** Resolves once the message is saved. The reply arrives through `onTurn`. */
-  sendMessage(threadId: string, text: string, settings: ModelSettings, images: Image[]): Promise<void>
+  /** Resolves once the message is saved. The reply arrives through `onTurn`. What was said in `attached` threads goes along. */
+  sendMessage(threadId: string, text: string, settings: ModelSettings, images: Image[], attached: string[]): Promise<void>
   getImage(id: number): Promise<Image>
   /** Ends a working thread's turn, keeping what was written so far. */
   stopTurn(threadId: string): Promise<void>

@@ -25,8 +25,8 @@ const api: Api = {
   getConversation: (threadId) => ipcRenderer.invoke('getConversation', threadId),
   getStep: (id) => ipcRenderer.invoke('getStep', id),
   getChanges: (threadId) => ipcRenderer.invoke('getChanges', threadId),
-  sendMessage: (threadId, text, settings, images) =>
-    ipcRenderer.invoke('sendMessage', threadId, text, settings, images),
+  sendMessage: (threadId, text, settings, images, attached) =>
+    ipcRenderer.invoke('sendMessage', threadId, text, settings, images, attached),
   getImage: (id) => ipcRenderer.invoke('getImage', id),
   stopTurn: (threadId) => ipcRenderer.invoke('stopTurn', threadId),
   answerApproval: (threadId, approvalId, answer) =>
