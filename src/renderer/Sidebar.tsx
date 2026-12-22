@@ -27,7 +27,7 @@ interface Props {
   run: Run
 }
 
-/** Threads that need an answer, the active threads of each group and then of each folder, then every group's working and settled ones. */
+/** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
 export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, onHide, onBack, onForward, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
@@ -55,10 +55,6 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
       (query ? matches(group.name) : isListed(group, state.threads)) ||
       active.some((thread) => thread.groupId === group.id),
   )
-  const lists = [
-    { name: 'Groups', groups: shownGroups.filter((group) => !group.picked) },
-    { name: 'Folders', groups: shownGroups.filter((group) => group.picked) },
-  ]
   /** Where a new thread goes without picking a group: next to the shown thread, or else the newest one. */
   const nextGroupId = (state.threads.find((thread) => thread.id === selectedId) ?? state.threads[0])?.groupId ?? state.groups[0]?.id
   const nothingFound = query !== '' && found.length === 0 && shownGroups.length === 0
@@ -124,7 +120,7 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
             onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
           />
         </label>
-        <button className="icon-button" title="New group or folder" aria-label="New group or folder" onClick={() => setAdding(true)}>
+        <button className="icon-button" title="New group" aria-label="New group" onClick={() => setAdding(true)}>
           <Icon name="newGroup" />
         </button>
         <button
@@ -143,26 +139,18 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
             {needsYou.map(row)}
           </Section>
         )}
-        {lists.map(
-          ({ name, groups }) =>
-            groups.length > 0 && (
-              <div key={name} className="group-list" role="group" aria-label={name}>
-                <h2>{name}</h2>
-                {groups.map((group) => (
-                  <GroupSection
-                    key={group.id}
-                    group={group}
-                    open={state.open.places.some((place) => isFor(group, place))}
-                    searching={query !== ''}
-                    onNewThread={() => newThread(() => group.id)}
-                    run={run}
-                  >
-                    {active.filter((thread) => thread.groupId === group.id).map(row)}
-                  </GroupSection>
-                ))}
-              </div>
-            ),
-        )}
+        {shownGroups.map((group) => (
+          <GroupSection
+            key={group.id}
+            group={group}
+            open={state.open.places.some((place) => isFor(group, place))}
+            searching={query !== ''}
+            onNewThread={() => newThread(() => group.id)}
+            run={run}
+          >
+            {active.filter((thread) => thread.groupId === group.id).map(row)}
+          </GroupSection>
+        ))}
         {nothingFound && <p className="muted no-matches">No matches</p>}
         <div className="bottom-sections">
           {working.length > 0 && (
@@ -227,7 +215,7 @@ function GroupSection({ group, open, searching, onNewThread, run, children }: Gr
         label={
           <>
             <Icon name="chevron" />
-            <Icon name={group.picked ? 'folder' : 'group'} />
+            <Icon name="folder" />
             <span className="truncate">{group.name}</span>
             {open && (
               <span className="studio-open" role="img" aria-label="Open in Roblox Studio" title="Open in Roblox Studio">

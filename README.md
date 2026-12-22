@@ -17,7 +17,7 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 - Pick Claude Code, Codex or Antigravity for each thread, along with a model and reasoning effort. You can switch any of them mid-thread: a new provider gets the conversation so far, but not what you always allowed the last one.
 - Hand a thread off to a new one that knows what was said, when it gets too long or you want to branch off.
 - See where context was handed off, from which agent or thread to which.
-- Keep threads together by what they're for: **Groups** are Roblox places and anything else you name, and **Folders** are project folders you pick. You can search and pin both, and drag threads to reorder them.
+- Keep threads in groups. Each group is a folder that its agents work in: open one you already have, or let Lemonade make a new one for a Roblox place or a project. You can search and pin groups, and drag threads to reorder them.
 - Settle a thread when you're done with it. Sending another message brings it back.
 - Attach images to messages.
 - Read code in color, in replies and diffs, for the languages of Roblox, s&box, Godot, Unity and Unreal. Copy it with a click.
@@ -121,7 +121,7 @@ Uninstalling Lemonade keeps your threads, settings and skills.
 
 - Threads, messages and settings are stored on your PC in `%APPDATA%\lemonade`.
 - Skills are in `%APPDATA%\lemonade\skills`.
-- Groups without a folder of their own get one in `%USERPROFILE%\Lemonade`.
+- Groups you don't open from a folder get a new one in `%USERPROFILE%\Lemonade`.
 - The CLIs keep their own sign-ins. Lemonade doesn't store your tokens.
 - Messages, and whatever the agent reads while working, go to the provider you picked through its CLI.
 - Lemonade has 0 telemetry

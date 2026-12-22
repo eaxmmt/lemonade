@@ -226,8 +226,6 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .threads > * { flex: none; }
 .threads > section:not(.group) { margin-bottom: 10px; }
 .group { position: relative; margin-bottom: 10px; }
-.group-list + .group-list { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
-.group-list h2 { padding: 0 8px 4px; font-size: 11px; font-weight: 500; color: var(--text-3); }
 /* Working and settled threads stay at the bottom until the groups need the room. */
 .bottom-sections { margin-top: auto; }
 .no-matches { padding: 8px; }
@@ -249,7 +247,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 
 .group-header { font-weight: 600; margin-bottom: 4px; }
 .group-header .row-name { container-type: inline-size; gap: 5px; }
-.group-header :is(.icon-folder, .icon-group) { color: var(--text-2); width: 16px; height: 16px; }
+.group-header .icon-folder { color: var(--text-2); width: 16px; height: 16px; }
 .studio-mark { display: inline-flex; flex: none; color: var(--working); }
 .roblox-mark { width: 13px; height: 13px; flex: none; }
 .studio-open { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: 3px; font-size: 11px; font-weight: 500; color: var(--open); }
@@ -258,7 +256,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
   .studio-open > :last-child { display: none; }
 }
 @container (max-width: 239px) {
-  .group-header:is(:hover, :focus-within) :is(.icon-folder, .icon-group) { display: none; }
+  .group-header:is(:hover, :focus-within) .icon-folder { display: none; }
 }
 .group-header [aria-pressed='true'] .icon { fill: currentColor; }
 .group-header:hover { color: var(--text); }

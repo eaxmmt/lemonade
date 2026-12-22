@@ -1,12 +1,10 @@
-/** A place or a project: somewhere for agents to work. */
+/** A folder for agents to work in, such as for a place or a project. */
 export interface Group {
   id: string
   name: string
   folder: string
   /** Roblox place ID, when the group is a published place. */
   placeId: string | null
-  /** It's a folder the user picked, and not a place or a group with a folder of its own. */
-  picked: boolean
   /** Stays in the sidebar without active threads. */
   pinned: boolean
 }

@@ -7,7 +7,7 @@ interface Props {
   onClose: () => void
 }
 
-/** Adds a group, or a folder if one is picked, with its first thread, because empty ones aren't listed. */
+/** Adds a group for a folder, a new one unless one is picked, with its first thread, because empty ones aren't listed. */
 export function NewGroup({ run, onNewThread, onClose }: Props) {
   const [name, setName] = useState('')
   const [folder, setFolder] = useState<string | null>(null)
@@ -30,21 +30,21 @@ export function NewGroup({ run, onNewThread, onClose }: Props) {
     <form className="new-group" onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && onClose()}>
       <input
         autoFocus
-        aria-label="Name"
+        aria-label="Group name"
         placeholder="Place or project name"
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
-      <button type="button" className="folder-button" title={folder ?? undefined} onClick={choose}>
+      <button type="button" className="folder-button" title={folder ?? 'Without one, the group gets a new folder'} onClick={choose}>
         <Icon name="folder" />
-        <span className="truncate">{folder ?? 'Default folder'}</span>
+        <span className="truncate">{folder ?? 'Open a folder (optional)'}</span>
       </button>
       <div className="form-actions">
         <button type="button" className="text-button" onClick={onClose}>
           Cancel
         </button>
         <button className="primary" disabled={!name.trim()}>
-          {folder ? 'Add folder' : 'Add group'}
+          Add group
         </button>
       </div>
     </form>
