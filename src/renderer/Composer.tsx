@@ -5,6 +5,7 @@ import { AccessPicker } from './AccessPicker.tsx'
 import { Icon } from './icons.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { loadChoice, PROVIDERS, saveChoice, type Choice } from './models.ts'
+import { changeUnsent, subscribeUnsent, unsentIn, type Attachment } from './unsent.ts'
 import { useBranch } from './useBranch.ts'
 
 interface Props {
@@ -16,23 +17,11 @@ interface Props {
   onAccess: (access: Access) => void
 }
 
-interface Attachment {
-  file: File
-  /** Shows the image. It lasts until it's revoked. */
-  url: string
-}
-
-/** What's typed and attached but not sent in each thread, so switching threads doesn't lose it. */
-const unsent = new Map<string, string>()
-const unsentImages = new Map<string, Attachment[]>()
-
 export function Composer({ thread, folder, working, onSend, onStop, onAccess }: Props) {
   const threadId = thread.id
   const notes = useSyncExternalStore(subscribeNotes, () => notesFor(threadId))
-  const [text, setText] = useState(unsent.get(threadId) ?? '')
-  const [images, setImages] = useState(unsentImages.get(threadId) ?? [])
+  const { text, images, sending } = useSyncExternalStore(subscribeUnsent, () => unsentIn(threadId))
   const filePicker = useRef<HTMLInputElement>(null)
-  const [sending, setSending] = useState(false)
   const [choice, setChoice] = useState(() => loadChoice(thread.sessionId === null ? null : thread.cli))
   const branch = useBranch(folder, working)
   const provider = PROVIDERS[choice.model.provider]
@@ -40,26 +29,16 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
 
   const ready = !working && !sending && (text.trim() !== '' || images.length > 0 || notes.length > 0)
 
-  function change(value: string): void {
-    unsent.set(threadId, value)
-    setText(value)
-  }
-
-  function changeImages(next: Attachment[]): void {
-    unsentImages.set(threadId, next)
-    setImages(next)
-  }
-
   /** Returns whether there were any images to attach. */
   function attach(files: FileList): boolean {
     const added = [...files].filter((file) => file.type.startsWith('image/'))
-    if (added.length > 0) changeImages([...images, ...added.map((file) => ({ file, url: URL.createObjectURL(file) }))])
+    if (added.length > 0) changeUnsent(threadId, { images: [...images, ...added.map((file) => ({ file, url: URL.createObjectURL(file) }))] })
     return added.length > 0
   }
 
   function detach(image: Attachment): void {
     URL.revokeObjectURL(image.url)
-    changeImages(images.filter((other) => other !== image))
+    changeUnsent(threadId, { images: images.filter((other) => other !== image) })
   }
 
   function choose(next: Choice): void {
@@ -70,15 +49,14 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault()
     if (!ready) return
-    setSending(true)
+    changeUnsent(threadId, { sending: true })
     const files = images.map((image) => image.file)
     if (await onSend(withNotes(text, notes), { cli: choice.model.provider, model: choice.model.id, effort: choice.effort }, files)) {
       removeNotes(threadId, notes)
-      change('')
+      changeUnsent(threadId, { text: '', images: [] })
       for (const image of images) URL.revokeObjectURL(image.url)
-      changeImages([])
     }
-    setSending(false)
+    changeUnsent(threadId, { sending: false })
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
@@ -121,7 +99,7 @@ export function Composer({ thread, folder, working, onSend, onStop, onAccess }: 
           placeholder={takesOver ? `Message ${provider}, which takes over from ${PROVIDERS[thread.cli]} with this conversation` : `Message ${provider}`}
           value={text}
           readOnly={sending}
-          onChange={(event) => change(event.target.value)}
+          onChange={(event) => changeUnsent(threadId, { text: event.target.value })}
           onKeyDown={onKeyDown}
           onPaste={(event) => !sending && attach(event.clipboardData.files) && event.preventDefault()}
         />
