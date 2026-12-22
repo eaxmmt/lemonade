@@ -8,6 +8,8 @@ import { isFolder } from './paths.ts'
 import { shorten } from './steps.ts'
 
 const TITLE_LENGTH = 60
+/** How often a growing draft is sent, in milliseconds. Each time, the window gets and formats all of it. */
+const DRAFT_EVERY = 50
 
 const REOPENED =
   "It has the same name as the one used before, but in a new Studio window. If it's a different file, deny this, and the agent goes on without Studio."
@@ -30,6 +32,8 @@ export function createTurns(
 ) {
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
+  /** Runs for a moment after a thread's draft was sent. What's written meanwhile goes together, once it ends. */
+  const draftTimers = new Map<string, NodeJS.Timeout>()
   /** When each working thread's turn started. */
   const started = new Map<string, number>()
   /** Why each thread's last turn failed. */
@@ -74,7 +78,23 @@ export function createTurns(
 
   function setDraft(threadId: string, draft: string): void {
     drafts.set(threadId, draft)
+    if (!draftTimers.has(threadId)) sendDraft(threadId, draft)
+  }
+
+  function sendDraft(threadId: string, draft: string): void {
+    const timer = setTimeout(() => {
+      draftTimers.delete(threadId)
+      const latest = drafts.get(threadId)
+      if (latest !== undefined && latest !== draft) sendDraft(threadId, latest)
+    }, DRAFT_EVERY)
+    draftTimers.set(threadId, timer)
     notify({ threadId, draft })
+  }
+
+  /** Once a draft is saved or its turn is over, the rest of it isn't news. */
+  function dropDraftTimer(threadId: string): void {
+    clearTimeout(draftTimers.get(threadId))
+    draftTimers.delete(threadId)
   }
 
   /** Uses the CLI's title, unless the thread already has a better one than its first message. */
@@ -85,6 +105,7 @@ export function createTurns(
 
   function saveReply(threadId: string, text: string): void {
     db.addMessage(threadId, 'assistant', text)
+    dropDraftTimer(threadId)
     drafts.set(threadId, '')
     notify({ threadId })
   }
@@ -234,6 +255,7 @@ export function createTurns(
       threadPlaces.delete(threadId)
       studioUsers.delete(threadId)
       stops.delete(threadId)
+      dropDraftTimer(threadId)
       drafts.delete(threadId)
       started.delete(threadId)
       approvals.delete(threadId)

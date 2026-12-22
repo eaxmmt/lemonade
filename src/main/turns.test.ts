@@ -62,7 +62,6 @@ test('a reply streams, is saved, and the next message resumes the session with i
   turn.onDelta('Do')
   turn.onDelta('ne')
   assert.equal(turns.getConversation(id).draft, 'Done')
-  assert.deepEqual(events.at(-1), { threadId: id, draft: 'Done' })
   turn.onText('Done')
   finish()
   await settle()
@@ -73,6 +72,43 @@ test('a reply streams, is saved, and the next message resumes the session with i
   const next = started[1]!.turn
   assert.equal(next.sessionId, 'session-1')
   assert.deepEqual([next.model, next.effort], ['claude-haiku-5-5', 'low'])
+})
+
+test('a draft is sent at most every 50 ms, always with all of it, and not after it was saved or the turn ended', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const id = newThread()
+  const sent = () => events.flatMap(({ draft }) => draft ?? [])
+  turns.sendMessage(id, 'Build a lobby', settings)
+  const { turn, finish } = started[0]!
+  t.mock.timers.tick(50)
+  events = []
+
+  turn.onDelta('One')
+  turn.onDelta(' two')
+  turn.onDelta(' three')
+  assert.deepEqual(sent(), ['One'])
+  assert.equal(turns.getConversation(id).draft, 'One two three')
+  t.mock.timers.tick(49)
+  assert.deepEqual(sent(), ['One'])
+  t.mock.timers.tick(1)
+  assert.deepEqual(sent(), ['One', 'One two three'])
+  t.mock.timers.tick(500)
+  assert.equal(events.length, 2)
+
+  turn.onDelta(' four')
+  turn.onDelta(' five')
+  turn.onText('One two three four five')
+  t.mock.timers.tick(500)
+  assert.deepEqual(sent().slice(2), ['One two three four'])
+
+  turn.onDelta('Six')
+  turn.onDelta(' seven')
+  finish()
+  await settle()
+  t.mock.timers.tick(500)
+  assert.deepEqual(sent().slice(3), ['Six'])
+  assert.deepEqual(events.at(-1), { threadId: id })
+  assert.deepEqual(saved(id).at(-1), ['assistant', 'Six seven'])
 })
 
 test("how long a turn took is saved with its last reply, and never with an earlier turn's", async (t) => {
