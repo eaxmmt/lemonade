@@ -3,7 +3,7 @@ import { isFor, isListed, type Group, type State, type Thread } from '../shared.
 import type { Page } from './App.tsx'
 import { Connections, CONNECTIONS_ID } from './Connections.tsx'
 import { EditableName } from './EditableName.tsx'
-import { GroupBadge, Icon, Lemon, ProviderIcon, StudioMark } from './icons.tsx'
+import { GroupBadge, Icon, Lemon, ProviderIcon, StudioBadge, StudioMark } from './icons.tsx'
 import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
@@ -222,12 +222,7 @@ function GroupSection({ group, open, searching, onNewThread, run, children }: Gr
             <Icon name="chevron" />
             <Icon name="folder" />
             <span className="truncate">{group.name}</span>
-            {open && (
-              <span className="studio-open" role="img" aria-label="Open in Roblox Studio" title="Open in Roblox Studio">
-                <span className="open-dot" />
-                <span>Studio open</span>
-              </span>
-            )}
+            {open && <StudioBadge />}
           </>
         }
       >

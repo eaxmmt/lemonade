@@ -43,7 +43,7 @@ Each thread has its own access level:
 
 ### Roblox Studio
 
-- See which places are open in Studio, and start a thread in one with a click.
+- See which places are open in Studio, and start a thread in one with a click. The title bar says when the shown thread's place is open.
 - Agents use Studio's own MCP server to read and edit scripts, inspect the game and more.
 - Lemonade checks every Studio tool call and refuses any aimed at another place, at every access level. Agents can't open or close places either.
 

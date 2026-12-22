@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
-import { isBigNews, type ClaudeAccount, type ClaudeStatus, type State } from '../shared.ts'
+import { isBigNews, isFor, type ClaudeAccount, type ClaudeStatus, type State } from '../shared.ts'
 import { loadAgents } from './agentData.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
-import { GroupBadge, Icon, StudioMark } from './icons.tsx'
+import { GroupBadge, Icon, StudioBadge } from './icons.tsx'
 import { Panel } from './Panel.tsx'
 import { openTab, parseLayout, type Layout } from './panelLayout.ts'
 import { Settings } from './Settings.tsx'
@@ -167,6 +167,8 @@ export function App() {
   const shownId = page ? null : (selectedId ?? null)
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
+  const usingStudio = thread !== undefined && state!.usingStudio.includes(thread.id)
+  const studioOpen = group !== undefined && state!.open.places.some((place) => isFor(group, place))
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     // AltGr counts as Ctrl and Alt, and types characters such as brackets.
@@ -237,7 +239,7 @@ export function App() {
                   /
                 </span>
                 <h1 title={thread.title}>{thread.title}</h1>
-                {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
+                {(usingStudio || studioOpen) && <StudioBadge using={usingStudio} />}
               </>
             )}
             <span className="titlebar-gap" />

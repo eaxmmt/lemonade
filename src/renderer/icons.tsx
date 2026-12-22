@@ -101,9 +101,26 @@ export function Lemon() {
 export function StudioMark({ label }: { label: string }) {
   return (
     <span className="studio-mark" role="img" aria-label={label} title={label}>
-      <svg className="roblox-mark" viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="currentColor" fillRule="evenodd" d="M5 0L24 5L19 24L0 19Z M9.8 8.2L15.8 9.8L14.2 15.8L8.2 14.2Z" />
-      </svg>
+      <RobloxMark />
     </span>
+  )
+}
+
+/** Says that a place is open in Studio, or that a thread is using it. */
+export function StudioBadge({ using = false }) {
+  const label = using ? 'Using Roblox Studio' : 'Open in Roblox Studio'
+  return (
+    <span className="studio-badge" role="img" aria-label={label} title={label}>
+      <RobloxMark />
+      <span>{using ? 'Using Studio' : 'Studio open'}</span>
+    </span>
+  )
+}
+
+function RobloxMark() {
+  return (
+    <svg className="roblox-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" fillRule="evenodd" d="M5 0L24 5L19 24L0 19Z M9.8 8.2L15.8 9.8L14.2 15.8L8.2 14.2Z" />
+    </svg>
   )
 }
