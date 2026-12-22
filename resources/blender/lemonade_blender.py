@@ -181,7 +181,7 @@ def check_script(tree):
 
 
 class Guard(ast.NodeTransformer):
-    """Has every `new` and `copy` go through their guards, and every loop check the time. Nothing else can stop an endless one."""
+    """Has every `new` and `copy` go through their guards, and every loop and function check the time. Nothing else can stop an endless one."""
 
     def visit_loop(self, node):
         self.generic_visit(node)
@@ -189,7 +189,14 @@ class Guard(ast.NodeTransformer):
         node.body.insert(0, ast.fix_missing_locations(ast.copy_location(in_time, node)))
         return node
 
-    visit_For = visit_While = visit_loop
+    # Python's own code can call a script's functions without end, such as a __next__.
+    visit_For = visit_While = visit_FunctionDef = visit_loop
+
+    def visit_Lambda(self, node):
+        self.generic_visit(node)
+        in_time = ast.Call(ast.Name("__check_time__", ast.Load()), [], [])
+        node.body = ast.fix_missing_locations(ast.copy_location(ast.BoolOp(ast.And(), [in_time, node.body]), node.body))
+        return node
 
     def visit_comprehension(self, node):
         self.generic_visit(node)
@@ -306,6 +313,8 @@ def make_scope(output):
 
     errors = {name: value for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, Exception)}
     offered = {name: getattr(builtins, name) for name in BUILTINS}
+    # With two, it calls the first until that gives the second.
+    offered["iter"] = lambda *args: make_endless(iter, check_time)(*args) if len(args) == 2 else iter(*args)
     show = lambda *values, sep=" ", end="\n": print(*values, sep=sep, end=end, file=output)
     own = {"__import__": find, "__guard_new__": guard_new, "__guard_copy__": guard_copy, "__check_time__": check_time, "print": show}
     return {"__builtins__": {**errors, **offered, **own}, "__name__": "__main__", "bpy": modules["bpy"]}

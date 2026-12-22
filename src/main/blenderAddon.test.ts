@@ -50,6 +50,10 @@ test('endless loops are stopped, even when they catch everything', { skip: !vers
       'import itertools\ndef go():\n  for x in itertools.count():\n    pass\ntry:\n  go()\nexcept Exception:\n  print("caught")',
       'print(any(x < 0 for x in iter(int, 1)))',
       'import itertools\nsum(itertools.count())',
+      'any(iter(int, 1))',
+      'class Endless:\n  def __iter__(self):\n    return self\n  def __next__(self):\n    return 0\nany(Endless())',
+      'any(map(lambda x: 0, iter(int, 1)))',
+      'def half(x):\n  """Halves."""\n  return x / 2\nprint(sorted([3, 1], key=lambda x: -x), half(4), list(iter([1])), (lambda: 0)())',
       'import itertools\nprint([x * y for x in range(3) for y in itertools.repeat(2, 2) if x], next(itertools.count(5)))',
     ],
     0.3,
@@ -59,7 +63,9 @@ test('endless loops are stopped, even when they catch everything', { skip: !vers
   assert.match(answers[2]!, /^TooSlow on line 3/)
   assert.match(answers[3]!, /^TooSlow on line 1/)
   assert.match(answers[4]!, /^TooSlow on line 2/)
-  assert.equal(answers[5], '[2, 2, 4, 4] 5')
+  for (const answer of answers.slice(5, 8)) assert.match(answer, /^TooSlow on line \d/)
+  assert.equal(answers[8], '[3, 1] 2.0 [1] 0')
+  assert.equal(answers[9], '[2, 2, 4, 4] 5')
 })
 
 test('scripts have no other way to what is blocked', { skip: !version && "Blender isn't installed" }, () => {
