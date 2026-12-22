@@ -304,6 +304,9 @@ export type SignInMethod = 'claudeai' | 'console' | 'sso'
 /** Light, dark, or whichever Windows uses. */
 export type Theme = 'system' | 'light' | 'dark'
 
+/** The colors of the app, each with a light and a dark version in app.css. */
+export type Palette = 'default' | 'citrus' | 'shade' | 'glade' | 'purple'
+
 /** Everything the window can ask the main process to do. */
 export interface Api {
   getState(): Promise<State>
@@ -377,6 +380,8 @@ export interface Api {
   openUsage(): Promise<void>
   getTheme(): Promise<Theme>
   setTheme(theme: Theme): Promise<void>
+  /** Colors what's around the pages to match. The pages keep the pick themselves. */
+  setPalette(palette: Palette): Promise<void>
   getBlender(): Promise<BlenderStatus>
   /** Puts Lemonade's add-on in Blender, which loads it the next time it starts. */
   setUpBlender(): Promise<void>

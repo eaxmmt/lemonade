@@ -83,7 +83,7 @@ Open these as tabs, move one to the lower half to see two at once, or let the pa
 - Hide account emails with streamer mode, which is on by default.
 - Zoom with Ctrl and +, - or 0.
 - Hide the sidebar with Ctrl+B, the side panel with Ctrl+Alt+B and the thread details with Ctrl+Shift+B. Ctrl+[ and Ctrl+] go back and forward through the threads you had open.
-- Choose light, dark or system colors, with the default or Citrus theme.
+- Choose light, dark or system colors, with the default, Citrus, Shade, Glade or Purple theme.
 
 
 ### Connect Roblox Studio

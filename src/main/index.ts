@@ -229,7 +229,7 @@ function start(): void {
     return accounts.signOutAgent(agent)
   }
 
-  const theme = createTheme(path.join(app.getPath('userData'), 'theme'))
+  const theme = createTheme(path.join(app.getPath('userData'), 'theme'), path.join(app.getPath('userData'), 'palette'))
 
   // One by one, so nothing else these can do is open to the window.
   const calls: Calls = {
@@ -276,6 +276,7 @@ function start(): void {
     signOut,
     getTheme: theme.getTheme,
     setTheme: theme.setTheme,
+    setPalette: theme.setPalette,
     getBlender: blenderSetup.getBlender,
     setUpBlender: blenderSetup.setUpBlender,
   }

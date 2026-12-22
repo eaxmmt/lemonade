@@ -61,6 +61,79 @@
 }
 [data-palette='citrus'] .card.selected .thread-title { color: var(--accent); }
 
+/* Neutral grays with blue links and green buttons, like GitHub. */
+:root[data-palette='shade'] {
+  --canvas: light-dark(#ffffff, #0d1117);
+  --sidebar: light-dark(#f6f8fa, #010409);
+  --surface: light-dark(#f6f8fa, #151b23);
+  --overlay: light-dark(#ffffff, #151b23);
+  --message: light-dark(#eff2f5, #1c232c);
+  --hover: light-dark(#818b981f, #656c7626);
+  --selected: light-dark(#818b9838, #656c7647);
+  --border: light-dark(#d1d9e0, #2f3742);
+  --border-hover: light-dark(#aeb8c2, #59636e);
+  --text: light-dark(#1f2328, #f0f6fc);
+  --text-2: light-dark(#454c54, #c4ccd5);
+  --text-3: light-dark(#59636e, #9198a1);
+  --accent: light-dark(#0969da, #4493f8);
+  --primary: light-dark(#1a7f37, #238636);
+  --primary-text: light-dark(#ffffff, #ffffff);
+  --code: light-dark(#818b981f, #656c7633);
+  --scrollbar: light-dark(#818b9866, #656c7666);
+  --shadow: light-dark(#25292e26, #01040999);
+  --send-from: light-dark(#d5ebdb, #1b6e2e);
+  --send-to: light-dark(#b4dfc0, #238636);
+  --send-glow: light-dark(#ffffff99, #3fb95040);
+}
+/* Greens, from moss to mint. */
+:root[data-palette='glade'] {
+  --canvas: light-dark(#f7fbf7, #101914);
+  --sidebar: light-dark(#e6f1e8, #0b130f);
+  --surface: light-dark(#eef6ef, #18241d);
+  --overlay: light-dark(#ffffff, #141f19);
+  --message: light-dark(#deeee1, #1c2b22);
+  --hover: light-dark(#1f7a4514, #7fd6a01a);
+  --selected: light-dark(#1f7a4529, #7fd6a030);
+  --border: light-dark(#1a5c3529, #b0e6c41c);
+  --border-hover: light-dark(#1a5c3557, #b0e6c442);
+  --text: light-dark(#14301f, #edf6f0);
+  --text-2: light-dark(#2f4f3b, #c3d7ca);
+  --text-3: light-dark(#4d6957, #94ab9c);
+  --accent: light-dark(#1b7040, #7ddba0);
+  --primary: light-dark(#1f7a45, #237547);
+  --primary-text: light-dark(#ffffff, #effbf3);
+  --code: light-dark(#1f7a451a, #7fd6a021);
+  --scrollbar: light-dark(#1a5c3540, #b0e6c433);
+  --shadow: light-dark(#0f331c29, #00000080);
+  --send-from: light-dark(#cbe8d2, #17432a);
+  --send-to: light-dark(#a6d8b4, #286b43);
+  --send-glow: light-dark(#f2fff599, #8fe6ae59);
+}
+/* Violet, without the pink of the default one. */
+:root[data-palette='purple'] {
+  --canvas: light-dark(#faf8ff, #17122b);
+  --sidebar: light-dark(#ebe5fd, #110c22);
+  --surface: light-dark(#f3effe, #211a3b);
+  --overlay: light-dark(#ffffff, #1b1532);
+  --message: light-dark(#e6defc, #2a2149);
+  --hover: light-dark(#6d3fd414, #a68bff1c);
+  --selected: light-dark(#6d3fd42b, #a68bff38);
+  --border: light-dark(#4c2a9e29, #c9b8ff21);
+  --border-hover: light-dark(#4c2a9e57, #c9b8ff4a);
+  --text: light-dark(#281650, #f4f1ff);
+  --text-2: light-dark(#463273, #d3c9f2);
+  --text-3: light-dark(#63528a, #a397c9);
+  --accent: light-dark(#6733cf, #b79dff);
+  --primary: light-dark(#6d3fd4, #6b40d8);
+  --primary-text: light-dark(#ffffff, #f7f3ff);
+  --code: light-dark(#6d3fd41a, #a68bff26);
+  --scrollbar: light-dark(#4c2a9e40, #c9b8ff33);
+  --shadow: light-dark(#25104f29, #00000080);
+  --send-from: light-dark(#dcd0fc, #37218a);
+  --send-to: light-dark(#c0a9f8, #6b40d8);
+  --send-glow: light-dark(#ffffff99, #c3adff59);
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {

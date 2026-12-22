@@ -50,6 +50,7 @@ const api: Api = {
   openUsage: () => ipcRenderer.invoke('openUsage'),
   getTheme: () => ipcRenderer.invoke('getTheme'),
   setTheme: (theme) => ipcRenderer.invoke('setTheme', theme),
+  setPalette: (palette) => ipcRenderer.invoke('setPalette', palette),
   getBlender: () => ipcRenderer.invoke('getBlender'),
   setUpBlender: () => ipcRenderer.invoke('setUpBlender'),
   onTurn: (listener) => {

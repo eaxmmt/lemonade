@@ -1,16 +1,29 @@
 import { useEffect, useState } from 'react'
-import type { Theme } from '../shared.ts'
+import type { Palette, Theme } from '../shared.ts'
 import { Segmented } from './Segmented.tsx'
 
-type Palette = 'default' | 'citrus'
 const PALETTE_KEY = 'palette'
+const PALETTES: [Palette, string][] = [
+  ['default', 'Default'],
+  ['citrus', 'Citrus'],
+  ['shade', 'Shade'],
+  ['glade', 'Glade'],
+  ['purple', 'Purple'],
+]
 
 function savedPalette(): Palette {
-  return localStorage.getItem(PALETTE_KEY) === 'citrus' ? 'citrus' : 'default'
+  const saved = localStorage.getItem(PALETTE_KEY)
+  return PALETTES.find(([id]) => id === saved)?.[0] ?? 'default'
 }
 
 export function restorePalette(): void {
-  document.documentElement.dataset.palette = savedPalette()
+  showPalette(savedPalette())
+}
+
+function showPalette(palette: Palette): void {
+  document.documentElement.dataset.palette = palette
+  // Only the window's buttons would keep their old color without it.
+  window.lemonade.setPalette(palette).catch(() => {})
 }
 
 export function ThemePicker({ run }: { run: (change: () => Promise<unknown>) => Promise<boolean> }) {
@@ -20,7 +33,7 @@ export function ThemePicker({ run }: { run: (change: () => Promise<unknown>) => 
 
   function pickPalette(next: Palette): void {
     localStorage.setItem(PALETTE_KEY, next)
-    document.documentElement.dataset.palette = next
+    showPalette(next)
     setPalette(next)
   }
 
@@ -38,7 +51,7 @@ export function ThemePicker({ run }: { run: (change: () => Promise<unknown>) => 
         <Segmented<Palette>
           label="Theme"
           value={palette}
-          options={[['default', 'Default'], ['citrus', 'Citrus']]}
+          options={PALETTES}
           onChange={pickPalette}
         />
       </div>
