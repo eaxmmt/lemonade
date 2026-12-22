@@ -79,7 +79,8 @@ button:disabled { opacity: 0.42; cursor: default; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 4px; }
 
-.app { display: flex; height: 100vh; }
+.app, .workspace { display: flex; height: 100vh; }
+.workspace { position: relative; flex: 1; min-width: 0; }
 /* On the inner edge of the sidebar and the panel, over the title bar too. */
 .resize-handle { position: absolute; z-index: 1; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; -webkit-app-region: no-drag; }
 .resize-handle::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; }
@@ -106,7 +107,7 @@ button:disabled { opacity: 0.42; cursor: default; }
 .titlebar button { -webkit-app-region: no-drag; }
 .titlebar-gap { flex: 1; }
 /* The Windows buttons are over the panel while it's open. */
-.app:not(.panel-open) main > .titlebar { padding-right: var(--window-buttons); }
+.workspace:not(.panel-open) main > .titlebar { padding-right: var(--window-buttons); }
 h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The thread's own title keeps more of the room. */
 .title-group { flex: 0 1 auto; max-width: 40%; font-size: 14px; font-weight: 500; letter-spacing: -0.015em; color: var(--text-2); }
@@ -267,33 +268,53 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .folder-button:hover { border-color: var(--border-hover); color: var(--text); }
 .form-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
-.panel { position: relative; flex: none; width: min(var(--panel-width, 380px), 40vw); container-type: inline-size; min-height: 0; display: flex; flex-direction: column; background: var(--sidebar); border-left: 1px solid var(--border); }
+/* --panel-room is what's left for the conversation, however wide the panel should be. */
+.panel { --panel-room: 360px; position: relative; flex: none; width: min(var(--panel-width, clamp(320px, 35vw, 600px)), 100% - var(--panel-room)); min-height: 0; display: flex; flex-direction: column; background: var(--canvas); border-left: 1px solid var(--border); }
+.maximized .panel { position: absolute; z-index: 2; inset: 0; width: auto; border-left: none; }
 .panel-body { flex: 1 1 0; min-height: 0; padding: 8px 6px 16px; overflow-y: auto; }
 .panel .muted { padding: 2px 8px; }
-.panel > .titlebar { padding: 0 8px; }
-/* Next to the tabs, because the Windows buttons can be over the right end. */
-.panel > .titlebar .icon-button { margin-left: 0; }
+.panel > .titlebar { gap: 2px; padding: 0 var(--window-buttons) 0 8px; }
 .split-handle { position: relative; flex: none; height: 1px; background: var(--border); cursor: row-resize; touch-action: none; outline: none; }
 .split-handle::after { content: ''; position: absolute; z-index: 1; inset: -4px 0; }
 .split-handle:is(:hover, :active) { background: var(--border-hover); }
 .split-handle:focus-visible { background: var(--accent); }
-.split-header { flex: none; padding: 8px 8px 0; display: flex; align-items: center; justify-content: space-between; }
+.split-header { flex: none; padding: 8px 8px 0 14px; display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.split-header h2 { flex: 1; font-size: 12px; font-weight: 500; }
 .vault { overflow-wrap: anywhere; font-size: 13px; }
 /* The line shows how deep a note is, as in Obsidian. */
 .note-folder { margin-left: 15px; padding-left: 5px; border-left: 1px solid var(--border); }
 .vault-preview { overflow: auto; max-height: 65vh; }
 .vault-preview img { display: block; }
 .vault .markdown { padding: 8px; line-height: 1.55; user-select: text; }
+.vault .search label { background: var(--hover); }
 .vault-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; }
 .vault-tools > :first-child { margin-right: auto; }
 .vault-tools strong { flex: 1; }
 .note-chip { max-width: 100%; }
-.tabs { flex-wrap: wrap; display: flex; gap: 2px; }
-/* Without room next to the Windows buttons, the tabs go below them. In small windows the whole panel already is. */
-@media (min-width: 1081px) { @container (max-width: 440px) { .panel > .titlebar { height: auto; padding: var(--titlebar) 8px 8px; } } }
-.tabs button { height: 26px; margin: 0; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
-.tabs button:hover { color: var(--text); }
-.tabs [aria-pressed='true'] { background: var(--selected); color: var(--text); }
+/* Tabs get narrower instead of leaving the strip. */
+.tabs { flex: 0 1 auto; min-width: 0; display: flex; gap: 2px; }
+.tab { position: relative; flex: 0 1 auto; min-width: 28px; height: 26px; display: flex; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.tab:hover { background: var(--hover); color: var(--text); }
+.tab:has([aria-pressed='true']) { background: var(--selected); color: var(--text); }
+.tab .tab-name { min-width: 0; padding: 0 8px 0 7px; display: flex; align-items: center; gap: 5px; border-radius: 6px; background: none; }
+/* It takes the icon's place, so tabs keep their width. */
+.tab-close { position: absolute; top: 4px; left: 5px; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; opacity: 0; }
+.tab-close:hover { background: var(--selected); }
+.tab-close .icon { width: 12px; height: 12px; }
+.tab:is(:hover, :has(.tab-close:focus-visible)) .tab-close { opacity: 1; }
+.tab:is(:hover, :has(.tab-close:focus-visible)) .tab-name .icon { visibility: hidden; }
+.add-tab { anchor-name: --add-tab; }
+.tab-menu {
+  position: fixed; inset: auto; position-anchor: --add-tab; position-area: bottom span-right; margin: 6px 0 0;
+  position-try-fallbacks: flip-inline;
+  width: 180px; padding: 5px; border: 1px solid var(--border-hover); border-radius: 12px; background: var(--overlay); color: var(--text);
+  box-shadow: 0 16px 40px var(--shadow);
+}
+.launcher { min-height: 100%; max-width: 300px; margin: 0 auto; padding-bottom: var(--titlebar); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.launcher h2 { margin-bottom: 10px; font-size: 14px; font-weight: 500; text-align: center; }
+.launcher button, .tab-menu button { width: 100%; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 8px; font-size: 13.5px; text-align: left; }
+:is(.launcher, .tab-menu) button:hover { background: var(--hover); }
+.launcher .icon { width: 16px; height: 16px; }
 
 .connections section + section { margin-top: 18px; }
 .connections h2 { padding: 4px 8px 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
@@ -407,8 +428,9 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .diff .gap { color: var(--text-3); }
 /* Without room for three columns, the panel covers the conversation's edge. */
 @media (max-width: 1080px) {
-  .panel { position: fixed; top: var(--titlebar); right: 0; bottom: 0; box-shadow: -12px 0 32px var(--shadow); }
-  .app main > .titlebar { padding-right: var(--window-buttons); }
+  .workspace:not(.maximized) .panel { --panel-room: 80px; position: absolute; z-index: 2; top: var(--titlebar); right: 0; bottom: 0; box-shadow: -12px 0 32px var(--shadow); }
+  .workspace:not(.maximized) .panel > .titlebar { padding-right: 8px; }
+  .workspace main > .titlebar { padding-right: var(--window-buttons); }
 }
 
 main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -641,7 +663,9 @@ button.step:hover, button.step:hover .step-subject { color: var(--text); }
 .model-name { flex: 1; min-width: 0; height: 100%; padding: 0 8px; display: flex; align-items: center; gap: 8px; text-align: left; }
 .star[aria-pressed='true'] .icon { fill: currentColor; }
 .model-row:not(:hover, :focus-within) .star[aria-pressed='false'] { opacity: 0; }
-.model-row kbd { margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--hover); font: inherit; font-size: 11px; color: var(--text-2); }
+.launcher kbd { margin-left: auto; }
+.model-row kbd { margin-left: 4px; }
+kbd { padding: 1px 6px; border-radius: 4px; background: var(--hover); font: inherit; font-size: 11px; color: var(--text-2); }
 .show-more { height: 32px; padding: 0 8px; color: var(--text-2); }
 .show-more:hover { color: var(--text); }
 

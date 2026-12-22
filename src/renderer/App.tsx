@@ -6,6 +6,7 @@ import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
 import { GroupBadge, Icon, StudioMark } from './icons.tsx'
 import { Panel } from './Panel.tsx'
+import { parseLayout, type Layout } from './panelLayout.ts'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { Skills } from './Skills.tsx'
@@ -14,6 +15,7 @@ import { step, visit, type Trail } from './trail.ts'
 export const SELECTED_KEY = 'selectedThread'
 const SIDEBAR_KEY = 'sidebar'
 const PANEL_KEY = 'panel'
+const LAYOUT_KEY = 'panelLayout'
 const LOOK_EVERY = 60 * 60_000
 
 const PAGES = { settings: 'Settings', skills: 'Skills' }
@@ -31,6 +33,8 @@ export function App() {
   const [page, setPage] = useState<Page | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'closed')
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
+  const [layout, setLayout] = useState(() => parseLayout(localStorage.getItem(LAYOUT_KEY)))
+  const [maximized, setMaximized] = useState(false)
   const [error, setError] = useState<string>()
 
   /** Runs one change, then shows what was saved. Resolves to false if it failed. */
@@ -121,8 +125,9 @@ export function App() {
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     // AltGr counts as Ctrl and Alt, and types characters such as brackets.
-    if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
-    const action = { b: toggleSidebar, '[': () => goTo(back), ']': () => goTo(forward) }[event.key.toLowerCase()]
+    if (!event.ctrlKey || event.metaKey || event.getModifierState('AltGraph')) return
+    const shortcut = `${event.altKey ? 'alt ' : ''}${event.shiftKey ? 'shift ' : ''}${event.key.toLowerCase()}`
+    const action = { b: toggleSidebar, 'alt b': page ? undefined : togglePanel, '[': () => goTo(back), ']': () => goTo(forward) }[shortcut]
     if (!action) return
     event.preventDefault()
     action()
@@ -136,6 +141,12 @@ export function App() {
   function togglePanel(): void {
     localStorage.setItem(PANEL_KEY, panelOpen ? 'closed' : 'open')
     setPanelOpen(!panelOpen)
+    setMaximized(false)
+  }
+
+  function changeLayout(next: Layout): void {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(next))
+    setLayout(next)
   }
 
   // Pages need the room.
@@ -144,8 +155,25 @@ export function App() {
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
+  const sidebarButton = !sidebarOpen && (
+    <button className="icon-button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" onClick={toggleSidebar}>
+      <Icon name="sidebar" />
+    </button>
+  )
+  const panelButton = (
+    <button
+      className="icon-button"
+      title={`${panelOpen ? 'Hide' : 'Show'} panel (Ctrl+Alt+B)`}
+      aria-label="Panel"
+      aria-pressed={panelOpen}
+      onClick={togglePanel}
+    >
+      <Icon name="panel" />
+    </button>
+  )
+
   return (
-    <div className={`app${showPanel ? ' panel-open' : ''}`}>
+    <div className="app">
       {state && sidebarOpen && (
         <Sidebar
           state={state}
@@ -160,13 +188,10 @@ export function App() {
           run={run}
         />
       )}
-      <main>
+      <div className={`workspace${showPanel ? ' panel-open' : ''}${showPanel && maximized ? ' maximized' : ''}`}>
+      <main inert={showPanel && maximized}>
         <header className="titlebar">
-          {!sidebarOpen && (
-            <button className="icon-button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" onClick={toggleSidebar}>
-              <Icon name="sidebar" />
-            </button>
-          )}
+          {sidebarButton}
           {page && <h1>{PAGES[page]}</h1>}
           {thread && group && (
             <>
@@ -192,17 +217,7 @@ export function App() {
               <Icon name="handOff" />
             </button>
           )}
-          {!page && (
-            <button
-              className="icon-button"
-              title={panelOpen ? 'Hide panel' : 'Show panel'}
-              aria-label="Panel"
-              aria-pressed={panelOpen}
-              onClick={togglePanel}
-            >
-              <Icon name="panel" />
-            </button>
-          )}
+          {!page && !panelOpen && panelButton}
         </header>
         {error && (
           <p className="error" role="alert">
@@ -232,7 +247,24 @@ export function App() {
           </p>
         )}
       </main>
-      {state && showPanel && <Panel state={state} thread={thread} group={group} run={run} load={load} onSelect={select} onNewThread={startThread} />}
+      {state && showPanel && (
+        <Panel
+          state={state}
+          thread={thread}
+          group={group}
+          layout={layout}
+          onLayout={changeLayout}
+          maximized={maximized}
+          onMaximize={() => setMaximized(!maximized)}
+          sidebarButton={maximized && sidebarButton}
+          panelButton={panelButton}
+          run={run}
+          load={load}
+          onSelect={select}
+          onNewThread={startThread}
+        />
+      )}
+      </div>
     </div>
   )
 }

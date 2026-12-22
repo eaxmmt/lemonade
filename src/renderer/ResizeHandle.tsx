@@ -1,10 +1,16 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
 
 const SIDES = {
-  sidebar: { label: 'Resize sidebar', grow: 1, min: 180, max: 420, share: 0.33 },
-  panel: { label: 'Resize panel', grow: -1, min: 260, max: 560, share: 0.4 },
+  sidebar: { label: 'Resize sidebar', grow: 1, min: 180, max: 420 },
+  panel: { label: 'Resize panel', grow: -1, min: 280, max: 1400 },
 }
 type Side = keyof typeof SIDES
+
+/** The widest a side can get in this window. It's the same in the CSS, so the edge always follows the pointer. */
+function room(side: Side, element: HTMLElement): number {
+  if (side === 'sidebar') return window.innerWidth * 0.33
+  return element.parentElement!.clientWidth - parseFloat(getComputedStyle(element).getPropertyValue('--panel-room'))
+}
 
 const key = (side: Side) => `${side}Width`
 
@@ -24,14 +30,13 @@ export function restoreWidths(): void {
 
 /** The edge between a side and the conversation. Drag it, use the arrow keys, or double-click for the usual width. */
 export function ResizeHandle({ side }: { side: Side }) {
-  const { label, grow, min, max, share } = SIDES[side]
+  const { label, grow, min, max } = SIDES[side]
   /** Where the drag started, and how wide the side was. */
   const drag = useRef<{ x: number; width: number }>(null)
   const widthOf = (handle: HTMLElement) => handle.parentElement!.getBoundingClientRect().width
 
-  function resize(width: number): void {
-    // The same share as in the CSS, so the edge always follows the pointer.
-    const next = Math.round(Math.max(min, Math.min(max, window.innerWidth * share, width)))
+  function resize(handle: HTMLElement, width: number): void {
+    const next = Math.round(Math.max(min, Math.min(max, room(side, handle.parentElement!), width)))
     setWidth(side, next)
     localStorage.setItem(key(side), String(next))
   }
@@ -49,7 +54,7 @@ export function ResizeHandle({ side }: { side: Side }) {
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key]
-    if (step) resize(widthOf(event.currentTarget) + step * grow)
+    if (step) resize(event.currentTarget, widthOf(event.currentTarget) + step * grow)
   }
 
   return (
@@ -60,7 +65,7 @@ export function ResizeHandle({ side }: { side: Side }) {
       aria-label={label}
       tabIndex={0}
       onPointerDown={start}
-      onPointerMove={({ clientX }) => drag.current && resize(drag.current.width + (clientX - drag.current.x) * grow)}
+      onPointerMove={({ currentTarget, clientX }) => drag.current && resize(currentTarget, drag.current.width + (clientX - drag.current.x) * grow)}
       onLostPointerCapture={() => (drag.current = null)}
       onDoubleClick={reset}
       onKeyDown={onKeyDown}
