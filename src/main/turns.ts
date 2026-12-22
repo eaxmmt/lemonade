@@ -49,8 +49,8 @@ export function createTurns(
   const windows = new Map<string, string>()
   /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
   let blenderUser: string | undefined
-  /** The thread doing a task for each one that waits for it, or null while it's about to start. */
-  const delegated = new Map<string, string | null>()
+  /** The task each thread waits for. The thread that does it is null while it's about to start. */
+  const delegated = new Map<string, { childId: string | null; call: AbortSignal; ended: Promise<void> }>()
   /** Finds the place each working thread is on. Only for those whose place was open when the turn started. */
   const threadPlaces = new Map<string, () => Place | null>()
   /** The working threads that have used Studio's tools this turn. */
@@ -126,31 +126,40 @@ export function createTurns(
     })
   }
 
-  /** Has another agent do a task in a new thread, and waits for its reply. `stop` is the asking turn's. */
-  async function delegate(threadId: string, groupId: string, turn: Pick<Turn, 'access' | keyof ModelSettings>, stop: AbortController, task: Task): Promise<string> {
+  /** Has another agent do a task in a new thread, and waits for its reply. `stop` is the asking turn's, and `call` aborts if the agent cancels only this. */
+  async function delegate(threadId: string, groupId: string, turn: Pick<Turn, 'access' | keyof ModelSettings>, stop: AbortController, task: Task, call: AbortSignal): Promise<string> {
     const checkTurn = () => {
       if (stop.signal.aborted || stops.get(threadId) !== stop) throw new Error('This turn is over.')
+      if (call.aborted) throw new Error('This task was cancelled.')
     }
+    // One that was cancelled takes a moment to save what it wrote.
+    for (let last = delegated.get(threadId); last?.call.aborted; last = delegated.get(threadId)) await last.ended
     checkTurn()
     // They'd undo each other's work in the same folder.
     if (delegated.has(threadId)) throw new Error('Another agent is still working for you. Wait for its reply first.')
-    delegated.set(threadId, null)
+    let end!: () => void
+    const waiting = { childId: null as string | null, call, ended: new Promise<void>((resolve) => (end = resolve)) }
+    delegated.set(threadId, waiting)
+    const stopChild = () => stops.get(waiting.childId ?? '')?.abort()
+    call.addEventListener('abort', stopChild, { once: true })
     try {
       const model = await pickModel(task, turn, getModels)
       checkTurn()
       const childId = db.createThread(groupId, null, threadId)
       db.setAccess(childId, turn.access)
-      delegated.set(threadId, childId)
+      waiting.childId = childId
       const done = send(childId, task.task, { cli: task.agent, model, effort: turn.effort })
       const { signal } = stops.get(childId)!
       await done
       const last = db.getMessages(childId).at(-1)
       const reply = last?.role === 'assistant' ? last.text : null
-      const problem = signal.aborted ? 'The user stopped it.' : errors.get(childId)
+      const problem = call.aborted ? 'This task was cancelled.' : signal.aborted ? 'The user stopped it.' : errors.get(childId)
       if (problem) throw new Error([problem, reply && `The last it said was:\n\n${reply}`].filter(Boolean).join(' '))
       return reply ?? 'It finished without a reply.'
     } finally {
+      call.removeEventListener('abort', stopChild)
       delegated.delete(threadId)
+      end()
     }
   }
 
@@ -164,7 +173,7 @@ export function createTurns(
     const steps = new Map<string, number>()
     stops.set(threadId, stop)
     /** Nothing would hear the reply anymore. */
-    const stopDelegated = () => stops.get(delegated.get(threadId) ?? '')?.abort()
+    const stopDelegated = () => stops.get(delegated.get(threadId)?.childId ?? '')?.abort()
     stop.signal.addEventListener('abort', stopDelegated, { once: true })
     try {
       const open = getPlaces().filter((place) => isFor(group, place))
@@ -193,7 +202,7 @@ export function createTurns(
           // Not once it's over, when nothing would give it back.
           if (stops.get(threadId) !== stop) return false
           // The thread that gave it the task only waits meanwhile.
-          if (parentId !== null && blenderUser === parentId && delegated.get(parentId) === threadId) return true
+          if (parentId !== null && blenderUser === parentId && delegated.get(parentId)?.childId === threadId) return true
           if (blenderUser === undefined) {
             blenderUser = threadId
             notify({ threadId })
@@ -201,7 +210,7 @@ export function createTurns(
           return blenderUser === threadId
         },
         // Tasks aren't passed on, or agents could keep starting each other.
-        delegate: parentId === null ? (task) => delegate(threadId, group.id, turn, stop, task) : null,
+        delegate: parentId === null ? (task, signal) => delegate(threadId, group.id, turn, stop, task, signal) : null,
         onStudio: () => {
           if (stops.get(threadId) !== stop || studioUsers.has(threadId)) return
           studioUsers.add(threadId)

@@ -15,8 +15,8 @@ export interface Task {
   task: string
 }
 
-/** Resolves to the other agent's reply, and rejects with why there isn't one. */
-export type Delegate = (task: Task) => Promise<string>
+/** Resolves to the other agent's reply, and rejects with why there isn't one. The signal stops the other agent. */
+export type Delegate = (task: Task, signal: AbortSignal) => Promise<string>
 
 const AGENTS = Object.keys(AGENT_NAMES) as Cli[]
 
@@ -46,9 +46,9 @@ export function delegateTools(delegate: Delegate | null): AppTools | null {
       [DELEGATE_SERVER]: {
         tools: [TOOL],
         slow: true,
-        async call(tool, input) {
+        async call(tool, input, signal) {
           if (tool !== TOOL.name) throw new Error(`There's no tool called ${tool}.`)
-          return { text: await delegate(readTask(input)) }
+          return { text: await delegate(readTask(input), signal) }
         },
       },
     },

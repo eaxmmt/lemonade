@@ -46,6 +46,8 @@ afterEach(() => {
 const settings: ModelSettings = { cli: 'claude', model: 'claude-opus-5-5', effort: 'medium' }
 const newThread = () => db.createThread(db.getState().groups[0]!.id)
 const saved = (id: string) => turns.getConversation(id).messages.map(({ role, text }) => [role, text])
+/** For calls that nobody cancels. */
+const going = new AbortController().signal
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
 test('a reply streams, is saved, and the next message resumes the session with its own model', async () => {
@@ -341,12 +343,12 @@ test('a local file in a new Studio window is only used once the user says so', a
 })
 
 /** Has a new thread's agent give out a task. */
-async function giveTask(task = { agent: 'codex' as const, model: null, task: 'Review it' }) {
+async function giveTask(task = { agent: 'codex' as const, model: null, task: 'Review it' }, call = going) {
   const parent = newThread()
   turns.setAccess(parent, 'auto')
   turns.sendMessage(parent, 'Have Codex review it', settings)
   const asking = started[0]!
-  const reply = asking.turn.delegate!(task)
+  const reply = asking.turn.delegate!(task, call)
   // Whoever awaits it later still hears of it.
   reply.catch(() => {})
   await settle()
@@ -360,7 +362,7 @@ test("another agent does a task in its own thread, with the same access, and its
   assert.deepEqual([turn.cli, turn.model, turn.effort, turn.access, turn.message, turn.history, turn.folder], ['codex', 'gpt-7', 'medium', 'auto', 'Review it', null, obby])
   assert.equal(turn.delegate, null)
   assert.equal(child!.title, 'Review it')
-  await assert.rejects(asking.turn.delegate!({ agent: 'claude', model: null, task: 'Too' }), /still working for you/)
+  await assert.rejects(asking.turn.delegate!({ agent: 'claude', model: null, task: 'Too' }, going), /still working for you/)
   turn.onText('Looking')
   turn.onText('It is fine')
   finish()
@@ -368,7 +370,7 @@ test("another agent does a task in its own thread, with the same access, and its
   assert.deepEqual(saved(parent), [['user', 'Have Codex review it']])
 
   // The next can go out now. Its own CLI keeps its model.
-  const next = asking.turn.delegate!({ agent: 'claude', model: null, task: 'Too' })
+  const next = asking.turn.delegate!({ agent: 'claude', model: null, task: 'Too' }, going)
   await settle()
   assert.equal(started[2]!.turn.model, settings.model)
   started[2]!.finish()
@@ -380,7 +382,7 @@ test('a task that fails or is stopped says so, with what was written', async () 
   doing!.turn.onText('Halfway')
   doing!.fail(new Error('Usage limit reached'))
   await assert.rejects(reply, /Usage limit reached[^]*Halfway/)
-  const next = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Again' })
+  const next = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Again' }, going)
   await settle()
   const again = db.getState().threads.find(({ title }) => title === 'Again')!
   assert.notEqual(again.id, child!.id)
@@ -398,11 +400,11 @@ test("a task ends with the turn that's waiting for it", async () => {
   await assert.rejects(reply)
   asking.finish()
   await settle()
-  await assert.rejects(asking.turn.delegate!({ agent: 'codex', model: null, task: 'Late' }), /over/)
+  await assert.rejects(asking.turn.delegate!({ agent: 'codex', model: null, task: 'Late' }, going), /over/)
 
   turns.sendMessage(parent, 'Again', settings)
   const { turn, finish } = started[2]!
-  const second = turn.delegate!({ agent: 'codex', model: null, task: 'More' })
+  const second = turn.delegate!({ agent: 'codex', model: null, task: 'More' }, going)
   second.catch(() => {})
   await settle()
   finish()
@@ -416,9 +418,39 @@ test("no thread is made for a model that isn't there, or a turn that ended meanw
   const { reply, child, asking } = await giveTask({ agent: 'codex', model: 'GPT-9', task: 'Review it' } as never)
   await assert.rejects(reply, /doesn't have GPT-9. It has GPT-7 Old, GPT-7/)
   assert.equal(child, undefined)
-  const late = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Late' })
+  const late = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Late' }, going)
   asking.finish()
   await assert.rejects(late, /over/)
+  assert.equal(db.getState().threads.length, 1)
+})
+
+test('cancelling a task stops only its thread, and the next one starts once it has ended', async () => {
+  const call = new AbortController()
+  const { asking, reply, child, doing } = await giveTask(undefined, call.signal)
+  doing!.turn.onDelta('Half')
+  call.abort()
+  assert.deepEqual([doing!.turn.stop.aborted, asking.turn.stop.aborted], [true, false])
+  const next = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Instead' }, going)
+  await settle()
+  assert.equal(started.length, 2)
+  doing!.finish()
+  await assert.rejects(reply, /cancelled/)
+  await settle()
+  assert.deepEqual(saved(child!.id), [['user', 'Review it'], ['assistant', 'Half']])
+  assert.equal(started[2]!.turn.message, 'Instead')
+  started[2]!.turn.onText('Done')
+  started[2]!.finish()
+  assert.equal(await next, 'Done')
+})
+
+test('a task cancelled before it starts gets no thread', async () => {
+  const call = new AbortController()
+  const parent = newThread()
+  turns.sendMessage(parent, 'Go', settings)
+  const reply = started[0]!.turn.delegate!({ agent: 'codex', model: null, task: 'Review it' }, call.signal)
+  call.abort()
+  await assert.rejects(reply, /cancelled/)
+  assert.equal(started.length, 1)
   assert.equal(db.getState().threads.length, 1)
 })
 
