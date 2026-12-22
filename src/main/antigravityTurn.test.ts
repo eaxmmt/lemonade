@@ -7,6 +7,7 @@ import type { Access, Answer, Approval, Change, Place } from '../shared.ts'
 import { answerPermissions, findStarters, runAntigravityTurn, type openAntigravity } from './antigravityTurn.ts'
 import type { Turn } from './claude.ts'
 import { blenderTools } from './blender.ts'
+import { delegateTools } from './delegate.ts'
 import { robloxTools } from './roblox.ts'
 import type { StepReport } from './steps.ts'
 
@@ -23,7 +24,7 @@ function thread(answer: Answer, { permissions = [] as string[], access = 'ask' a
   const refused = new Map<string, string>()
   const reply = answerPermissions(
     { folder: 'C:\\obby', access, skills: { folder: 'C:\\skills', about: '' }, getPlace: () => obby, takeBlender: () => true, onStudio: () => {}, permissions, onApproval: async (request) => (asked.push(request), answer), onPermission: (permission) => saved.push(permission) },
-    [robloxTools(obby)!, blenderTools(() => async () => ({ text: '' }), 'C:\\obby')!],
+    [robloxTools(obby)!, blenderTools(() => async () => ({ text: '' }), 'C:\\obby')!, delegateTools(async () => '')!],
     refused,
     () => 'C:\\notes\\session',
   )
@@ -124,7 +125,7 @@ async function run(updates: object[], more: Partial<Turn> = {}, fail?: string) {
   const sent: [string, any][] = []
   const seen = { texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[], asked: 0, sent }
   const turn = {
-    cli: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh', folder: path.join(root, 'plain'), getPlace: () => null, getBlender: () => null, takeBlender: () => true,
+    cli: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh', folder: path.join(root, 'plain'), getPlace: () => null, getBlender: () => null, takeBlender: () => true, delegate: null,
     onStudio: () => {}, message: 'Hi', images: [], history: null, sessionId: null, cost: 1, access: 'ask', permissions: [], stop: signal, onSession: () => {}, onDelta: () => {},
     onText: (text) => seen.texts.push(text), onStep: (...step) => seen.steps.push(step), onApproval: async () => (seen.asked++, 'deny'), onChange: (change) => seen.changes.push(change),
     onUsage: (...usage) => seen.usage.push(...usage), onPermission: () => {}, onTitle: () => {}, ...more,
@@ -183,6 +184,15 @@ test('thoughts and tools are steps, put together from their updates', async () =
     ['s', undefined, undefined, 'done', 'print(1)'],
     ['thought 1', 'thinking', 'Done now', 'done', undefined],
   ])
+})
+
+test('Antigravity asks before it gives out a task, and shows it as one', async () => {
+  const { asked, use } = thread('allow')
+  assert.equal(await use('mcp_lemonade_threads_delegate', { agent: 'codex', task: 'Review it' }), true)
+  assert.deepEqual([asked[0]!.title, asked[0]!.detail], ["Antigravity wants to use Lemonade's delegate", 'To codex\n\nReview it'])
+  const { steps, sent } = await run([{ sessionUpdate: 'tool_call', toolCallId: 'd', status: 'in_progress', title: 'mcp_lemonade_threads_delegate', rawInput: { agent: 'codex', task: 'Review it' } }], { delegate: async () => '' })
+  assert.deepEqual([steps[0]![1].kind, steps[0]![1].subject], ['agent', 'Review it'])
+  assert.deepEqual(sent.find(([method]) => method === 'session/new')![1].mcpServers.map(({ name }: { name: string }) => name), ['lemonade_threads'])
 })
 
 test('failures that look like replies, and being signed out, fail the turn', async () => {

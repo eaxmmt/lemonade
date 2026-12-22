@@ -213,7 +213,7 @@ function start(): void {
     if (turn.stop.aborted) return
     return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli]({ ...turn, skills: skills.describeSkills() })
   }
-  const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.getBlender)
+  const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.getBlender, async (agent) => (await getAgentDetails(agent)).models)
   const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.getBlender() !== null, updates: updater.getUpdates() })
   const countWorking = () => Object.keys(turns.getState().working).length
   function checkIdle(): void {

@@ -12,6 +12,7 @@ test('a call says what it is about, with files as seen from the folder', () => {
   assert.deepEqual(about('Read', { file_path: 'D:\\a.lua' }), ['read', 'D:\\a.lua'])
   assert.deepEqual(about('mcp__Roblox_Studio__multi_edit', { file_path: 'game.Jump', edits: [] }), ['edit', 'game.Jump'])
   assert.deepEqual(about('mcp__my_docs__find', { q: 1 }), ['tool', "my_docs's find"])
+  assert.deepEqual(about('mcp__lemonade_threads__delegate', { agent: 'codex', task: 'Review it' }), ['agent', 'Review it'])
   // Whatever a tool is given, a step still has a name.
   assert.deepEqual(about('Grep', { pattern: 5 }), ['search', 'Grep'])
 })

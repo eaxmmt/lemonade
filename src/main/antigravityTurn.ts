@@ -6,6 +6,7 @@ import { ANTIGRAVITY_HOME, startAgent } from './agents.ts'
 import { blenderTools } from './blender.ts'
 import { readChange, readTexts } from './changes.ts'
 import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
+import { delegateTools } from './delegate.ts'
 import { openGate } from './gate.ts'
 import { readGlobalInstructions } from './instructions.ts'
 import { foldersUpToCheckout, isInside, isPlainFile } from './paths.ts'
@@ -61,7 +62,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
     if (turn.stop.aborted) return
     throw new Error("Antigravity can't leave out this project's own hooks and servers, so the thread didn't start.")
   }
-  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder)].filter((tools) => tools !== null)
+  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder), delegateTools(turn.delegate)].filter((tools) => tools !== null)
   /** Why calls that Antigravity asked about won't go through, by tool. The gate tells it, because an answer can't. */
   const refused = new Map<string, string>()
   const gate = await openGate({
@@ -257,7 +258,7 @@ export function describeUpdate({ name, kind, title, status, rawInput, content }:
     // Before it ends, this can be what it's about to do.
     ...(text && (status === 'completed' || status === 'failed') && { output: text }),
   }
-  const [, server, tool] = /^mcp_(Roblox_Studio|lemonade_blender)_(.+)$/.exec(name ?? title ?? '') ?? []
+  const [, server, tool] = /^mcp_(Roblox_Studio|lemonade_blender|lemonade_threads)_(.+)$/.exec(name ?? title ?? '') ?? []
   if (server && tool) return rawInput ? { ...step, ...describeCall(toolName(server, tool), rawInput, folder) } : step
   const { CommandLine: command, Path: file } = rawInput ?? {}
   const subject = typeof command === 'string' ? command : typeof file === 'string' ? shortPath(folder, toPath(file)) : title

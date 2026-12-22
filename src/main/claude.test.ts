@@ -21,6 +21,7 @@ async function read(...messages: object[]): Promise<string[][]> {
     getPlace: () => null,
     getBlender: () => null,
     takeBlender: () => true,
+    delegate: null,
     onStudio: () => {},
     message: '',
     history: null,

@@ -4,6 +4,7 @@ import { findAgent } from './agents.ts'
 import { blenderRefusal, blenderTools } from './blender.ts'
 import type { AskBlender } from './blenderLink.ts'
 import { readChange } from './changes.ts'
+import { DELEGATE_TOOL, delegateTools, type Delegate } from './delegate.ts'
 import { readInstructions } from './instructions.ts'
 import { isStudioTool, refusal, robloxTools } from './roblox.ts'
 import { forClaude, openServers, type OwnServer } from './servers.ts'
@@ -19,6 +20,8 @@ export interface Turn extends ModelSettings {
   getBlender: () => AskBlender | null
   /** Keeps Blender for this thread until the turn ends. False if another thread has it. */
   takeBlender: () => boolean
+  /** Has another agent do a task. Null in a thread that's doing one itself. */
+  delegate: Delegate | null
   /** The user's skills. A thread doesn't know them, so they're added when its turn starts. */
   skills?: Skills
   /** The agent is using Studio's tools. */
@@ -81,7 +84,7 @@ export async function runTurn(turn: Turn): Promise<void> {
   if (turn.stop.aborted) return
 
   const abortController = new AbortController()
-  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder)].filter((tools) => tools !== null)
+  const apps = [robloxTools(turn.getPlace()), blenderTools(turn.getBlender, turn.folder), delegateTools(turn.delegate)].filter((tools) => tools !== null)
   const servers = openServers(Object.assign({}, ...apps.map(({ servers }) => servers)))
   const messages = query({
     prompt: turn.images.length > 0 || turn.history ? inParts(turn) : turn.message,
@@ -216,7 +219,7 @@ export function permissionOptions(permissions: string[], access: Access, readabl
 }
 
 export const nameTool = (tool: string) =>
-  tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__lemonade_blender__/, "Blender's ").replace(/^mcp__(.+?)__/, "$1's ")
+  tool.replace(/^mcp__Roblox_Studio__/, "Studio's ").replace(/^mcp__lemonade_blender__/, "Blender's ").replace(/^mcp__lemonade_threads__/, "Lemonade's ").replace(/^mcp__(.+?)__/, "$1's ")
 
 /** Says what a suggested permission covers, or null if it isn't one Lemonade can offer. */
 function covers(update: PermissionUpdate): string | null {
@@ -259,6 +262,7 @@ export function describe(tool: string, input: Record<string, unknown>): string {
     return `${input['file_path']}\n\n${change(input)}`
   }
   if (tool.endsWith('__execute_luau')) return `${input['datamodel_type']}\n\n${input['code']}`
+  if (tool === DELEGATE_TOOL) return `To ${[input['agent'], input['model']].filter(Boolean).join(', ')}\n\n${input['task']}`
   if (tool.endsWith('__run_script')) return String(input['code'])
   if (tool.endsWith('__multi_edit') && Array.isArray(input['edits'])) {
     return [[input['file_path'], input['className']].filter(Boolean).join(' '), ...input['edits'].map(change)].join('\n\n')

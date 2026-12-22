@@ -4,6 +4,7 @@ import { BLENDER_SERVER, blenderTools } from './blender.ts'
 import { readChange, readPatch } from './changes.ts'
 import { checkTool, describe, LINKS, LostSession, nameTool, type AppTools, type Turn } from './claude.ts'
 import { openCodex } from './codexServer.ts'
+import { DELEGATE_SERVER, delegateTools } from './delegate.ts'
 import { openGate, type Gate } from './gate.ts'
 import { readInstructions } from './instructions.ts'
 import { isPlainFile } from './paths.ts'
@@ -11,14 +12,16 @@ import { price } from './prices.ts'
 import { systemProgram } from './processes.ts'
 import { isReading, readScript } from './reading.ts'
 import { refusal, ROBLOX_SERVER, robloxTools } from './roblox.ts'
+import { SLOW_TIME } from './servers.ts'
 import { describeCall, describeThought, readOutput, shortPath, type StepReport } from './steps.ts'
 
 const STOP_TIME = 5000
 
 /** Resolves when Codex is done, and rejects if the turn failed. */
 export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> {
-  const blender = blenderTools(turn.getBlender, turn.folder)
-  const apps = [robloxTools(turn.getPlace()), blender].filter((tools) => tools !== null)
+  const own = [blenderTools(turn.getBlender, turn.folder), delegateTools(turn.delegate)].filter((tools) => tools !== null)
+  const roblox = robloxTools(turn.getPlace())
+  const apps = roblox ? [roblox, ...own] : own
   const answer = answerRequests(turn, apps.flatMap(({ reading }) => reading), review)
   const usage = countUsage(turn)
   /** Edits by ID, because Codex doesn't repeat them when it asks. */
@@ -91,7 +94,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     const { account, requiresOpenaiAuth } = await codex.request('account/read')
     if (!account && requiresOpenaiAuth) throw new Error('Codex is signed out. Sign in from Settings, under Providers.')
     // Codex can only reach Lemonade's own tools over HTTP.
-    if (blender) gate = await openGate({ servers: blender.servers, check: (server, name, input) => checkTool(turn, toolName(server, name), input), onResult: () => {} })
+    if (own.length > 0) gate = await openGate({ servers: Object.assign({}, ...own.map(({ servers }) => servers)), check: (server, name, input) => checkTool(turn, toolName(server, name), input), onResult: () => {} })
     const settings = {
       cwd: turn.folder,
       model: turn.model,
@@ -240,12 +243,12 @@ export function serverConfig(apps: Pick<AppTools, 'servers'>[], gated: Gate['ser
   const servers: Record<string, object> = Object.assign({}, ...apps.map(({ servers }) => servers))
   for (const { name, url, headers } of gated) servers[name] = { url, http_headers: Object.fromEntries(headers.map(({ name, value }) => [name, value])) }
   return Object.fromEntries(
-    [ROBLOX_SERVER, BLENDER_SERVER].map((name) => {
+    [ROBLOX_SERVER, BLENDER_SERVER, DELEGATE_SERVER].map((name) => {
       const server = servers[name]
       return [
         `mcp_servers.${name}`,
         server
-          ? { ...server, default_tools_approval_mode: 'prompt', startup_timeout_sec: 60, tool_timeout_sec: 600 }
+          ? { ...server, default_tools_approval_mode: 'prompt', startup_timeout_sec: 60, tool_timeout_sec: name === DELEGATE_SERVER ? SLOW_TIME / 1000 : 600 }
           : { command: systemProgram('cmd.exe'), enabled: false },
       ]
     }),

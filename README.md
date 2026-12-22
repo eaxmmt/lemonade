@@ -24,6 +24,12 @@ Open two places in Studio, start a thread in each, and let both agents work at t
 - Close the window while threads are working and they carry on in the tray. Windows notifies you when one needs an answer.
 - Come back after a restart: conversations are saved and pick up where they left off.
 
+### Delegation
+
+- Ask an agent to give a task to another one, such as "have Codex review this". It works in a thread of its own, which you can open, and its reply goes back to the agent that asked.
+- The new thread gets the same access level, but nothing you always allowed. In **Asks first**, starting it asks too.
+- An agent waits for one task at a time, and tasks can't be passed on. Stopping a thread stops the task it's waiting for.
+
 ### Access
 
 Each thread has its own access level:

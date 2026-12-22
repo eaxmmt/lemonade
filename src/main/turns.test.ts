@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import type { Access, Answer, ModelSettings, Place, TurnEvent } from '../shared.ts'
+import type { Access, AgentModel, Answer, ModelSettings, Place, TurnEvent } from '../shared.ts'
 import { LostSession, type Turn } from './claude.ts'
 import { openDb, type Db } from './db.ts'
 import { createTurns, titleFrom } from './turns.ts'
@@ -14,6 +14,7 @@ let events: TurnEvent[]
 let started: { turn: Turn; finish: () => void; fail: (error: Error) => void }[]
 let turns: ReturnType<typeof createTurns>
 let places: Place[]
+let models: AgentModel[]
 let dir: string
 let obby: string
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   db = openDb(':memory:', path.join(dir, 'Lemonade'))
   events = []
   places = []
+  models = [{ id: 'gpt-7-old', name: 'GPT-7 Old', older: true }, { id: 'gpt-7', name: 'GPT-7', older: false }]
   started = []
   turns = createTurns(
     db,
@@ -31,6 +33,7 @@ beforeEach(() => {
     (event) => events.push(event),
     () => places,
     () => null,
+    async () => models,
   )
   db.createGroup('Obby', obby)
 })
@@ -235,7 +238,7 @@ test('older threads without a title get one from their first message', () => {
   const [used, empty] = [newThread(), newThread()]
   db.addMessage(used, 'user', 'Build a lobby')
   db.addMessage(used, 'assistant', 'Done')
-  createTurns(db, async () => {}, () => {}, () => [], () => null)
+  createTurns(db, async () => {}, () => {}, () => [], () => null, async () => [])
   const titles = Object.fromEntries(db.getState().threads.map(({ id, title }) => [id, title]))
   assert.deepEqual([titles[used], titles[empty]], ['Build a lobby', 'New thread'])
 })
@@ -299,6 +302,101 @@ test('a local file in a new Studio window is only used once the user says so', a
   await settle()
   assert.equal(started.length, before)
   assert.equal(turns.getConversation(id).draft, null)
+})
+
+/** Has a new thread's agent give out a task. */
+async function giveTask(task = { agent: 'codex' as const, model: null, task: 'Review it' }) {
+  const parent = newThread()
+  turns.setAccess(parent, 'auto')
+  turns.sendMessage(parent, 'Have Codex review it', settings)
+  const asking = started[0]!
+  const reply = asking.turn.delegate!(task)
+  // Whoever awaits it later still hears of it.
+  reply.catch(() => {})
+  await settle()
+  const child = db.getState().threads.find(({ parentId }) => parentId === parent)
+  return { parent, asking, reply, child, doing: started[1] }
+}
+
+test("another agent does a task in its own thread, with the same access, and its last words come back", async () => {
+  const { parent, asking, reply, child, doing } = await giveTask()
+  const { turn, finish } = doing!
+  assert.deepEqual([turn.cli, turn.model, turn.effort, turn.access, turn.message, turn.history, turn.folder], ['codex', 'gpt-7', 'medium', 'auto', 'Review it', null, obby])
+  assert.equal(turn.delegate, null)
+  assert.equal(child!.title, 'Review it')
+  await assert.rejects(asking.turn.delegate!({ agent: 'claude', model: null, task: 'Too' }), /still working for you/)
+  turn.onText('Looking')
+  turn.onText('It is fine')
+  finish()
+  assert.equal(await reply, 'It is fine')
+  assert.deepEqual(saved(parent), [['user', 'Have Codex review it']])
+
+  // The next can go out now. Its own CLI keeps its model.
+  const next = asking.turn.delegate!({ agent: 'claude', model: null, task: 'Too' })
+  await settle()
+  assert.equal(started[2]!.turn.model, settings.model)
+  started[2]!.finish()
+  assert.match(await next, /without a reply/)
+})
+
+test('a task that fails or is stopped says so, with what was written', async () => {
+  const { asking, reply, child, doing } = await giveTask()
+  doing!.turn.onText('Halfway')
+  doing!.fail(new Error('Usage limit reached'))
+  await assert.rejects(reply, /Usage limit reached[^]*Halfway/)
+  const next = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Again' })
+  await settle()
+  const again = db.getState().threads.find(({ title }) => title === 'Again')!
+  assert.notEqual(again.id, child!.id)
+  turns.stopTurn(again.id)
+  started[2]!.finish()
+  await assert.rejects(next, /user stopped it/)
+  assert.equal(asking.turn.stop.aborted, false)
+})
+
+test("a task ends with the turn that's waiting for it", async () => {
+  const { parent, asking, reply, doing } = await giveTask()
+  turns.stopTurn(parent)
+  assert.equal(doing!.turn.stop.aborted, true)
+  doing!.finish()
+  await assert.rejects(reply)
+  asking.finish()
+  await settle()
+  await assert.rejects(asking.turn.delegate!({ agent: 'codex', model: null, task: 'Late' }), /over/)
+
+  turns.sendMessage(parent, 'Again', settings)
+  const { turn, finish } = started[2]!
+  const second = turn.delegate!({ agent: 'codex', model: null, task: 'More' })
+  second.catch(() => {})
+  await settle()
+  finish()
+  await settle()
+  assert.equal(started[3]!.turn.stop.aborted, true)
+  started[3]!.finish()
+  await assert.rejects(second)
+})
+
+test("no thread is made for a model that isn't there, or a turn that ended meanwhile", async () => {
+  const { reply, child, asking } = await giveTask({ agent: 'codex', model: 'GPT-9', task: 'Review it' } as never)
+  await assert.rejects(reply, /doesn't have GPT-9. It has GPT-7 Old, GPT-7/)
+  assert.equal(child, undefined)
+  const late = asking.turn.delegate!({ agent: 'codex', model: null, task: 'Late' })
+  asking.finish()
+  await assert.rejects(late, /over/)
+  assert.equal(db.getState().threads.length, 1)
+})
+
+test('a task can use the Blender of the thread that waits for it, but no one else can', async () => {
+  const { asking, doing } = await giveTask()
+  const other = newThread()
+  turns.sendMessage(other, 'Other', settings)
+  assert.equal(asking.turn.takeBlender(), true)
+  assert.equal(doing!.turn.takeBlender(), true)
+  assert.equal(started[2]!.turn.takeBlender(), false)
+  doing!.finish()
+  await settle()
+  assert.equal(started[2]!.turn.takeBlender(), false)
+  assert.equal(asking.turn.takeBlender(), true)
 })
 
 test('one thread has Blender at a time, until its turn ends', async () => {

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { ACCESS, isFor, type Access, type Answer, type Approval, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
+import { ACCESS, isFor, type Access, type AgentModel, type Answer, type Approval, type Cli, type Conversation, type Group, type Image, type ModelSettings, type Place, type State, type TurnEvent } from '../shared.ts'
 import { LostSession, type Turn } from './claude.ts'
 import { NEW_THREAD, type Db } from './db.ts'
+import { pickModel, type Task } from './delegate.ts'
 import { describeHistory } from './history.ts'
 import { isFolder } from './paths.ts'
 import { shorten } from './steps.ts'
@@ -25,6 +26,7 @@ export function createTurns(
   notify: (event: TurnEvent) => void,
   getPlaces: () => Place[],
   getBlender: Turn['getBlender'],
+  getModels: (agent: Cli) => Promise<AgentModel[]>,
 ) {
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
@@ -43,6 +45,8 @@ export function createTurns(
   const windows = new Map<string, string>()
   /** The working thread that has Blender. Its one scene can't be shared: threads would undo each other's work. */
   let blenderUser: string | undefined
+  /** The thread doing a task for each one that waits for it, or null while it's about to start. */
+  const delegated = new Map<string, string | null>()
   /** Finds the place each working thread is on. Only for those whose place was open when the turn started. */
   const threadPlaces = new Map<string, () => Place | null>()
   /** The working threads that have used Studio's tools this turn. */
@@ -101,15 +105,46 @@ export function createTurns(
     })
   }
 
+  /** Has another agent do a task in a new thread, and waits for its reply. `stop` is the asking turn's. */
+  async function delegate(threadId: string, groupId: string, turn: Pick<Turn, 'access' | keyof ModelSettings>, stop: AbortController, task: Task): Promise<string> {
+    const checkTurn = () => {
+      if (stop.signal.aborted || stops.get(threadId) !== stop) throw new Error('This turn is over.')
+    }
+    checkTurn()
+    // They'd undo each other's work in the same folder.
+    if (delegated.has(threadId)) throw new Error('Another agent is still working for you. Wait for its reply first.')
+    delegated.set(threadId, null)
+    try {
+      const model = await pickModel(task, turn, getModels)
+      checkTurn()
+      const childId = db.createThread(groupId, null, threadId)
+      db.setAccess(childId, turn.access)
+      delegated.set(threadId, childId)
+      const done = send(childId, task.task, { cli: task.agent, model, effort: turn.effort })
+      const { signal } = stops.get(childId)!
+      await done
+      const last = db.getMessages(childId).at(-1)
+      const reply = last?.role === 'assistant' ? last.text : null
+      const problem = signal.aborted ? 'The user stopped it.' : errors.get(childId)
+      if (problem) throw new Error([problem, reply && `The last it said was:\n\n${reply}`].filter(Boolean).join(' '))
+      return reply ?? 'It finished without a reply.'
+    } finally {
+      delegated.delete(threadId)
+    }
+  }
+
   async function work(
     threadId: string,
-    group: Group,
+    { group, parentId }: { group: Group; parentId: string | null },
     turn: Pick<Turn, 'message' | 'images' | 'history' | 'sessionId' | 'cost' | 'access' | 'permissions' | keyof ModelSettings>,
   ): Promise<void> {
     const stop = new AbortController()
     /** The turn's steps so far, by the CLI's own names for them. */
     const steps = new Map<string, number>()
     stops.set(threadId, stop)
+    /** Nothing would hear the reply anymore. */
+    const stopDelegated = () => stops.get(delegated.get(threadId) ?? '')?.abort()
+    stop.signal.addEventListener('abort', stopDelegated, { once: true })
     try {
       const open = getPlaces().filter((place) => isFor(group, place))
       const last = windows.get(group.id)
@@ -136,12 +171,16 @@ export function createTurns(
         takeBlender: () => {
           // Not once it's over, when nothing would give it back.
           if (stops.get(threadId) !== stop) return false
+          // The thread that gave it the task only waits meanwhile.
+          if (parentId !== null && blenderUser === parentId && delegated.get(parentId) === threadId) return true
           if (blenderUser === undefined) {
             blenderUser = threadId
             notify({ threadId })
           }
           return blenderUser === threadId
         },
+        // Tasks aren't passed on, or agents could keep starting each other.
+        delegate: parentId === null ? (task) => delegate(threadId, group.id, turn, stop, task) : null,
         onStudio: () => {
           if (stops.get(threadId) !== stop || studioUsers.has(threadId)) return
           studioUsers.add(threadId)
@@ -178,6 +217,7 @@ export function createTurns(
       // CLIs report being stopped as a failure.
       if (!stop.signal.aborted) errors.set(threadId, error instanceof Error ? error.message : String(error))
     } finally {
+      stopDelegated()
       try {
         // Keep what was written before it failed or was stopped.
         const draft = drafts.get(threadId)
@@ -199,6 +239,48 @@ export function createTurns(
       approvals.delete(threadId)
       notify({ threadId })
     }
+  }
+
+  /** Resolves once the reply is saved, or the turn ended without one. */
+  function send(threadId: string, text: string, { cli, model, effort }: ModelSettings, images: Image[] = []): Promise<void> {
+    const message = text.trim()
+    if (!message && images.length === 0) throw new Error('A message is required.')
+    if (drafts.has(threadId)) throw new Error('This thread is still working.')
+    const { groups, threads } = db.getState()
+    const thread = threads.find((thread) => thread.id === threadId)
+    const group = groups.find((group) => group.id === thread?.groupId)
+    if (!thread || !group) throw new Error('That thread no longer exists.')
+    // Windows would blame the CLI's program for this.
+    if (!isFolder(group.folder)) throw new Error(`This group's folder is missing: ${group.folder}`)
+    const switching = thread.cli !== cli
+    if (switching) db.setCli(threadId, cli)
+    const sessionId = switching ? null : thread.sessionId
+    const history = sessionId === null ? getHistory(threadId) : null
+
+    db.addMessage(threadId, 'user', message, images, cli)
+    if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
+    if (thread.settledAt !== null) db.setSettled(threadId, false)
+    errors.delete(threadId)
+    started.set(threadId, Date.now())
+    setDraft(threadId, '')
+    notify({ threadId })
+    const permissions = db.getPermissions(threadId)
+    const turn = work(threadId, { group, parentId: thread.parentId }, {
+      message,
+      images,
+      history,
+      sessionId,
+      cost: switching || thread.cost === null ? null : thread.cost - thread.earlierCost,
+      access: thread.access,
+      permissions,
+      cli,
+      model,
+      effort,
+    })
+    running.add(turn)
+    // It only rejects if the window couldn't be told, and by then it's over.
+    void turn.catch(() => {}).finally(() => running.delete(turn))
+    return turn
   }
 
   return {
@@ -272,44 +354,6 @@ export function createTurns(
     },
 
     /** Returns once the message is saved. The reply arrives through `notify`. */
-    sendMessage(threadId: string, text: string, { cli, model, effort }: ModelSettings, images: Image[] = []): void {
-      const message = text.trim()
-      if (!message && images.length === 0) throw new Error('A message is required.')
-      if (drafts.has(threadId)) throw new Error('This thread is still working.')
-      const { groups, threads } = db.getState()
-      const thread = threads.find((thread) => thread.id === threadId)
-      const group = groups.find((group) => group.id === thread?.groupId)
-      if (!thread || !group) throw new Error('That thread no longer exists.')
-      // Windows would blame the CLI's program for this.
-      if (!isFolder(group.folder)) throw new Error(`This group's folder is missing: ${group.folder}`)
-      const switching = thread.cli !== cli
-      if (switching) db.setCli(threadId, cli)
-      const sessionId = switching ? null : thread.sessionId
-      const history = sessionId === null ? getHistory(threadId) : null
-
-      db.addMessage(threadId, 'user', message, images, cli)
-      if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
-      if (thread.settledAt !== null) db.setSettled(threadId, false)
-      errors.delete(threadId)
-      started.set(threadId, Date.now())
-      setDraft(threadId, '')
-      notify({ threadId })
-      const permissions = db.getPermissions(threadId)
-      const turn = work(threadId, group, {
-        message,
-        images,
-        history,
-        sessionId,
-        cost: switching || thread.cost === null ? null : thread.cost - thread.earlierCost,
-        access: thread.access,
-        permissions,
-        cli,
-        model,
-        effort,
-      })
-      running.add(turn)
-      // It only rejects if the window couldn't be told, and by then it's over.
-      void turn.catch(() => {}).finally(() => running.delete(turn))
-    },
+    sendMessage: (threadId: string, text: string, settings: ModelSettings, images: Image[] = []): void => void send(threadId, text, settings, images).catch(() => {}),
   }
 }

@@ -177,6 +177,7 @@ test("every call to Studio and Blender asks, whatever Codex's own settings say",
   const { url, http_headers, default_tools_approval_mode } = gated['mcp_servers.lemonade_blender']
   assert.deepEqual([url, http_headers, default_tools_approval_mode], ['http://127.0.0.1:1/blender', { Authorization: 'Bearer x' }, 'prompt'])
   assert.equal((serverConfig([]) as Record<string, any>)['mcp_servers.Roblox_Studio'].enabled, false)
+  assert.equal((serverConfig([]) as Record<string, any>)['mcp_servers.lemonade_threads'].enabled, false)
 })
 
 test("a project's own rules can't allow commands, wherever Codex saved that it's trusted", () => {
@@ -205,7 +206,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
   })) as unknown as typeof openCodex
   const turn: Turn = {
     folder, message: 'Hi', images: [], history: null, sessionId: null, cost: null, cli: 'codex', model: 'gpt-6-luna', effort: 'low', access: 'ask', permissions: [], stop: signal,
-    getPlace: () => null, getBlender: () => null, takeBlender: () => true, onStudio: () => {},
+    getPlace: () => null, getBlender: () => null, takeBlender: () => true, delegate: null, onStudio: () => {},
     onSession: (id) => said.sessions.push(id), onDelta: (text) => (said.deltas += text), onText: (text) => said.texts.push(text),
     onStep: (...step) => said.steps.push(step), onApproval: async () => 'deny', onChange: (change) => said.changes.push(change), onUsage: (...usage) => said.usage.push(usage),
     onPermission: () => {}, onTitle: () => {}, ...more,
@@ -287,6 +288,14 @@ test('Codex records completed Studio edits and skips failed calls', async () => 
   ])
   const change = { file: 'game.Jump', inStudio: true, added: 1, removed: 1, lines: ['-before', '+after'] }
   assert.deepEqual(said.changes, [change, change])
+})
+
+test('Codex can give out tasks through the gate, for as long as they take', async () => {
+  const { calls } = await play([begun, done], { delegate: async () => '' })
+  const server = calls['thread/start'].config['mcp_servers.lemonade_threads']
+  assert.match(server.url, /^http:\/\/127\.0\.0\.1:\d+\/lemonade_threads$/)
+  assert.deepEqual([server.default_tools_approval_mode, server.tool_timeout_sec], ['prompt', 86_400])
+  assert.match(calls['turn/start'].additionalContext.lemonade.value, /delegate tool/)
 })
 
 test('Codex is closed even if its usage can’t be saved', async () => {

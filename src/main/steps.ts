@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { Step, StepDetails } from '../shared.ts'
 import { describe, nameTool } from './claude.ts'
+import { DELEGATE_TOOL } from './delegate.ts'
 
 /** What a CLI says about a step. The first report says what it is, and later ones only what changed. */
 export type StepReport = Partial<Pick<Step, 'kind' | 'subject' | 'state'> & StepDetails>
@@ -38,6 +39,7 @@ export function describeCall(tool: string, input: Record<string, unknown>, folde
   if (tool.endsWith('__multi_edit')) return step('edit', file)
   if (tool === 'WebSearch' || tool === 'WebFetch') return step('web', text('query') || text('url'))
   if (tool === 'Task' || tool === 'Agent') return step('agent', text('description'), text('prompt'))
+  if (tool === DELEGATE_TOOL) return step('agent', text('task'))
   return step('tool', nameTool(tool))
 }
 
