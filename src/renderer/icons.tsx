@@ -102,7 +102,11 @@ export function StudioBadge({ using = false }) {
   const label = using ? 'Using Roblox Studio' : 'Open in Roblox Studio'
   return (
     <span className="studio-badge" role="img" aria-label={label} title={label}>
-      <span>{using ? 'Using Studio' : 'Studio open'}</span>
+      <span>
+        {using && <span className="extra">Using </span>}
+        Studio
+        {!using && <span className="extra"> open</span>}
+      </span>
     </span>
   )
 }

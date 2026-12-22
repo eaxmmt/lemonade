@@ -252,8 +252,12 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .group-header .icon-folder { color: var(--text-2); width: 16px; height: 16px; }
 .using-studio { display: inline-flex; flex: none; color: var(--working); }
 .studio-badge { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: 3px; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 500; color: var(--working); background: color-mix(in srgb, currentColor 12%, transparent); }
-/* Without room for the words, the name matters more and a dot is enough. */
+/* A long name is cut off before the badge is. Only the narrowest rows get a dot instead of the word. */
+.studio-badge > span { white-space: pre; }
 @container (max-width: 189px) {
+  .studio-badge .extra { display: none; }
+}
+@container (max-width: 139px) {
   .studio-badge > span { display: none; }
   .studio-badge { padding: 0; }
   .studio-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
