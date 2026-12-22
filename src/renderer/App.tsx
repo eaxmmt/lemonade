@@ -9,6 +9,7 @@ import { Panel } from './Panel.tsx'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { Skills } from './Skills.tsx'
+import { step, visit, type Trail } from './trail.ts'
 
 export const SELECTED_KEY = 'selectedThread'
 const SIDEBAR_KEY = 'sidebar'
@@ -20,7 +21,11 @@ export type Page = keyof typeof PAGES
 
 export function App() {
   const [state, setState] = useState<State>()
-  const [selectedId, setSelectedId] = useState(() => localStorage.getItem(SELECTED_KEY))
+  const [trail, setTrail] = useState<Trail>(() => {
+    const saved = localStorage.getItem(SELECTED_KEY)
+    return saved ? { ids: [saved], at: 0 } : { ids: [], at: -1 }
+  })
+  const selectedId = trail.ids[trail.at]
   const [claude, setClaude] = useState<ClaudeAccount>()
   /** What's shown in place of the thread. */
   const [page, setPage] = useState<Page | null>(null)
@@ -63,8 +68,6 @@ export function App() {
   useEffect(() => window.lemonade.onApps(refresh), [refresh])
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
-  useEffect(() => window.lemonade.onOpenThread(select), [])
-
   // New models come out while Lemonade is open, and with updates to the agents.
   const updates = state?.updates.map(({ agent, version }) => agent + version).join()
   useEffect(() => {
@@ -74,12 +77,23 @@ export function App() {
     return () => clearInterval(timer)
   }, [updates])
 
-  function select(id: string): void {
+  const select = useCallback((id: string) => {
     localStorage.setItem(SELECTED_KEY, id)
-    setSelectedId(id)
+    setTrail((trail) => visit(trail, id))
     setPage(null)
     setError(undefined)
+  }, [])
+
+  /** Goes along the threads that were shown. From a page, going back returns to the thread it covers. */
+  function goTo(next: Trail | null): void {
+    if (!next) return
+    select(next.ids[next.at]!)
+    setTrail(next)
   }
+  const back = page && selectedId ? trail : step(trail, -1)
+  const forward = page ? null : step(trail, 1)
+
+  useEffect(() => window.lemonade.onOpenThread(select), [select])
 
   /** Makes a thread, and shows it. */
   async function open(create: () => Promise<string>): Promise<boolean> {
@@ -106,9 +120,12 @@ export function App() {
   }
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || event.code !== 'KeyB') return
+    // AltGr counts as Ctrl and Alt, and types characters such as brackets.
+    if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
+    const action = { b: toggleSidebar, '[': () => goTo(back), ']': () => goTo(forward) }[event.key.toLowerCase()]
+    if (!action) return
     event.preventDefault()
-    toggleSidebar()
+    action()
   })
   useEffect(() => {
     const listen = (event: KeyboardEvent) => onShortcut(event)
@@ -123,7 +140,7 @@ export function App() {
 
   // Pages need the room.
   const showPanel = panelOpen && !page
-  const shownId = page ? null : selectedId
+  const shownId = page ? null : (selectedId ?? null)
   const thread = state?.threads.find((thread) => thread.id === shownId)
   const group = state?.groups.find((group) => group.id === thread?.groupId)
 
@@ -138,6 +155,8 @@ export function App() {
           onPage={togglePage}
           onNewThread={startThread}
           onHide={toggleSidebar}
+          onBack={back && (() => goTo(back))}
+          onForward={forward && (() => goTo(forward))}
           run={run}
         />
       )}

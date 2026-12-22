@@ -20,11 +20,14 @@ interface Props {
   onPage: (page: Page) => void
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
   onHide: () => void
+  /** Show the threads that were shown before and after this one. Null if there's none. */
+  onBack: (() => void) | null
+  onForward: (() => void) | null
   run: Run
 }
 
 /** Threads that need an answer, the active threads of each group and then of each folder, then every group's working and settled ones. */
-export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, onHide, run }: Props) {
+export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, onHide, onBack, onForward, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
@@ -102,6 +105,12 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
         </button>
         <Lemon />
         <span className="brand">Lemonade</span>
+        <button className="icon-button" title="Back (Ctrl+[)" aria-label="Back" disabled={!onBack} onClick={() => onBack?.()}>
+          <Icon name="back" />
+        </button>
+        <button className="icon-button" title="Forward (Ctrl+])" aria-label="Forward" disabled={!onForward} onClick={() => onForward?.()}>
+          <Icon name="forward" />
+        </button>
       </header>
       <div className="search">
         <label>

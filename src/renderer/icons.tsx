@@ -7,6 +7,8 @@ const PATHS = {
   attention: 'M8 2a6 6 0 100 12A6 6 0 008 2zM8 5v3.5M8 11v.1',
   plus: 'M8 3.25v9.5M3.25 8h9.5',
   chevron: 'M6 4l4 4-4 4',
+  back: 'M13 8H3M7 4L3 8l4 4',
+  forward: 'M3 8h10M9 4l4 4-4 4',
   pencil: 'M10.5 3.5l2 2L6 12l-2.6.6L4 10z',
   pin: 'M5.5 2.5h5M6.25 2.5v4L4 9.5h8L9.75 6.5v-4M8 9.5v4.25',
   check: 'M3.5 8.5l3 3 6-7',

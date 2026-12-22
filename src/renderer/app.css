@@ -111,7 +111,10 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 /* The thread's own title keeps more of the room. */
 .title-group { flex: 0 1 auto; max-width: 40%; font-size: 14px; font-weight: 500; letter-spacing: -0.015em; color: var(--text-2); }
 .title-slash { flex: none; color: var(--text-3); }
-.brand { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
+.sidebar .titlebar { gap: 4px; }
+.sidebar .titlebar .lemon { margin: 0 3px; }
+.sidebar .brand { margin-right: 4px; }
 
 .icon-button {
   width: 26px; height: 26px; flex: none; border-radius: 6px;
