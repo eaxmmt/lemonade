@@ -21,6 +21,8 @@ interface Props {
   /** Opens or closes a page. */
   onPage: (page: Page) => void
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
+  /** Continues a thread in a new one, and shows that. */
+  onHandOff: (threadId: string) => Promise<boolean>
   onHide: () => void
   /** Show the threads that were shown before and after this one. Null if there's none. */
   onBack: (() => void) | null
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** Threads that need an answer, each group's active threads, then every group's working and settled ones. */
-export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, onHide, onBack, onForward, run }: Props) {
+export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, onHandOff, onHide, onBack, onForward, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
@@ -90,6 +92,10 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
       selected={thread.id === selectedId}
       onSelect={() => onSelect(thread.id)}
       onPointerDown={(event) => beginDrag(event, thread)}
+      onHandOff={async () => {
+        // The search would probably hide the new one.
+        if (await onHandOff(thread.id)) setSearch('')
+      }}
       run={run}
     />
   )
@@ -284,11 +290,12 @@ interface RowProps {
   selected: boolean
   onSelect: () => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
+  onHandOff: () => void
   run: Run
 }
 
 /** One line for a settled thread, and a card for the others. */
-function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selected, onSelect, onPointerDown, run }: RowProps) {
+function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selected, onSelect, onPointerDown, onHandOff, run }: RowProps) {
   const settled = thread.settledAt !== null
   const title = <span className="thread-title truncate">{thread.title}</span>
   const folder = group?.folder.split(/[\\/]/).filter(Boolean).at(-1)
@@ -345,27 +352,34 @@ function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selecte
           </>
         )}
       </button>
-      {settled ? (
-        <button
-          className="row-action icon-button"
-          title="Unsettle"
-          aria-label={`Unsettle ${thread.title}`}
-          onClick={() => run(() => window.lemonade.setSettled(thread.id, false))}
-        >
-          <Icon name="undo" />
-        </button>
-      ) : (
-        // A working thread has to be stopped first.
-        workingSince === undefined && (
-          <button
-            className="row-action text-button"
-            aria-label={`Settle ${thread.title}`}
-            onClick={() => run(() => window.lemonade.setSettled(thread.id, true))}
-          >
-            <Icon name="check" />
-            Settle
-          </button>
-        )
+      {/* A working thread has to be stopped first. */}
+      {workingSince === undefined && (
+        <span className="row-action">
+          {thread.sessionId !== null && (
+            <button className="icon-button" title="Hand off to a new thread, which knows what was said in this one" aria-label={`Hand off ${thread.title}`} onClick={onHandOff}>
+              <Icon name="handOff" />
+            </button>
+          )}
+          {settled ? (
+            <button
+              className="icon-button"
+              title="Unsettle"
+              aria-label={`Unsettle ${thread.title}`}
+              onClick={() => run(() => window.lemonade.setSettled(thread.id, false))}
+            >
+              <Icon name="undo" />
+            </button>
+          ) : (
+            <button
+              className="text-button"
+              aria-label={`Settle ${thread.title}`}
+              onClick={() => run(() => window.lemonade.setSettled(thread.id, true))}
+            >
+              <Icon name="check" />
+              Settle
+            </button>
+          )}
+        </span>
       )}
     </div>
   )

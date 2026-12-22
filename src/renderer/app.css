@@ -277,8 +277,11 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
 .card:has(.working):not(:hover, .selected) .thread-title { color: var(--text-3); }
 .card-group .icon { width: 15px; height: 15px; }
 .card:has(.needs-you) { background: color-mix(in srgb, var(--attention) 7%, transparent); border: 1px solid color-mix(in srgb, var(--attention) 26%, transparent); }
-.card .row-action { position: absolute; right: 4px; top: 5px; height: 24px; }
+.row-action { display: flex; align-items: center; flex: none; }
+.card .row-action { position: absolute; right: 4px; top: 5px; }
+.card .row-action button { height: 24px; }
 .card:has(.row-action):is(:hover, :has(:focus-visible)) .card-heading { margin-right: 68px; }
+.card:has(.row-action .icon-button):is(:hover, :has(:focus-visible)) .card-heading { margin-right: 94px; }
 .card:has(.row-action):is(:hover, :has(:focus-visible)) .time { display: none; }
 /* Keep each row's offset relative to its section while the list scrolls. */
 .threads section { position: relative; }

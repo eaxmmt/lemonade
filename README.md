@@ -54,6 +54,10 @@ Each thread has its own access level:
 - Their scripts can only change the scene. They can't reach your files, other programs or the internet.
 - Only one thread has Blender at a time, so agents don't undo each other's work.
 
+### Hand off
+
+Point at a thread in the sidebar and click the arrow to carry on in a new thread that knows what was said. It gets the messages, or their newest part if they're long, and which files were edited, but not the tool calls or images.
+
 ### Side panel
 
 Open these as tabs, move one to the lower half to see two at once, or let the panel cover the conversation.

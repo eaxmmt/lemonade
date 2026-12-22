@@ -191,6 +191,7 @@ export function App() {
           onSelect={select}
           onPage={togglePage}
           onNewThread={startThread}
+          onHandOff={(id) => open(() => window.lemonade.handOff(id))}
           onHide={toggleSidebar}
           onBack={back && (() => goTo(back))}
           onForward={forward && (() => goTo(forward))}
