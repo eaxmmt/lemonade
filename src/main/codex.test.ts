@@ -198,8 +198,10 @@ test("a project's own rules can't allow commands, wherever Codex saved that it's
   assert.deepEqual(folders, ['C:\\', 'c:\\', 'C:\\Obby', 'c:\\obby', 'C:\\Obby\\Src', 'c:\\obby\\src'])
 })
 
-/** Runs a turn against a Codex that says `notices` once the turn starts. */
+/** Whether the last Codex that `play` closed has ended. */
 let ended = false
+
+/** Runs a turn against a Codex that says `notices` once the turn starts. */
 async function play(notices: [method: string, params: object][], more: Partial<Turn> = {}, account: object | null = {}, onCall: (method: string, params: any) => void = () => {}) {
   const calls: [string, any][] = []
   const said = { sessions: [] as string[], deltas: '', texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[] }
