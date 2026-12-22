@@ -1,5 +1,5 @@
 import Markdown from 'markdown-to-jsx/react'
-import { createContext, memo, useContext, useMemo, type ReactElement, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { Code } from './Code.tsx'
 import { readFileLink, type FileLink } from './fileLinks.ts'
 import { Icon } from './icons.tsx'
@@ -69,11 +69,40 @@ function CodeBlock({ children }: { children: ReactElement<{ className?: string; 
   const name = /^language-(\S+)/.exec(className)?.[1] ?? ''
   const lines = useMemo(() => code.split('\n'), [code])
   return (
-    <pre tabIndex={0}>
-      <code>
-        <Code lines={lines} language={findLanguage(name)} />
-      </code>
-    </pre>
+    <div className="code-block">
+      <div className="code-bar">
+        <span className="truncate">{name}</span>
+        <CopyButton text={code} />
+      </div>
+      <pre tabIndex={0}>
+        <code>
+          <Code lines={lines} language={findLanguage(name)} />
+        </code>
+      </pre>
+    </div>
+  )
+}
+
+const COPY = { ready: ['copy', 'Copy code'], copied: ['check', 'Copied'], failed: ['close', "Couldn't copy"] } as const
+
+function CopyButton({ text }: { text: string }) {
+  const [state, setState] = useState<keyof typeof COPY>('ready')
+  useEffect(() => {
+    if (state === 'ready') return
+    const timer = setTimeout(setState, 1200, 'ready')
+    return () => clearTimeout(timer)
+  }, [state])
+  const [icon, label] = COPY[state]
+
+  return (
+    <button
+      className="icon-button"
+      aria-label={label}
+      title={label}
+      onClick={() => void navigator.clipboard.writeText(text).then(() => setState('copied'), () => setState('failed'))}
+    >
+      <Icon name={icon} />
+    </button>
   )
 }
 

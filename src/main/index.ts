@@ -175,9 +175,10 @@ function getUsage(days: number[]): Promise<UsageReport> {
 
 function start(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
-  // The pages need none, such as the camera or location. Electron would allow them all.
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  // The pages only need to copy text, and not the camera or location. Electron would allow them all.
+  const mayUse = (permission: string) => permission === 'clipboard-sanitized-write'
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(mayUse(permission)))
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) => mayUse(permission))
   // Not Documents: OneDrive often syncs it, and can lock files while agents work.
   const root = path.join(app.getPath('home'), 'Lemonade')
   const db = openDb(path.join(app.getPath('userData'), 'lemonade.db'), root)
