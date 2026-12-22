@@ -6,20 +6,16 @@ import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
 import { GroupBadge, Icon, StudioBadge } from './icons.tsx'
 import { Panel } from './Panel.tsx'
-import { openTab, parseLayout, type Layout } from './panelLayout.ts'
+import { parseLayout, type Layout } from './panelLayout.ts'
 import { Settings } from './Settings.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { Skills } from './Skills.tsx'
-import { DETAILS_ID, ThreadDetails } from './ThreadDetails.tsx'
 import { step, visit, type Trail } from './trail.ts'
 
 export const SELECTED_KEY = 'selectedThread'
 const SIDEBAR_KEY = 'sidebar'
 const PANEL_KEY = 'panel'
 const LAYOUT_KEY = 'panelLayout'
-const DETAILS_KEY = 'details'
-/** How wide the conversation has to be for the details to go next to it. */
-const DETAILS_ROOM = 900
 const LOOK_EVERY = 60 * 60_000
 
 const PAGES = { settings: 'Settings', skills: 'Skills' }
@@ -38,8 +34,6 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'closed')
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
   const [layout, setLayout] = useState(() => parseLayout(localStorage.getItem(LAYOUT_KEY)))
-  const [detailsOpen, setDetailsOpen] = useState(() => localStorage.getItem(DETAILS_KEY) !== 'closed')
-  const [roomy, setRoomy] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -142,21 +136,6 @@ export function App() {
     setMaximized(false)
   }
 
-  function toggleDetails(): void {
-    // Without room, it's a popover, which starts closed each time.
-    if (!roomy) return void document.getElementById(DETAILS_ID)?.togglePopover()
-    localStorage.setItem(DETAILS_KEY, detailsOpen ? 'closed' : 'open')
-    setDetailsOpen(!detailsOpen)
-  }
-
-  /** Follows how much room the conversation has. */
-  const measure = useCallback((main: HTMLElement | null) => {
-    if (!main) return
-    const observer = new ResizeObserver(() => setRoomy(main.clientWidth >= DETAILS_ROOM))
-    observer.observe(main)
-    return () => observer.disconnect()
-  }, [])
-
   function changeLayout(next: Layout): void {
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(next))
     setLayout(next)
@@ -174,7 +153,7 @@ export function App() {
     // AltGr counts as Ctrl and Alt, and types characters such as brackets.
     if (!event.ctrlKey || event.metaKey || event.getModifierState('AltGraph')) return
     const shortcut = `${event.altKey ? 'alt ' : ''}${event.shiftKey ? 'shift ' : ''}${event.key.toLowerCase()}`
-    const action = { b: toggleSidebar, 'alt b': page ? undefined : togglePanel, 'shift b': thread && toggleDetails, '[': () => goTo(back), ']': () => goTo(forward) }[shortcut]
+    const action = { b: toggleSidebar, 'alt b': page ? undefined : togglePanel, '[': () => goTo(back), ']': () => goTo(forward) }[shortcut]
     if (!action) return
     event.preventDefault()
     action()
@@ -185,12 +164,6 @@ export function App() {
     return () => window.removeEventListener('keydown', listen)
   }, [])
 
-  function showChanges(): void {
-    changeLayout(openTab(layout, 'changes'))
-    if (!panelOpen) togglePanel()
-  }
-
-  const showDetails = thread && group && (!roomy || detailsOpen)
   const sidebarButton = !sidebarOpen && (
     <button className="icon-button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" onClick={toggleSidebar}>
       <Icon name="sidebar" />
@@ -198,7 +171,7 @@ export function App() {
   )
   const panelButton = (
     <button
-      className="icon-button panel-button"
+      className="icon-button"
       title={`${panelOpen ? 'Hide' : 'Show'} panel (Ctrl+Alt+B)`}
       aria-label="Panel"
       aria-pressed={panelOpen}
@@ -225,7 +198,7 @@ export function App() {
         />
       )}
       <div className={`workspace${showPanel ? ' panel-open' : ''}${showPanel && maximized ? ' maximized' : ''}`}>
-        <main ref={measure} className={showDetails && roomy ? 'with-details' : undefined} inert={showPanel && maximized}>
+        <main inert={showPanel && maximized}>
           <header className="titlebar">
             {sidebarButton}
             {page && <h1>{PAGES[page]}</h1>}
@@ -245,18 +218,6 @@ export function App() {
             <span className="titlebar-gap" />
             {!page && panelButton}
           </header>
-          {showDetails && (
-            <ThreadDetails
-              key={`${thread.id} ${roomy}`}
-              state={state!}
-              thread={thread}
-              group={group}
-              popover={!roomy}
-              onSelect={select}
-              onChanges={showChanges}
-              onHandOff={() => void open(() => window.lemonade.handOff(thread.id))}
-            />
-          )}
           <div className="main-body">
             {error && (
               <p className="error" role="alert">

@@ -523,26 +523,6 @@ i[class^='code-'] { font-style: normal; }
 }
 
 main { position: relative; container-type: inline-size; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-/* On the conversation if there's room next to it, and otherwise a popover in the same corner. */
-.details-card {
-  position: absolute; z-index: 1; top: calc(var(--titlebar) + 8px); right: 12px; width: 280px; max-height: calc(100% - var(--titlebar) - 24px); overflow-y: auto;
-  border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 32px -12px var(--shadow); font-size: 13px;
-}
-main .panel-button { anchor-name: --panel-button; }
-.details-card[popover] { position: fixed; inset: auto; position-anchor: --panel-button; position-area: bottom span-left; margin: 6px 0 0; max-height: 80vh; background: var(--overlay); }
-.details-card section { padding: 8px; }
-.details-card section + section { border-top: 1px solid var(--border); }
-.details-card h2 { padding: 4px 8px 6px; font-size: 11px; font-weight: 500; color: var(--text-3); }
-.details-card :is(p, button) { width: 100%; min-height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 9px; border-radius: 8px; text-align: left; }
-.details-card button:hover { background: var(--hover); }
-.details-card :is(.icon, .provider) { width: 15px; height: 15px; flex: none; }
-.details-card .icon { color: var(--text-2); }
-.details-card .time .icon { width: 13px; height: 13px; color: inherit; }
-.details-card .open-dot { margin: 0 4px; }
-.details-card .meter { height: 5px; margin: 2px 8px 6px; }
-.details-card .meter div { background: var(--accent); }
-/* Moves the conversation only as far as the card would cover it. 784px is its width, and 304px the card's with its margins. */
-.with-details > .main-body { padding-right: clamp(0px, 1392px - 100cqw, 304px); }
 .main-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .empty { margin: auto; color: var(--text-3); }
 .error { margin: 12px; padding: 8px 12px; border: 1px solid var(--error); border-radius: 8px; color: var(--error); user-select: text; }

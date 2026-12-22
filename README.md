@@ -54,10 +54,6 @@ Each thread has its own access level:
 - Their scripts can only change the scene. They can't reach your files, other programs or the internet.
 - Only one thread has Blender at a time, so agents don't undo each other's work.
 
-### Thread details
-
-A card on the conversation shows where the thread works, how full its context is, what it has cost, and the threads it was handed off from or gave tasks to. Hand a thread off from here too.
-
 ### Side panel
 
 Open these as tabs, move one to the lower half to see two at once, or let the panel cover the conversation.
@@ -87,7 +83,7 @@ The link button at the bottom of the sidebar shows what's open in Studio and Ble
 - When Lemonade has a new version, a button above that one downloads it, and then restarts Lemonade to install it.
 - Hide account emails with streamer mode, which is on by default.
 - Zoom with Ctrl and +, - or 0.
-- Hide the sidebar with Ctrl+B, the side panel with Ctrl+Alt+B and the thread details with Ctrl+Shift+B. Ctrl+[ and Ctrl+] go back and forward through the threads you had open.
+- Hide the sidebar with Ctrl+B and the side panel with Ctrl+Alt+B. Ctrl+[ and Ctrl+] go back and forward through the threads you had open.
 - Choose light, dark or system colors, with the default, Citrus, Shade, Glade or Purple theme.
 
 
