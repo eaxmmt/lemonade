@@ -9,6 +9,8 @@ export interface OwnServer {
   tools: { name: string; description: string; inputSchema: object }[]
   /** Rejects with what to tell the agent if it didn't work. Images are PNGs in base64. */
   call: (tool: string, input: Record<string, unknown>) => Promise<{ text: string; images?: string[] }>
+  /** Its calls can take hours. */
+  slow?: boolean
 }
 
 /** Answers what an agent asks of one. */
@@ -27,6 +29,9 @@ async function answerOwn({ tools, call }: OwnServer, method: string, params: any
   }
 }
 
+/** How long to wait for a slow one, in milliseconds. */
+export const SLOW_TIME = 24 * 60 * 60 * 1000
+
 type Program = Exclude<AppTools['servers'][string], OwnServer>
 
 const startProgram = ({ command, args, env }: Program): ChildProcess => spawn(command, args, { windowsHide: true, env: limitedEnv(env) })
@@ -37,6 +42,7 @@ export function openServers(servers: AppTools['servers'], start = startProgram) 
 
   return {
     names: Object.keys(servers),
+    isSlow: (name: string): boolean => 'slow' in servers[name]! && servers[name].slow === true,
     /** `onNotice` hears what the server says by itself, from when this starts it. */
     async ask(name: string, method: string, params: object = {}, onNotice?: (method: string, params: any) => void): Promise<any> {
       const server = servers[name]!
@@ -62,7 +68,7 @@ export function openServers(servers: AppTools['servers'], start = startProgram) 
 export type Servers = ReturnType<typeof openServers>
 
 /** Gives them to Claude, whose SDK passes messages along without a port. */
-export function forClaude({ names, ask, notify }: Servers): Record<string, McpSdkServerConfigWithInstance> {
+export function forClaude({ names, isSlow, ask, notify }: Servers): Record<string, McpSdkServerConfigWithInstance> {
   const connect = (name: string) => async (transport: { onmessage?: (message: any) => void; send: (message: object) => Promise<void> }): Promise<void> => {
     // It rejects once the turn is over.
     const send = (message: object) => transport.send({ jsonrpc: '2.0', ...message }).catch(() => {})
@@ -80,5 +86,8 @@ export function forClaude({ names, ask, notify }: Servers): Record<string, McpSd
     }
   }
   // The SDK only ever connects them. Its own kind would need another package.
-  return Object.fromEntries(names.map((name) => [name, { type: 'sdk', name, instance: { connect: connect(name) } as unknown as McpSdkServerConfigWithInstance['instance'] }]))
+  const instance = (name: string) => ({ connect: connect(name) }) as unknown as McpSdkServerConfigWithInstance['instance']
+  // Otherwise Claude Code gives up on calls that say nothing for a while, or goes on without their answer. The SDK's types leave out the second setting.
+  const patience = { timeout: SLOW_TIME, disableAutoBackground: true }
+  return Object.fromEntries(names.map((name) => [name, { type: 'sdk', name, instance: instance(name), ...(isSlow(name) && patience) }]))
 }

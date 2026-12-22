@@ -46,6 +46,12 @@ test("Lemonade's own tools answer with text, images and errors", async (t) => {
   assert.equal((await ask('resources/list'))[0].error.code, -32601)
 })
 
+test('only slow tools keep Claude waiting', () => {
+  const configs = forClaude(openServers({ fast: own, slow: { ...own, slow: true } }))
+  const patience = (name: string) => { const { timeout, disableAutoBackground } = configs[name] as { timeout?: number; disableAutoBackground?: boolean }; return [timeout, disableAutoBackground] }
+  assert.deepEqual([patience('fast'), patience('slow')], [[undefined, undefined], [86_400_000, true]])
+})
+
 test("Claude reaches a program's tools, which don't get the user's keys", async (t) => {
   process.env['LEMONADE_TEST_API_KEY'] = 'secret'
   t.after(() => delete process.env['LEMONADE_TEST_API_KEY'])
