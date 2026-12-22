@@ -123,6 +123,17 @@ export interface AgentStatus {
   plan: string | null
 }
 
+/** A version of Lemonade that's newer than this one. */
+export interface AppUpdate {
+  version: string
+  /** Found and waiting for the user, being downloaded, or ready for a restart. */
+  stage: 'found' | 'downloading' | 'ready'
+  /** How much is downloaded. */
+  percent: number
+  /** Why it couldn't be downloaded or installed last time. */
+  error: string | null
+}
+
 /** A version of an agent that's newer than the installed one. */
 export interface AgentUpdate {
   agent: Agent
@@ -273,6 +284,7 @@ export interface State {
   /** ID of the working thread that has Blender. */
   usingBlender: string | null
   updates: AgentUpdate[]
+  appUpdate: AppUpdate | null
 }
 
 /** Instructions for one kind of work, which agents read when it fits. */
@@ -352,6 +364,8 @@ export interface Api {
   getAgents(): Promise<AgentStatus[]>
   /** Installs the updates in the state, except for agents that are working. Resolves once done, even if some failed. */
   updateAgents(): Promise<void>
+  /** Downloads the new version of Lemonade, or restarts into it once that's done. */
+  updateApp(): Promise<void>
   getAgentDetails(agent: Agent): Promise<AgentDetails>
   /** Resolves once signed in or cancelled. */
   signInAgent(agent: BrowserAgent): Promise<void>

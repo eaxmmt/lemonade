@@ -34,6 +34,7 @@ const api: Api = {
   getClaude: () => ipcRenderer.invoke('getClaude'),
   getAgents: () => ipcRenderer.invoke('getAgents'),
   updateAgents: () => ipcRenderer.invoke('updateAgents'),
+  updateApp: () => ipcRenderer.invoke('updateApp'),
   getAgentDetails: (agent) => ipcRenderer.invoke('getAgentDetails', agent),
   signInAgent: (agent) => ipcRenderer.invoke('signInAgent', agent),
   openAgentSignInPage: (agent) => ipcRenderer.invoke('openAgentSignInPage', agent),

@@ -1,5 +1,6 @@
 import { createVault } from './vault.ts'
 import { app, BrowserWindow, type BrowserWindowConstructorOptions, desktopCapturer, screen, dialog, ipcMain, Menu, nativeImage, Notification, session, shell, Tray } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isBigNews, type Api, type BrowserAgent, type State, type TurnEvent, type UsageReport } from '../shared.ts'
@@ -10,6 +11,7 @@ import robloxBuilding from '../../resources/skills/roblox-building.md?raw'
 import robloxScripts from '../../resources/skills/roblox-scripts.md?raw'
 import { createAccounts } from './accounts.ts'
 import { AGENT_NAMES } from './agents.ts'
+import { createAppUpdater } from './appUpdate.ts'
 import { createBlenderSetup } from './blender.ts'
 import { linkBlender } from './blenderLink.ts'
 import { runTurn, type Turn } from './claude.ts'
@@ -216,8 +218,10 @@ function start(): void {
     return { claude: runTurn, codex: runCodexTurn, antigravity: runAntigravityTurn }[turn.cli]({ ...turn, skills: skills.describeSkills() })
   }
   const turns = createTurns(db, run, onTurn, () => places.getOpen().places, blender.getBlender, async (agent) => (await getAgentDetails(agent)).models)
-  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.getBlender() !== null, updates: updater.getUpdates() })
+  const getState = (): State => ({ ...turns.getState(), open: places.getOpen(), blenderOpen: blender.getBlender() !== null, updates: updater.getUpdates(), appUpdate: appUpdater.getUpdate() })
   const countWorking = () => Object.keys(turns.getState().working).length
+  const appUpdater = createAppUpdater(autoUpdater, () => countWorking() > 0 || updater.getUpdates().some(({ updating }) => updating), onApps)
+  app.on('will-quit', appUpdater.stop)
   function checkIdle(): void {
     if (countWorking() > 0) throw new Error('Stop the working threads before signing out.')
   }
@@ -261,6 +265,7 @@ function start(): void {
     getClaude: setup.getClaude,
     getAgents: accounts.getAgents,
     updateAgents: updater.updateAgents,
+    updateApp: appUpdater.updateApp,
     getAgentDetails,
     signInAgent: accounts.signInAgent,
     openAgentSignInPage: accounts.openAgentSignInPage,
@@ -293,6 +298,8 @@ function start(): void {
   createWindow()
   createTray()
   updater.start()
+  // Only an installed copy can be updated.
+  if (app.isPackaged) appUpdater.start()
   keepWorking(countWorking, turns.stopAll)
 }
 

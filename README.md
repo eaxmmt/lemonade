@@ -81,6 +81,7 @@ Open these as tabs, move one to the lower half to see two at once, or let the pa
 ### Settings
 
 - Install, sign in to and sign out of Claude Code, Codex and Antigravity. When one has a new version, a button at the bottom of the sidebar installs it with the agent's own updater.
+- When Lemonade has a new version, a button above that one downloads it, and then restarts Lemonade to install it.
 - Hide account emails with streamer mode, which is on by default.
 - Zoom with Ctrl and +, - or 0.
 - Hide the sidebar with Ctrl+B, the side panel with Ctrl+Alt+B and the thread details with Ctrl+Shift+B. Ctrl+[ and Ctrl+] go back and forward through the threads you had open.
@@ -107,6 +108,12 @@ bun run dist
 ```
 
 This puts `Lemonade-Setup-<version>.exe` in `dist`. It installs for your Windows user only, without admin rights. It isn't signed, so Windows may warn about it when it's downloaded: choose **More info → Run anyway**.
+
+To release a new version:
+
+1. Raise `version` in `package.json`, commit it, and run `bun run dist`.
+2. Make a GitHub release with that version as its tag, such as `v0.2.0`.
+3. Attach `Lemonade-Setup-<version>.exe`, its `.blockmap` and `latest.yml` from `dist`. Installed copies look for the last one.
 
 Uninstalling Lemonade keeps your threads, settings and skills.
 

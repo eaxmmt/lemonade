@@ -9,7 +9,11 @@ files:
   - '!node_modules/**'
 electronLanguages: en-US
 npmRebuild: false
-publish: null
+# Where installed copies look for new versions. Building never uploads anything.
+publish:
+  provider: github
+  owner: eaxmmt
+  repo: lemonade
 # Otherwise other programs could use Lemonade.exe to run any script.
 electronFuses:
   runAsNode: false

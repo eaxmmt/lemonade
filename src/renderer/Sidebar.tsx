@@ -7,6 +7,7 @@ import { PROVIDERS } from './models.ts'
 import { NewGroup } from './NewGroup.tsx'
 import { startThreadDrag } from './threadDrag.ts'
 import { ResizeHandle } from './ResizeHandle.tsx'
+import { AppUpdateButton } from './AppUpdateButton.tsx'
 import { UpdateButton } from './UpdateButton.tsx'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
@@ -182,6 +183,7 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
           )}
         </div>
       </div>
+      <AppUpdateButton state={state} run={run} />
       <footer className="sidebar-footer">
         <button className="icon-button" title="Settings" aria-label="Settings" aria-pressed={page === 'settings'} onClick={() => onPage('settings')}>
           <Icon name="gear" />
