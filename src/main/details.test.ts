@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
-import { readAntigravityDetails, readClaudeDetails, readCodexDetails } from './details.ts'
+import { readAntigravityDetails, readClaudeDetails, readCodexDetails, shareAntigravityLogin } from './details.ts'
 
 const resets = '2026-12-21T05:10:00+00:00'
 
@@ -70,4 +73,22 @@ test('reads what is left of an Antigravity plan', () => {
   ])
   assert.deepEqual(models.map(({ name, older }) => [name, older]), [['Gemini 4 Neon', false], ['Gemini 3.8 Flash', true], ['Claude Opus 5.5', false]])
   assert.equal(models[0]!.id, 'gemini-4-neon')
+})
+
+test("Antigravity's own home follows whether the user is signed in", () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'lemonade-test-'))
+  const user = path.join(root, 'user')
+  const own = path.join(root, 'own')
+  const marker = (home: string) => path.join(home, '.gemini', 'antigravity-unified-session')
+  try {
+    mkdirSync(path.dirname(marker(user)), { recursive: true })
+    writeFileSync(marker(user), '')
+    shareAntigravityLogin(own, user)
+    assert.ok(existsSync(marker(own)))
+    rmSync(marker(user))
+    shareAntigravityLogin(own, user)
+    assert.ok(!existsSync(marker(own)))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

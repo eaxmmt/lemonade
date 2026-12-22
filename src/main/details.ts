@@ -1,5 +1,5 @@
 import type { ModelInfo, SDKControlGetUsageResponse } from '@anthropic-ai/claude-agent-sdk'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Agent, AgentDetails, AgentModel, Limit } from '../shared.ts'
@@ -134,10 +134,21 @@ export function readClaudeDetails(
   }
 }
 
+/**
+ * The login is in Windows' credentials, but Antigravity only looks there if this empty file is in its home.
+ * Without it, it says it's signed out.
+ */
+export function shareAntigravityLogin(home: string, userHome = homedir()): void {
+  const marker = (folder: string) => path.join(folder, '.gemini', 'antigravity-unified-session')
+  mkdirSync(path.dirname(marker(home)), { recursive: true })
+  if (existsSync(marker(userHome))) writeFileSync(marker(home), '')
+  else rmSync(marker(home), { force: true })
+}
+
 async function askAntigravity(): Promise<AgentDetails> {
-  // In a home of its own, because it would start the MCP servers set up in the user's. The login isn't kept in there.
+  // In a home of its own, because it would start the MCP servers set up in the user's.
   const home = path.join(tmpdir(), 'lemonade-antigravity')
-  mkdirSync(home, { recursive: true })
+  shareAntigravityLogin(home)
   const env = { ...process.env, USERPROFILE: home, HOME: home, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' }
   async function ask(...args: string[]): Promise<string> {
     const agy = startAgent('antigravity', args, { cwd: home, env })
