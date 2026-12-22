@@ -38,7 +38,7 @@ Each thread has its own access level:
 | Level | What the agent can do |
 |---|---|
 | **Asks first** | Asks before editing or running commands, unless you've already allowed it. You can always allow an action for that thread. |
-| **Auto** | A model checks each action and lets safe ones through. You may be asked about the rest. |
+| **Auto** | Edits files in the group's folder without asking. A model checks other actions and lets safe ones through, and you may be asked about the rest. |
 | **Full access** | Edits and runs anything on your PC without asking. |
 
 ### Roblox Studio
