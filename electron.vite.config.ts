@@ -2,7 +2,14 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 
 export default defineConfig({
-  main: { build: { rollupOptions: { input: 'src/main/index.ts' } } },
+  main: {
+    build: {
+      rollupOptions: { input: 'src/main/index.ts' },
+      // Everything ends up in out/, so the installer doesn't need node_modules.
+      externalizeDeps: false,
+      license: { fileName: 'licenses.md' },
+    },
+  },
   preload: {
     build: {
       rollupOptions: {
@@ -15,7 +22,7 @@ export default defineConfig({
   renderer: {
     // Less script for the window to keep in memory.
     // Images stay files, because the page's policy blocks ones that are part of the script.
-    build: { minify: true, assetsInlineLimit: 0 },
+    build: { minify: true, assetsInlineLimit: 0, license: { fileName: 'licenses.md' } },
     // The one that colors code loads each language when it's needed, which needs modules.
     worker: { format: 'es' },
     // Otherwise the dev server only finds out what the worker needs once it runs, and replaces it while it loads.
