@@ -19,11 +19,12 @@ interface Props {
   /** Opens or closes a page. */
   onPage: (page: Page) => void
   onNewThread: (getGroupId: () => string | Promise<string>) => Promise<boolean>
+  onHide: () => void
   run: Run
 }
 
 /** Threads that need an answer, the active threads of each group and then of each folder, then every group's working and settled ones. */
-export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, run }: Props) {
+export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread, onHide, run }: Props) {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [settledShown, setSettledShown] = useState(10)
@@ -54,6 +55,8 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
     { name: 'Groups', groups: shownGroups.filter((group) => !group.picked) },
     { name: 'Folders', groups: shownGroups.filter((group) => group.picked) },
   ]
+  /** Where a new thread goes without picking a group: next to the shown thread, or else the newest one. */
+  const nextGroupId = (state.threads.find((thread) => thread.id === selectedId) ?? state.threads[0])?.groupId ?? state.groups[0]?.id
   const nothingFound = query !== '' && found.length === 0 && shownGroups.length === 0
 
   async function newThread(getGroupId: () => string | Promise<string>): Promise<boolean> {
@@ -94,6 +97,9 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
     <nav className="sidebar" aria-label="Threads">
       <ResizeHandle side="sidebar" />
       <header className="titlebar">
+        <button className="icon-button" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar" onClick={onHide}>
+          <Icon name="sidebar" />
+        </button>
         <Lemon />
         <span className="brand">Lemonade</span>
       </header>
@@ -110,6 +116,14 @@ export function Sidebar({ state, selectedId, page, onSelect, onPage, onNewThread
         </label>
         <button className="icon-button" title="New group or folder" aria-label="New group or folder" onClick={() => setAdding(true)}>
           <Icon name="newGroup" />
+        </button>
+        <button
+          className="icon-button"
+          title={nextGroupId ? `New thread in ${groups.get(nextGroupId)?.name}` : 'New thread'}
+          aria-label="New thread"
+          onClick={() => (nextGroupId ? void newThread(() => nextGroupId) : setAdding(true))}
+        >
+          <Icon name="compose" />
         </button>
       </div>
       {adding && <NewGroup run={run} onNewThread={newThread} onClose={() => setAdding(false)} />}
@@ -251,11 +265,10 @@ function Section({ name, count, startsClosed = false, searching = false, childre
   const [open, setOpen] = useState(!startsClosed)
   const expanded = open || searching
   return (
-    <section aria-label={name} data-settled={name === 'Settled' || undefined}>
+    <section aria-label={name} data-settled={name === 'Settled' || undefined} data-needs-you={name === 'Needs you' || undefined}>
       <button className="section-toggle" aria-expanded={expanded} onClick={() => setOpen(!open)}>
-        <Icon name="chevron" />
-        <Icon name={name === 'Working' ? 'working' : name === 'Settled' ? 'check' : 'attention'} />
         {name} <span>{count}</span>
+        <Icon name="chevron" />
       </button>
       {expanded && children}
     </section>
@@ -278,10 +291,10 @@ interface RowProps {
 /** One line for a settled thread, and a card for the others. */
 function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selected, onSelect, onPointerDown, run }: RowProps) {
   const settled = thread.settledAt !== null
-  const title = <span className="thread-title truncate">{thread.editCount ? <span className="edit-count" title="Recorded edits in Changes">{thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}</span> : null}{thread.title}</span>
+  const title = <span className="thread-title truncate">{thread.title}</span>
   const folder = group?.folder.split(/[\\/]/).filter(Boolean).at(-1)
   const badge = <GroupBadge name={group?.name ?? ''} />
-  const time = <span className="time">{age(thread.settledAt ?? workingSince ?? thread.activeAt)}</span>
+  const time = <span className="time">{age(thread.settledAt ?? thread.activeAt)}</span>
 
   return (
     <div
@@ -306,12 +319,26 @@ function ThreadRow({ thread, group, workingSince, usingStudio, needsYou, selecte
             <span className="card-heading">
               {badge}
               <span className="truncate">{group?.name}</span>
-              {needsYou ? <span className="time needs-you">Approval</span> : time}
+              {needsYou ? (
+                <span className="time needs-you">Approval</span>
+              ) : workingSince !== undefined ? (
+                <span className="time working">
+                  <Icon name="working" />
+                  Working {age(workingSince)}
+                </span>
+              ) : (
+                time
+              )}
             </span>
             {title}
             <span className="card-group" title={group?.folder}>
               {usingStudio ? <StudioMark label="Using Roblox Studio" /> : <Icon name="folder" />}
               <span className="truncate">{folder ?? group?.name}</span>
+              {thread.editCount > 0 && (
+                <span className="edit-count" title="Recorded edits in Changes">
+                  {thread.editCount} {thread.editCount === 1 ? 'edit' : 'edits'}
+                </span>
+              )}
               <span className="card-provider" role="img" aria-label={PROVIDERS[thread.cli]} title={PROVIDERS[thread.cli]}>
                 <ProviderIcon provider={thread.cli} />
               </span>

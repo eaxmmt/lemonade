@@ -1,8 +1,8 @@
 import { BrowserWindow } from 'electron'
 import { zoomFor } from './zoomKeys.ts'
 
-/** The height of the page's title bar, without its border. */
-export const TITLEBAR = 43
+/** The height of the page's title bar. */
+export const TITLEBAR = 44
 
 /** Lets Ctrl with +, - or 0 zoom a window's page. Every window shows the same page, and Electron zooms and remembers them together. */
 export function addZoom(win: BrowserWindow): void {

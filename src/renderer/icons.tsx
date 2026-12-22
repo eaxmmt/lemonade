@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Agent } from '../shared.ts'
 import lemon from '../../resources/icon.png'
 import antigravity from './antigravity.svg'
@@ -36,6 +37,8 @@ const PATHS = {
   refresh: 'M13 8a5 5 0 11-1.5-3.5L13 6M13 3v3h-3',
   chart: 'M2.5 13.5v-3M6.25 13.5v-11M10 13.5v-6.5M13.75 13.5v-4',
   panel: 'M2.5 3.5h11v9h-11zM10 3.5v9',
+  sidebar: 'M2.5 3.5h11v9h-11zM6 3.5v9',
+  compose: 'M8 3H3v10h10V8M12 2.5l1.5 1.5-6 6-2 .5.5-2z',
   split: 'M2.5 3.5h11v9h-11zM2.5 8h11',
   gear: 'M8 10a2 2 0 100-4 2 2 0 000 4zM6.84 3.45L6.97 1.99L9.03 1.99L9.16 3.45L10.4 3.96L11.52 3.02L12.98 4.48L12.04 5.6L12.55 6.84L14.01 6.97L14.01 9.03L12.55 9.16L12.04 10.4L12.98 11.52L11.52 12.98L10.4 12.04L9.16 12.55L9.03 14.01L6.97 14.01L6.84 12.55L5.6 12.04L4.48 12.98L3.02 11.52L3.96 10.4L3.45 9.16L1.99 9.03L1.99 6.97L3.45 6.84L3.96 5.6L3.02 4.48L4.48 3.02L5.6 3.96z',
 }
@@ -72,10 +75,13 @@ export function OpenDot({ label = 'Open in Studio' }) {
   return <span className="open-dot" role="img" aria-label={label} title={label} />
 }
 
-/** A group's first letters. */
+/** Always the same for a name, and spread out, so groups can be told apart by color. */
+const hueOf = (name: string) => [...name].reduce((hue, letter) => (hue * 31 + letter.codePointAt(0)!) % 360, 0)
+
+/** A group's first letters, in its own color. */
 export function GroupBadge({ name }: { name: string }) {
   return (
-    <span className="project-badge" title={name} aria-hidden="true">
+    <span className="project-badge" style={{ '--hue': hueOf(name) } as CSSProperties} title={name} aria-hidden="true">
       {name.slice(0, 2)}
     </span>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import { isBigNews, type ClaudeAccount, type ClaudeStatus, type State } from '../shared.ts'
 import { loadAgents } from './agentData.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
@@ -11,6 +11,7 @@ import { Sidebar } from './Sidebar.tsx'
 import { Skills } from './Skills.tsx'
 
 export const SELECTED_KEY = 'selectedThread'
+const SIDEBAR_KEY = 'sidebar'
 const PANEL_KEY = 'panel'
 const LOOK_EVERY = 60 * 60_000
 
@@ -23,6 +24,7 @@ export function App() {
   const [claude, setClaude] = useState<ClaudeAccount>()
   /** What's shown in place of the thread. */
   const [page, setPage] = useState<Page | null>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'closed')
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
   const [error, setError] = useState<string>()
 
@@ -98,6 +100,22 @@ export function App() {
     if (next === 'settings' && page !== next) void run(checkClaude)
   }
 
+  function toggleSidebar(): void {
+    localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'closed' : 'open')
+    setSidebarOpen(!sidebarOpen)
+  }
+
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || event.code !== 'KeyB') return
+    event.preventDefault()
+    toggleSidebar()
+  })
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onShortcut(event)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
+
   function togglePanel(): void {
     localStorage.setItem(PANEL_KEY, panelOpen ? 'closed' : 'open')
     setPanelOpen(!panelOpen)
@@ -111,7 +129,7 @@ export function App() {
 
   return (
     <div className={`app${showPanel ? ' panel-open' : ''}`}>
-      {state && (
+      {state && sidebarOpen && (
         <Sidebar
           state={state}
           selectedId={shownId}
@@ -119,11 +137,17 @@ export function App() {
           onSelect={select}
           onPage={togglePage}
           onNewThread={startThread}
+          onHide={toggleSidebar}
           run={run}
         />
       )}
       <main>
         <header className="titlebar">
+          {!sidebarOpen && (
+            <button className="icon-button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" onClick={toggleSidebar}>
+              <Icon name="sidebar" />
+            </button>
+          )}
           {page && <h1>{PAGES[page]}</h1>}
           {thread && group && (
             <>
@@ -138,6 +162,7 @@ export function App() {
               {state?.usingStudio.includes(thread.id) && <StudioMark label="Using Roblox Studio" />}
             </>
           )}
+          <span className="titlebar-gap" />
           {thread && thread.sessionId !== null && (
             <button
               className="icon-button"

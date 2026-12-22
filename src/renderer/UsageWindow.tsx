@@ -39,6 +39,7 @@ export function UsageWindow() {
     <div className="usage-window">
       <header className="titlebar">
         <h1>Usage</h1>
+        <span className="titlebar-gap" />
         <button className="text-button" disabled={data.checking} onClick={() => refreshAgents()}>
           <Icon name="refresh" /> {data.checking ? 'Refreshing…' : 'Refresh'}
         </button>
