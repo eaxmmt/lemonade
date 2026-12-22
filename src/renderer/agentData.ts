@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { Agent, AgentDetails, AgentStatus, UsageReport } from '../shared.ts'
 import { describeError } from './errors.ts'
 import { saveModels } from './models.ts'
+import { loadSaved, saveAgents, saveReport } from './savedData.ts'
 import { lastDays } from './usageData.ts'
 
 const REFRESH = 5 * 60_000
@@ -25,8 +26,8 @@ export interface AgentData {
   checking: boolean
 }
 
-/** Kept while nothing shows it, so coming back doesn't start empty. */
-let data: AgentData = { details: {}, days: lastDays(), checking: false }
+/** Starts with what was found last, even by a window that has closed, so only the first time starts empty. */
+let data: AgentData = { details: {}, days: lastDays(), checking: false, ...loadSaved() }
 const listeners = new Set<() => void>()
 let pending: Promise<void> | undefined
 
@@ -52,6 +53,7 @@ export async function loadAgents(): Promise<void> {
         if (state.details) saveModels(agent, state.details.models)
       }),
     )
+    saveAgents(data)
   } catch (cause) {
     change({ statusError: describeError(cause) })
   }
@@ -61,6 +63,7 @@ async function loadReport(): Promise<void> {
   const days = lastDays()
   try {
     change({ report: await window.lemonade.getUsage(days.map((day) => day.getTime())), days, reportError: undefined })
+    saveReport(data)
   } catch (cause) {
     change({ reportError: describeError(cause) })
   }
