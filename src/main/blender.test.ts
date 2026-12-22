@@ -27,18 +27,19 @@ test('only an open Blender gives tools, and only looking skips asking', async (t
   const { reading, servers } = blenderTools(() => blender, folder)!
   assert.deepEqual(reading, ['mcp__lemonade_blender__get_scene_info', 'mcp__lemonade_blender__look'])
   const { call } = servers['lemonade_blender'] as OwnServer
-  assert.deepEqual(await call('run_script', { code: 'x' }), { text: 'Done.' })
+  const { signal } = new AbortController()
+  assert.deepEqual(await call('run_script', { code: 'x' }, signal), { text: 'Done.' })
   assert.deepEqual(asked, [['run_script', { code: 'x' }]])
-  await assert.rejects(call('quit', {}), /no tool/)
+  await assert.rejects(call('quit', {}, signal), /no tool/)
   blender = null
-  await assert.rejects(call('look', {}), /isn't open/)
+  await assert.rejects(call('look', {}, signal), /isn't open/)
 })
 
 test("models are only exported into the thread's folder", async (t) => {
   const folder = tempFolder(t)
   const files: unknown[] = []
   const { servers } = blenderTools(() => async (_command, params) => (files.push(params), { text: '' }), folder)!
-  const save = (file: unknown) => (servers['lemonade_blender'] as OwnServer).call('export_model', { file, objects: ['Tree'] })
+  const save = (file: unknown) => (servers['lemonade_blender'] as OwnServer).call('export_model', { file, objects: ['Tree'] }, new AbortController().signal)
   await save('models/tree.glb')
   await save(path.join(folder, 'tree.FBX'))
   assert.deepEqual(files, [{ file: path.join(folder, 'models', 'tree.glb'), objects: ['Tree'] }, { file: path.join(folder, 'tree.FBX'), objects: ['Tree'] }])

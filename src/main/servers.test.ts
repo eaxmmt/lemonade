@@ -18,6 +18,14 @@ const PROGRAM = `require('node:readline').createInterface(process.stdin).on('lin
   console.log(JSON.stringify({ id, result: { params, key: process.env.LEMONADE_TEST_API_KEY ?? null, added: process.env.ADDED } }))
 })`
 
+/** Answers a call only after it's cancelled, with what it was told. */
+const PATIENT = `let call
+require('node:readline').createInterface(process.stdin).on('line', (line) => {
+  const { id, method, params } = JSON.parse(line)
+  if (method === 'notifications/cancelled') console.log(JSON.stringify({ id: call, result: { same: params.requestId === call } }))
+  else if (id !== undefined) call = id
+})`
+
 /** Connects as Claude's SDK would. `ask` gives everything the server says until its answer. */
 async function connect(t: TestContext, server: Parameters<typeof openServers>[0][string]) {
   const servers = openServers({ it: server })
@@ -62,4 +70,35 @@ test("Claude reaches a program's tools, which don't get the user's keys", async 
     { jsonrpc: '2.0', method: 'notifications/tools/list_changed', params: undefined },
     { jsonrpc: '2.0', id: 7, result },
   ])
+})
+
+test('Claude can cancel one call, which then gets no answer', async (t) => {
+  const signals: AbortSignal[] = []
+  const call: OwnServer['call'] = (_tool, _input, signal) =>
+    new Promise((_resolve, reject) => {
+      signals.push(signal)
+      signal.addEventListener('abort', () => reject(new Error('Cancelled.')))
+    })
+  const servers = openServers({ it: { ...own, call } })
+  t.after(servers.close)
+  const said: object[] = []
+  const transport = { onmessage: (_message: object) => {}, send: async (message: object) => void said.push(message) }
+  await forClaude(servers)['it']!.instance.connect(transport as never)
+  for (const id of [1, 2]) transport.onmessage({ id, method: 'tools/call', params: { name: 'look' } })
+  // One that's already over, or never was, changes nothing.
+  transport.onmessage({ method: 'notifications/cancelled', params: { requestId: 9 } })
+  transport.onmessage({ method: 'notifications/cancelled', params: { requestId: 1 } })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(signals.map(({ aborted }) => aborted), [true, false])
+  assert.deepEqual(said, [])
+})
+
+test('a program hears which call was cancelled, and can still answer it', async (t) => {
+  const servers = openServers({ it: { command: process.execPath, args: ['-e', PATIENT], env: { ELECTRON_RUN_AS_NODE: '1' } } })
+  t.after(servers.close)
+  const controller = new AbortController()
+  const answer = servers.ask('it', 'tools/call', { name: 'x' }, controller.signal)
+  controller.abort()
+  assert.deepEqual(await answer, { same: true })
+  await assert.rejects(servers.ask('it', 'tools/call', {}, controller.signal), /cancelled/)
 })

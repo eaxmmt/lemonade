@@ -81,12 +81,20 @@ export function openRpc(child: ChildProcess, { name, onNotice, onRequest }: Opti
   })
 
   return {
-    request(method: string, params: object = {}): Promise<any> {
+    /**
+     * The signal tells an MCP server to cancel it. This still waits for an answer then, because the server may finish
+     * anyway. If none comes, it rejects once the process ends.
+     */
+    request(method: string, params: object = {}, signal?: AbortSignal): Promise<any> {
       if (ended) return Promise.reject(ended)
+      if (signal?.aborted) return Promise.reject(new Error('This was cancelled.'))
+      const id = ++lastId
+      const cancel = () => void (ended || send({ method: 'notifications/cancelled', params: { requestId: id } }))
+      signal?.addEventListener('abort', cancel, { once: true })
       return new Promise((resolve, reject) => {
-        waiting.set(++lastId, { resolve, reject })
-        send({ id: lastId, method, params })
-      })
+        waiting.set(id, { resolve, reject })
+        send({ id, method, params })
+      }).finally(() => signal?.removeEventListener('abort', cancel))
     },
     /** Says something that has no answer. */
     notify: (method: string, params?: object): void => void (ended || send({ method, params })),

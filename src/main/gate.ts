@@ -22,16 +22,16 @@ export async function openGate({ servers, check, onResult }: Options, start?: Pa
   const token = randomBytes(32).toString('hex')
   const { names, ask, notify, close } = openServers(servers, start)
 
-  async function answer(name: string, method: string, params: any): Promise<unknown> {
+  async function answer(name: string, method: string, params: any, signal: AbortSignal): Promise<unknown> {
     if (method === 'ping') return {}
-    if (method === 'initialize' || method === 'tools/list') return ask(name, method, params)
+    if (method === 'initialize' || method === 'tools/list') return ask(name, method, params, signal)
     if (method !== 'tools/call') throw new Error("Lemonade doesn't pass this on.")
     const input = params.arguments ?? {}
     // The agent adds this for itself.
     const { toolSummary: _, ...passed } = input
     const refused = check(name, params.name, passed)
     if (refused !== null) return { isError: true, content: [{ type: 'text', text: refused }] }
-    const result = await ask(name, method, { name: params.name, arguments: passed })
+    const result = await ask(name, method, { name: params.name, arguments: passed }, signal)
     onResult(name, params.name, passed, result)
     return result
   }
@@ -53,7 +53,7 @@ export async function openGate({ servers, check, onResult }: Options, start?: Pa
       return void response.writeHead(202).end()
     }
     try {
-      reply(200, { id, result: await answer(name, method, params) })
+      reply(200, { id, result: await answer(name, method, params, new AbortController().signal) })
     } catch (error) {
       reply(200, { id, error: { code: -32601, message: error instanceof Error ? error.message : String(error) } })
     }

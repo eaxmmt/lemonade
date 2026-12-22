@@ -7,7 +7,8 @@ import type { OwnServer } from './servers.ts'
 test('a task is checked before it is given out', async () => {
   const tasks: Task[] = []
   const { servers } = delegateTools(async (task) => (tasks.push(task), 'Done'))!
-  const { call } = servers[DELEGATE_SERVER] as OwnServer
+  const { signal } = new AbortController()
+  const call = (tool: string, input: Record<string, unknown>) => (servers[DELEGATE_SERVER] as OwnServer).call(tool, input, signal)
   assert.deepEqual(await call('delegate', { agent: 'codex', task: 'Review it', model: ' ' }), { text: 'Done' })
   await assert.rejects(call('delegate', { agent: 'toString', task: 'x' }), /has to be one of/)
   await assert.rejects(call('delegate', { agent: 'codex', task: ' ' }), /required/)
