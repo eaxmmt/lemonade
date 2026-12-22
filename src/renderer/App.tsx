@@ -47,13 +47,18 @@ export function App() {
   const run = useCallback(async (change?: () => Promise<unknown>): Promise<boolean> => {
     try {
       await change?.()
-      setState(await window.lemonade.getState())
-      setError(undefined)
-      return true
     } catch (cause) {
       setError(describeError(cause))
       return false
     }
+    try {
+      setState(await window.lemonade.getState())
+      setError(undefined)
+    } catch (cause) {
+      // The change itself worked, so it mustn't look like it can be tried again.
+      setError(describeError(cause))
+    }
+    return true
   }, [])
 
   /** Loads what changed by itself. It leaves an error that's shown alone, because it's about something else. */

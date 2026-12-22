@@ -301,8 +301,24 @@ test("a message that can't be saved whole isn't saved at all, so it can be sent 
   assert.throws(() => turns.sendMessage(id, 'Hello', { ...settings, cli: 'codex' }), /disk is full/)
   assert.deepEqual([saved(id), db.getState().threads[0]!.cli, turns.getConversation(id).draft, started.length], [[], 'claude', null, 0])
   db.renameThread = renameThread
+  const { getPermissions } = db
+  db.getPermissions = () => { throw new Error('locked') }
+  assert.throws(() => turns.sendMessage(id, 'Hello', settings), /locked/)
+  assert.deepEqual(saved(id), [])
+  db.getPermissions = getPermissions
   turns.sendMessage(id, 'Hello', settings)
   assert.deepEqual([saved(id), started.length], [[['user', 'Hello']], 1])
+})
+
+test("a turn starts and ends even if the window can't be told", async (t) => {
+  t.mock.method(console, 'error', () => {})
+  events.push = () => { throw new Error('locked') }
+  const id = newThread()
+  turns.sendMessage(id, 'Hello', settings)
+  started[0]!.turn.onText('Hi')
+  started[0]!.finish()
+  await settle()
+  assert.deepEqual([saved(id), turns.getConversation(id).draft, turns.getState().working], [[['user', 'Hello'], ['assistant', 'Hi']], null, {}])
 })
 
 test('a long first message is cut after a whole word', () => {

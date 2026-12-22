@@ -25,11 +25,20 @@ export function titleFrom(message: string): string {
 export function createTurns(
   db: Db,
   runTurn: (turn: Turn) => Promise<void>,
-  notify: (event: TurnEvent) => void,
+  tell: (event: TurnEvent) => void,
   getPlaces: () => Place[],
   getBlender: Turn['getBlender'],
   getModels: (agent: Cli) => Promise<AgentModel[]>,
 ) {
+  /** A window that can't be told is no reason to lose a turn, or to never end one. */
+  function notify(event: TurnEvent): void {
+    try {
+      tell(event)
+    } catch (error) {
+      console.error("The window couldn't be told:", error)
+    }
+  }
+
   /** The unfinished text of each working thread. */
   const drafts = new Map<string, string>()
   /** Runs for a moment after a thread's draft was sent. What's written meanwhile goes together, once it ends. */
@@ -293,13 +302,13 @@ export function createTurns(
     const history = sessionId === null ? getHistory(threadId) : null
 
     // Saving only some of it would look like it failed, and trying again would repeat the message.
-    db.together(() => {
+    const permissions = db.together(() => {
       if (switching) db.setCli(threadId, cli)
       db.addMessage(threadId, 'user', message, images, cli)
       if (thread.title === NEW_THREAD) db.renameThread(threadId, titleFrom(message))
       if (thread.settledAt !== null) db.setSettled(threadId, false)
+      return db.getPermissions(threadId)
     })
-    const permissions = db.getPermissions(threadId)
     errors.delete(threadId)
     started.set(threadId, Date.now())
     setDraft(threadId, '')
@@ -317,8 +326,7 @@ export function createTurns(
       effort,
     })
     running.add(turn)
-    // It only rejects if the window couldn't be told, and by then it's over.
-    void turn.catch(() => {}).finally(() => running.delete(turn))
+    void turn.finally(() => running.delete(turn))
     return turn
   }
 
