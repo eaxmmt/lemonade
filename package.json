@@ -2,6 +2,8 @@
   "name": "lemonade",
   "productName": "Lemonade",
   "version": "0.1.0",
+  "description": "Run coding agents side by side, for all kinds of game development",
+  "author": "Lemonade",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.5.0",
@@ -9,6 +11,7 @@
   "scripts": {
     "dev": "install-electron && electron-vite dev",
     "build": "electron-vite build",
+    "dist": "bun run build && electron-builder",
     "start": "install-electron && electron-vite preview",
     "typecheck": "tsc",
     "test": "bun test src",
@@ -28,6 +31,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"

@@ -1,0 +1,27 @@
+# The app's id is also in src/main/index.ts, where Windows files notifications under it.
+appId: com.lemonade.app
+directories:
+  buildResources: resources
+# Everything the app uses is bundled into out/.
+files:
+  - out/**
+  - package.json
+  - '!node_modules/**'
+electronLanguages: en-US
+npmRebuild: false
+publish: null
+# Otherwise other programs could use Lemonade.exe to run any script.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: resources/icon.ico
+# Installs for this user only, so it needs no admin rights. Uninstalling keeps threads and settings.
+nsis:
+  artifactName: Lemonade-Setup-${version}.exe
+  deleteAppDataOnUninstall: false

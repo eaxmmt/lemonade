@@ -97,6 +97,19 @@ Open a place in Studio and it should show up in Lemonade. If it doesn't, turn on
 2. In Lemonade, open **Settings** and set up Blender under **Tools**.
 3. Open Blender, or restart it if it was open. It appears in the side panel once it's connected.
 
+## Build the installer
+
+Lemonade is for Windows. With [Bun](https://bun.sh) installed:
+
+```
+bun install
+bun run dist
+```
+
+This puts `Lemonade-Setup-<version>.exe` in `dist`. It installs for your Windows user only, without admin rights. It isn't signed, so Windows may warn about it when it's downloaded: choose **More info → Run anyway**.
+
+Uninstalling Lemonade keeps your threads, settings and skills.
+
 ## Your data
 
 - Threads, messages and settings are stored on your PC in `%APPDATA%\lemonade`.
