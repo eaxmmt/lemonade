@@ -147,7 +147,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; overflow: hidd
     linear-gradient(100deg, var(--art-from), var(--art-to));
   mask-image: linear-gradient(#000 35%, transparent 96%);
 }
-.lemon { width: 22px; height: 22px; flex: none; image-rendering: pixelated; }
+.lemon { width: 22px; height: 22px; flex: none; }
 .search { display: flex; align-items: center; gap: 2px; padding: 4px 8px 10px; color: var(--text-2); }
 .search label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 14px; font-weight: 500; }
 .search label:hover, .search label:focus-within { background: var(--hover); }
