@@ -98,6 +98,7 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     if (turnId) interrupt()
   }
   turn.stop.addEventListener('abort', stop, { once: true })
+  let completed = false
   try {
     const { account, requiresOpenaiAuth } = await codex.request('account/read')
     if (!account && requiresOpenaiAuth) throw new Error('Codex is signed out. Sign in from Settings, under Providers.')
@@ -149,15 +150,19 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     })
     const { status, error } = await Promise.race([finished, codex.failed])
     if (status === 'failed') throw new Error(error?.message ?? 'Codex stopped early.')
+    completed = status === 'completed'
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
     // First, because saving the usage could fail.
     const closed = codex.close()
-    gate?.close()
-    usage.report()
-    // A stopped agent mustn't go on changing things while the thread seems done, or after Lemonade quits.
-    if (turn.stop.aborted) await closed
+    try {
+      gate?.close()
+      usage.report()
+    } finally {
+      // One that was stopped or failed mustn't go on changing things while the thread seems done, or after Lemonade quits.
+      if (!completed) await closed
+    }
   }
 }
 

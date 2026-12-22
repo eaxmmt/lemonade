@@ -199,10 +199,12 @@ test("a project's own rules can't allow commands, wherever Codex saved that it's
 })
 
 /** Runs a turn against a Codex that says `notices` once the turn starts. */
+let ended = false
 async function play(notices: [method: string, params: object][], more: Partial<Turn> = {}, account: object | null = {}, onCall: (method: string, params: any) => void = () => {}) {
   const calls: [string, any][] = []
   const said = { sessions: [] as string[], deltas: '', texts: [] as string[], changes: [] as Omit<Change, 'id'>[], steps: [] as [string, StepReport][], usage: [] as unknown[] }
-  let [closed, ended] = [false, false]
+  let closed = false
+  ended = false
   const open = (({ onNotice }: Parameters<typeof openCodex>[0]) => ({
     failed: new Promise<never>(() => {}),
     stop: () => {},
@@ -229,7 +231,7 @@ async function play(notices: [method: string, params: object][], more: Partial<T
     onPermission: () => {}, onTitle: () => {}, ...more,
   }
   await runCodexTurn(turn, open).finally(() => assert(closed))
-  return { calls: Object.fromEntries(calls), said, ended }
+  return { calls: Object.fromEntries(calls), said }
 }
 
 const begun: [string, object] = ['turn/started', { turn: { id: 'u' } }]
@@ -321,10 +323,18 @@ test('Codex is closed even if its usage can’t be saved', async () => {
   await assert.rejects(play([begun, done], { onUsage: () => { throw new Error('disk is full') } }), /disk is full/)
 })
 
-test('a stopped turn is only over once Codex has ended', async () => {
-  const stop = new AbortController()
-  const { ended } = await play([begun], { stop: stop.signal }, {}, (method) => method === 'turn/start' && setTimeout(() => stop.abort()))
+test('a turn that was stopped or failed is only over once Codex has ended', async () => {
+  const failing = { onUsage: () => { throw new Error('disk is full') } }
+  for (const more of [{}, failing]) {
+    const stop = new AbortController()
+    await play([begun], { stop: stop.signal, ...more }, {}, (method) => method === 'turn/start' && setTimeout(() => stop.abort())).catch(() => {})
+    assert.equal(ended, true)
+  }
+  await assert.rejects(play([begun, ['turn/completed', { turn: { status: 'failed' } }]]), /stopped early/)
   assert.equal(ended, true)
+  // Nothing is left to wait for.
+  await play([begun, done])
+  assert.equal(ended, false)
 })
 
 test('only auto starts a second thread, which is never saved, to review calls', async () => {

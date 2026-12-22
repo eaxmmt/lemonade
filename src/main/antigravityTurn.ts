@@ -110,6 +110,7 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
     if (sessionId) antigravity?.notify('session/cancel', { sessionId })
   }
   turn.stop.addEventListener('abort', stop, { once: true })
+  let completed = false
   try {
     // While the gate opened, nothing heard it.
     if (turn.stop.aborted) return
@@ -159,15 +160,19 @@ export async function runAntigravityTurn(turn: Turn, open: (options: Options) =>
     reply.finish()
     if (reply.error) throw new Error(reply.error)
     if (stopReason !== 'end_turn' && stopReason !== 'cancelled') throw new Error(`Antigravity stopped early (${stopReason}).`)
+    completed = stopReason === 'end_turn'
   } finally {
     clearTimeout(deadline)
     turn.stop.removeEventListener('abort', stop)
     // First, because saving the usage could fail.
     const closed = antigravity?.close()
-    gate.close()
-    usage.report()
-    // A stopped agent mustn't go on changing things while the thread seems done, or after Lemonade quits.
-    if (turn.stop.aborted) await closed
+    try {
+      gate.close()
+      usage.report()
+    } finally {
+      // One that was stopped or failed mustn't go on changing things while the thread seems done, or after Lemonade quits.
+      if (!completed) await closed
+    }
   }
 }
 
