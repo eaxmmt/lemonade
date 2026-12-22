@@ -21,6 +21,15 @@ test("a thread can only touch its own place, and can't open or close any", () =>
   assert.equal(refusal('Bash', { command: 'dir' }, null), null)
 })
 
+test("Studio's server is kept to the place under any name the user gave it", () => {
+  const other = (name: string) => `mcp__my-studio__${name}`
+  assert.equal(refusal(other('execute_luau'), { studio_id: 'mine' }, obby), null)
+  assert.match(refusal(other('execute_luau'), { studio_id: 'other' }, obby) ?? '', /mine/)
+  assert.match(refusal(other('script_read'), { studio_id: 'mine' }, null) ?? '', /isn't open/)
+  assert(refusal(other('close_place'), { studio_id: 'mine' }, obby))
+  assert.equal(refusal('mcp__github__get_issue', { number: 1 }, null), null)
+})
+
 test('the block follows the place when it is reopened during a turn', async () => {
   let place: Place | null = obby
   let used = 0

@@ -32,8 +32,10 @@ export const isStudioTool = (tool: string) => tool.startsWith(PREFIX)
 
 /** Why a thread may not use a tool, or null if it may. `place` is the thread's own, if it's open. */
 export function refusal(tool: string, input: unknown, place: Place | null): string | null {
-  if (!isStudioTool(tool)) return null
-  const name = tool.slice(PREFIX.length)
+  // The user may have given their agents Studio's server under another name. Only its tools take this.
+  const isOther = tool.startsWith('mcp__') && Object(input).studio_id !== undefined
+  if (!isStudioTool(tool) && !isOther) return null
+  const name = tool.replace(/^mcp__.+?__/, '')
   if (name === 'list_roblox_studios') return null
   if (name === 'open_place' || name === 'close_place') {
     return 'Only the user opens and closes places, because other threads may be using them.'
