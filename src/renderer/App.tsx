@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isBigNews, type ClaudeAccount, type ClaudeStatus, type State } from '../shared.ts'
+import { loadAgents } from './agentData.ts'
 import { ClaudeSetup } from './ClaudeSetup.tsx'
 import { Conversation } from './Conversation.tsx'
 import { describeError } from './errors.ts'
@@ -11,6 +12,7 @@ import { Skills } from './Skills.tsx'
 
 export const SELECTED_KEY = 'selectedThread'
 const PANEL_KEY = 'panel'
+const LOOK_EVERY = 60 * 60_000
 
 const PAGES = { settings: 'Settings', skills: 'Skills' }
 export type Page = keyof typeof PAGES
@@ -60,6 +62,15 @@ export function App() {
   useEffect(() => void run(checkClaude), [run, checkClaude])
 
   useEffect(() => window.lemonade.onOpenThread(select), [])
+
+  // New models come out while Lemonade is open, and with updates to the agents.
+  const updates = state?.updates.map(({ agent, version }) => agent + version).join()
+  useEffect(() => {
+    if (updates === undefined) return
+    void loadAgents()
+    const timer = setInterval(() => void loadAgents(), LOOK_EVERY)
+    return () => clearInterval(timer)
+  }, [updates])
 
   function select(id: string): void {
     localStorage.setItem(SELECTED_KEY, id)

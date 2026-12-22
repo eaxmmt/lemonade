@@ -1,4 +1,4 @@
-import type { Cli, Effort } from '../shared.ts'
+import type { AgentModel, Cli, Effort } from '../shared.ts'
 
 export type Provider = Cli
 
@@ -12,7 +12,8 @@ export interface Model {
 
 export const PROVIDERS: Record<Provider, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 
-export const MODELS: Model[] = [
+/** Shown for each provider until it has said what it offers. */
+const BUILT_IN: Model[] = [
   { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', provider: 'claude' },
   { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', provider: 'claude' },
   { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', provider: 'claude' },
@@ -54,6 +55,7 @@ export interface Choice {
 }
 
 const CHOICE_KEY = 'model'
+const MODELS_KEY = 'models'
 const STARRED_KEY = 'starredModels'
 
 function read(key: string): unknown {
@@ -64,12 +66,50 @@ function read(key: string): unknown {
   }
 }
 
+type Offered = Partial<Record<Provider, Model[]>>
+
+let offered = (read(MODELS_KEY) ?? {}) as Offered
+let models = combine()
+const listeners = new Set<() => void>()
+
+function combine(): Model[] {
+  return (Object.keys(PROVIDERS) as Provider[]).flatMap((provider) => {
+    const own = offered[provider]
+    return Array.isArray(own) ? own : BUILT_IN.filter((model) => model.provider === provider)
+  })
+}
+
+export const getModels = (): Model[] => models
+
+export function subscribeModels(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Takes what a provider says it offers, and keeps it for the next start. */
+export function saveModels(provider: Provider, found: AgentModel[]): void {
+  const own = new Map<string, Model>()
+  for (const { id, name, older } of found) {
+    // Antigravity's other models are the other providers' own, under IDs that would be mixed up with theirs.
+    if (provider === 'antigravity' && !id.startsWith('gemini-')) continue
+    // Claude Code leaves out whose they are.
+    const fullName = provider === 'claude' && !name.startsWith('Claude') ? `Claude ${name}` : name
+    if (!own.has(id)) own.set(id, { id, name: fullName, provider, older })
+  }
+  // It couldn't say. What it offered last is a better guess than nothing.
+  if (own.size === 0) return
+  offered = { ...offered, [provider]: [...own.values()] }
+  localStorage.setItem(MODELS_KEY, JSON.stringify(offered))
+  models = combine()
+  for (const listener of listeners) listener()
+}
+
 /** The model picked last, which new composers start with. A thread that has started keeps to its provider until another is picked. */
 export function loadChoice(only: Provider | null): Choice {
   const saved = read(CHOICE_KEY) as { model?: string; effort?: string } | null
-  const models = MODELS.filter((model) => only === null || model.provider === only)
+  const allowed = models.filter((model) => only === null || model.provider === only)
   return {
-    model: models.find((model) => model.id === saved?.model) ?? models[0]!,
+    model: allowed.find((model) => model.id === saved?.model) ?? allowed[0]!,
     effort: saved?.effort && saved.effort in EFFORTS ? (saved.effort as Effort) : 'medium',
   }
 }
@@ -88,8 +128,8 @@ export function saveStarred(ids: string[]): void {
 }
 
 /** Models matching a search look in every provider. Otherwise it's one tab's models. */
-export function listModels(tab: Provider | 'starred', search: string, starred: string[]): Model[] {
+export function listModels(models: Model[], tab: Provider | 'starred', search: string, starred: string[]): Model[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length > 0) return MODELS.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
-  return MODELS.filter((model) => (tab === 'starred' ? starred.includes(model.id) : model.provider === tab))
+  if (words.length > 0) return models.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+  return models.filter((model) => (tab === 'starred' ? starred.includes(model.id) : model.provider === tab))
 }

@@ -1,12 +1,14 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import type { Effort } from '../shared.ts'
 import { Icon, ProviderIcon } from './icons.tsx'
 import {
   EFFORTS,
+  getModels,
   listModels,
   loadStarred,
   PROVIDERS,
   saveStarred,
+  subscribeModels,
   type Choice,
   type Model,
   type Provider,
@@ -26,7 +28,7 @@ export function ModelPicker({ choice, onChange }: Props) {
   const [showOlder, setShowOlder] = useState(false)
   const [starred, setStarred] = useState(loadStarred)
 
-  const found = listModels(tab, search, starred)
+  const found = listModels(useSyncExternalStore(subscribeModels, getModels), tab, search, starred)
   const all = showOlder || tab === 'starred' || search.trim() !== ''
   const models = all ? found : found.filter((model) => !model.older || model.id === choice.model.id)
 

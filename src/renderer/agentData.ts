@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { Agent, AgentDetails, AgentStatus, UsageReport } from '../shared.ts'
 import { describeError } from './errors.ts'
+import { saveModels } from './models.ts'
 import { lastDays } from './usageData.ts'
 
 const REFRESH = 5 * 60_000
@@ -34,7 +35,8 @@ function change(changes: Partial<AgentData>): void {
   for (const listener of listeners) listener()
 }
 
-async function loadAgents(): Promise<void> {
+/** Asks every agent that's signed in what it offers, which also keeps the model picker current. */
+export async function loadAgents(): Promise<void> {
   try {
     const statuses = await window.lemonade.getAgents()
     const ready = statuses.filter(({ state }) => state === 'signedIn' || state === 'unknown')
@@ -47,6 +49,7 @@ async function loadAgents(): Promise<void> {
           (cause: unknown) => ({ error: describeError(cause) }),
         )
         change({ details: { ...data.details, [agent]: state } })
+        if (state.details) saveModels(agent, state.details.models)
       }),
     )
   } catch (cause) {
