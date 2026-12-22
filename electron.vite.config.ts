@@ -18,6 +18,8 @@ export default defineConfig({
     build: { minify: true, assetsInlineLimit: 0 },
     // The one that colors code loads each language when it's needed, which needs modules.
     worker: { format: 'es' },
+    // Otherwise the dev server only finds out what the worker needs once it runs, and replaces it while it loads.
+    optimizeDeps: { entries: ['index.html', 'colors.worker.ts'] },
     plugins: [
       react(),
       {
