@@ -155,6 +155,19 @@ test("auto allows edits in the folder and what the reviewer allows, and asks abo
   assert.deepEqual([risky.reviewed.length, risky.asked.length], [1, 1])
 })
 
+test('auto has deleted files reviewed too', async () => {
+  const patches = [
+    { path: 'C:\\obby\\a.lua', kind: { type: 'delete' }, diff: 'x\n' },
+    { path: 'C:\\obby\\b.lua', kind: { type: 'add' }, diff: 'x\ny\n' },
+  ]
+  const [safe, risky] = [thread('deny', { access: 'auto', safe: true }), thread('deny', { access: 'auto' })]
+  assert.equal(await safe.decide('item/fileChange/requestApproval', {}, patches), 'accept')
+  const input = '*** Begin Patch\n*** Delete File: C:\\obby\\a.lua\n*** Add File: C:\\obby\\b.lua\n+x\n+y\n*** End Patch'
+  assert.deepEqual([safe.reviewed, safe.asked.length], [[{ name: 'apply_patch', input }], 0])
+  assert.equal(await risky.decide('item/fileChange/requestApproval', {}, patches), 'decline')
+  assert.deepEqual([risky.reviewed.length, risky.asked.length], [1, 1])
+})
+
 test('anything but a clear yes is a no', async () => {
   const { run, asked } = thread('yes' as Answer)
   assert.equal(await run(powershell('npm test')), 'decline')

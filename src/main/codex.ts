@@ -70,7 +70,12 @@ export async function runCodexTurn(turn: Turn, open = openCodex): Promise<void> 
     try {
       const { assessment } = await codex.request('thread/guardianReview', {
         threadId: await reviewer,
-        toolCall: { type: 'function_call', call_id: randomUUID(), name, ...(namespace && { namespace }), arguments: JSON.stringify(input) },
+        toolCall: {
+          call_id: randomUUID(),
+          name,
+          ...(namespace && { namespace }),
+          ...(typeof input === 'string' ? { type: 'custom_tool_call', input } : { type: 'function_call', arguments: JSON.stringify(input) }),
+        },
         rootEvidence: {
           messages: turn.message ? [{ role: 'user', text: turn.message }] : [],
           missingUserInstructions: turn.sessionId !== null || turn.history !== null || turn.images.length > 0,
@@ -273,7 +278,18 @@ interface ToolCall {
   name: string
   /** The MCP server's, if it's from one. */
   namespace?: string
-  input: Record<string, unknown>
+  /** Text for a patch, which isn't called with arguments. */
+  input: Record<string, unknown> | string
+}
+
+/** Changes in the format that Codex's own model writes them in. */
+function writePatch(patches: Patch[]): string {
+  const parts = patches.map(({ path, kind, diff }) => {
+    if (kind.type === 'delete') return `*** Delete File: ${path}`
+    if (kind.type === 'add') return `*** Add File: ${path}\n${diff.trimEnd().replace(/^/gm, '+')}`
+    return [`*** Update File: ${path}`, kind.move_path && `*** Move to: ${kind.move_path}`, diff.trimEnd()].filter(Boolean).join('\n')
+  })
+  return ['*** Begin Patch', ...parts, '*** End Patch'].join('\n')
 }
 
 /** Codex asks before each command, edit and tool call. This refuses, allows, has `review` decide or asks the user. */
@@ -309,10 +325,12 @@ export function answerRequests(turn: Pick<Turn, 'folder' | 'access' | 'skills' |
   function mayEdit({ reason, grantRoot }: any, patches: Patch[], signal: AbortSignal): Promise<boolean> | boolean {
     const files = patches.flatMap(({ path, kind }) => [path, kind.move_path ?? []].flat())
     const always = files.length > 0 && files.every((file) => isPlainFile(turn.folder, file)) && !grantRoot ? `all file changes in ${turn.folder}` : null
-    if (turn.access === 'auto' && always !== null) return true
+    // An edit's old text is kept with the thread, but a file that's gone is easy to miss.
+    const deletes = patches.some(({ kind }) => kind.type === 'delete')
+    if (turn.access === 'auto' && always !== null && !deletes) return true
     const parts = patches.map(({ path, kind, diff }) => `${kind.type} ${path}${kind.move_path ? ` → ${kind.move_path}` : ''}\n\n${diff}`)
     const detail = [reason, grantRoot && `Wants to change anything in ${grantRoot}`, ...parts].filter(Boolean).join('\n\n')
-    return ask('Codex wants to change files', detail || 'It didn’t say which.', signal, always, { edits: true })
+    return ask('Codex wants to change files', detail || 'It didn’t say which.', signal, always, { edits: true }, always !== null ? { name: 'apply_patch', input: writePatch(patches) } : undefined)
   }
 
   /** Returns why it was refused, or whether the user allowed it. */
