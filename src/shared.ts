@@ -61,6 +61,8 @@ export interface Thread {
   activeAt: number | null
   /** The thread it was handed off from, whose conversation it continues. */
   continuesId: string | null
+  /** The thread whose agent started it, to do a task. */
+  parentId: string | null
   /** Estimated dollars so far at API prices, whatever actually pays. Null until its first turn ends. */
   cost: number | null
   /** The part of its cost from before its current session. */

@@ -148,7 +148,7 @@ test('a database from before activity was saved still opens', () => {
   db.addMessage(id, 'assistant', 'Hello')
   db.close()
   const old = new DatabaseSync(path.join(dir, 'test.db'))
-  for (const column of ['access', 'activeAt', 'cost', 'context', 'position']) old.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
+  for (const column of ['access', 'activeAt', 'cost', 'context', 'position', 'parentId']) old.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
   old.exec('ALTER TABLE messages DROP COLUMN worked')
   old.exec('ALTER TABLE messages DROP COLUMN cli')
   old.exec('ALTER TABLE groups DROP COLUMN pinned')
@@ -156,6 +156,7 @@ test('a database from before activity was saved still opens', () => {
   db = open()
   assert.equal(firstGroup().pinned, false)
   assert.equal(db.getState().threads[0]?.activeAt, null)
+  assert.equal(db.getState().threads[0]?.parentId, null)
   assert.deepEqual(db.getMessages(id).map(({ cli }) => cli), ['claude', null])
   db.addMessage(id, 'user', 'Hello')
   assert.equal(typeof db.getState().threads[0]?.activeAt, 'number')
@@ -164,6 +165,15 @@ test('a database from before activity was saved still opens', () => {
   db.setUsage(id, null, 12)
   restart()
   assert.deepEqual([db.getState().threads[0]?.cost, db.getState().threads[0]?.context], [0.5, 12])
+})
+
+test('a thread remembers which one started it', () => {
+  const group = db.createGroup('Obby', null)
+  const parent = db.createThread(group)
+  const child = db.createThread(group, null, parent)
+  restart()
+  const parents = Object.fromEntries(db.getState().threads.map(({ id, parentId }) => [id, parentId]))
+  assert.deepEqual(parents, { [parent]: null, [child]: parent })
 })
 
 test('moved threads keep their order, and new ones still go first', () => {

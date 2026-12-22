@@ -8,15 +8,18 @@ interface Props {
   to: Cli
   /** The other thread it came from, if it wasn't this one. */
   thread?: Thread | undefined
+  /** The other thread's agent gave it a task, without the conversation. */
+  delegated?: boolean
   onSelect: (threadId: string) => void
 }
 
-/** Marks where an agent got the conversation so far from another agent or thread. */
-export function Handoff({ from, to, thread, onSelect }: Props) {
+/** Marks where an agent got the conversation so far, or a task, from another agent or thread. */
+export function Handoff({ from, to, thread, delegated = false, onSelect }: Props) {
+  const name = delegated ? 'Delegated task' : 'Context handoff'
   return (
-    <div className="handoff" role="note" aria-label="Context handoff">
+    <div className="handoff" role="note" aria-label={name}>
       <p>
-        <Icon name="handOff" /> Context handoff
+        <Icon name="handOff" /> {name}
       </p>
       <p>
         {thread ? (

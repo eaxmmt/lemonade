@@ -27,7 +27,8 @@ const SCHEMA = `
     context INTEGER,
     position INTEGER,
     continuesId TEXT REFERENCES threads(id),
-    earlierCost REAL NOT NULL DEFAULT 0
+    earlierCost REAL NOT NULL DEFAULT 0,
+    parentId TEXT REFERENCES threads(id)
   ) STRICT;
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY,
@@ -81,7 +82,7 @@ export function openDb(file: string, defaultRoot: string) {
   // Databases made before these columns existed.
   for (const [table, added] of [
     ['groups', ['pinned INTEGER NOT NULL DEFAULT 0', 'picked INTEGER NOT NULL DEFAULT 0']],
-    ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0']],
+    ['threads', ["access TEXT NOT NULL DEFAULT 'ask'", 'activeAt INTEGER', 'cost REAL', 'context INTEGER', 'position INTEGER', 'continuesId TEXT REFERENCES threads(id)', 'earlierCost REAL NOT NULL DEFAULT 0', 'parentId TEXT REFERENCES threads(id)']],
     ['messages', ['worked INTEGER', 'cli TEXT']],
   ] as const) {
     const columns = sql.prepare(`PRAGMA table_info(${table})`).all().map((column) => column['name'])
@@ -149,12 +150,12 @@ export function openDb(file: string, defaultRoot: string) {
     setPinned: (id: string, pinned: boolean) =>
       update('UPDATE groups SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id),
 
-    /** `continuesId` is the thread it's handed off from, if any. */
-    createThread(groupId: string, continuesId: string | null = null): string {
+    /** `continuesId` is the thread it's handed off from, and `parentId` the one whose agent started it, if any. */
+    createThread(groupId: string, continuesId: string | null = null, parentId: string | null = null): string {
       const id = randomUUID()
       sql
-        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt, continuesId) VALUES (?, ?, ?, 'claude', ?, ?)")
-        .run(id, groupId, NEW_THREAD, Date.now(), continuesId)
+        .prepare("INSERT INTO threads (id, groupId, title, cli, activeAt, continuesId, parentId) VALUES (?, ?, ?, 'claude', ?, ?, ?)")
+        .run(id, groupId, NEW_THREAD, Date.now(), continuesId, parentId)
       return id
     },
 

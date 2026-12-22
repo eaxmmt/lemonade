@@ -16,6 +16,8 @@ interface Props {
   group: Group
   /** The thread it was handed off from. */
   continues: Thread | undefined
+  /** The thread whose agent started it. */
+  parent: Thread | undefined
   onSelect: (threadId: string) => void
   run: (change: () => Promise<unknown>) => Promise<boolean>
   /** Loads what changed by itself, and leaves an error that's shown alone. */
@@ -31,7 +33,7 @@ function withStep(steps: Step[], step: Step): Step[] {
 }
 
 /** One thread's messages and composer. Give it the thread's ID as its key. */
-export function Conversation({ thread, group, continues, onSelect, run, load, onFailed }: Props) {
+export function Conversation({ thread, group, continues, parent, onSelect, run, load, onFailed }: Props) {
   const threadId = thread.id
   const [conversation, setConversation] = useState<Saved>()
   const scroller = useRef<HTMLDivElement>(null)
@@ -98,6 +100,7 @@ export function Conversation({ thread, group, continues, onSelect, run, load, on
     if (!cli) return null
     const last = messages.slice(0, index).findLast((message) => message.cli)?.cli
     if (last) return last !== cli && <Handoff from={last} to={cli} onSelect={onSelect} />
+    if (parent) return <Handoff from={parent.cli} to={cli} thread={parent} delegated onSelect={onSelect} />
     return continues && <Handoff from={continues.cli} to={cli} thread={continues} onSelect={onSelect} />
   }
   const isBusy = conversation.steps.some(({ state }) => state === 'running')
