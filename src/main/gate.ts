@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { AppTools } from './claude.ts'
@@ -21,6 +21,8 @@ export type Gate = Awaited<ReturnType<typeof openGate>>
 export async function openGate({ servers, check, onResult }: Options, start?: Parameters<typeof openServers>[1]) {
   const token = randomBytes(32).toString('hex')
   const { names, ask, notify, close } = openServers(servers, start)
+  /** Cancels what the agent is waiting for. */
+  const asked = new Map<string, AbortController>()
 
   async function answer(name: string, method: string, params: any, signal: AbortSignal): Promise<unknown> {
     if (method === 'ping') return {}
@@ -48,14 +50,28 @@ export async function openGate({ servers, check, onResult }: Options, start?: Pa
       return reply(400, { id: null, error: { code: -32700, message: "That isn't JSON." } })
     }
     const { id, method, params } = message ?? {}
+    // An agent can connect more than once, and each connection counts its IDs from the start.
+    const session = request.headers['mcp-session-id']
+    const keyOf = (id: unknown) => JSON.stringify([name, session, id])
     if (id === undefined) {
       if (method === 'notifications/initialized') notify(name, method)
+      else if (method === 'notifications/cancelled') asked.get(keyOf(params?.requestId))?.abort()
       return void response.writeHead(202).end()
     }
+    if (method === 'initialize') response.setHeader('mcp-session-id', randomUUID())
+    const controller = new AbortController()
+    asked.set(keyOf(id), controller)
+    // Without a connection, nothing would hear the answer.
+    response.on('close', () => response.writableEnded || controller.abort())
+    // The server may never answer what was cancelled.
+    controller.signal.addEventListener('abort', () => response.headersSent || response.writeHead(202).end())
+    const finish = (body: object): void => void (controller.signal.aborted || reply(200, { id, ...body }))
     try {
-      reply(200, { id, result: await answer(name, method, params, new AbortController().signal) })
+      finish({ result: await answer(name, method, params, controller.signal) })
     } catch (error) {
-      reply(200, { id, error: { code: -32601, message: error instanceof Error ? error.message : String(error) } })
+      finish({ error: { code: -32601, message: error instanceof Error ? error.message : String(error) } })
+    } finally {
+      if (asked.get(keyOf(id)) === controller) asked.delete(keyOf(id))
     }
   })
   await new Promise<void>((resolve, reject) => web.once('error', reject).listen(0, '127.0.0.1', resolve))

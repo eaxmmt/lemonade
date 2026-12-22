@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 import { openGate } from './gate.ts'
+import type { OwnServer } from './servers.ts'
 
 /** Stands in for an MCP server, and remembers what reached it. */
 function fakeServer() {
@@ -75,4 +76,37 @@ test("Lemonade's own servers answer without a program, after the same check", as
   assert.equal((await ask('tools/call', { name: 'run', arguments: { place: 'other' } })).result.isError, true)
   assert.equal(heard.length, 0)
   gate.close()
+})
+
+test('a call ends when the agent cancels it or hangs up, and no other call does', async () => {
+  const signals: Record<string, AbortSignal> = {}
+  const call: OwnServer['call'] = (_tool, input, signal) => {
+    signals[String(input['call'])] = signal
+    return input['call'] === 'quick' ? Promise.resolve({ text: '' }) : new Promise(() => {})
+  }
+  const { gate, post, url } = await open({ own: { tools: [], call } })
+  const { headers } = gate.servers[0]!
+  const connect = async () => {
+    const session = (await post({ id: 0, method: 'initialize', params: {} })).headers.get('mcp-session-id')!
+    return (message: object, signal?: AbortSignal) =>
+      fetch(url, { method: 'POST', headers: { authorization: headers[0]!.value, 'mcp-session-id': session }, body: JSON.stringify(message), ...(signal && { signal }) })
+  }
+  const [first, second] = [await connect(), await connect()]
+  const run = (call: string) => ({ id: 1, method: 'tools/call', params: { name: 'run', arguments: { place: 'mine', call } } })
+  const until = async (done: () => unknown) => {
+    while (!done()) await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  assert.equal((await first(run('quick'))).status, 200)
+  const cancelled = first(run('a'))
+  const hangUp = new AbortController()
+  const dropped = second(run('b'), hangUp.signal)
+  dropped.catch(() => {})
+  await until(() => signals['a'] && signals['b'])
+  await first({ method: 'notifications/cancelled', params: { requestId: 1 } })
+  assert.equal((await cancelled).status, 202)
+  assert.deepEqual([signals['a']!.aborted, signals['b']!.aborted], [true, false])
+  hangUp.abort()
+  await until(() => signals['b']!.aborted)
+  gate.close()
+  assert.equal(signals['quick']!.aborted, false)
 })
