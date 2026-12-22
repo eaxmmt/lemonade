@@ -29,13 +29,13 @@ export function readInstructions(cli: Told, folder: string): string | null {
     return cli === 'codex' ? files.slice(0, 1) : files
   })
   if (found.length === 0) return null
-  return `The project's own instructions follow. Where a line names a file with @, read that file too.\n\n${found.join('\n\n').slice(0, MAX_LENGTH)}`
+  return `The project's own instructions follow. Where a line names a file with @, read that file too.\n\n${found.join('\n\n').slice(0, MAX_LENGTH).toWellFormed()}`
 }
 
 /** What the user tells Antigravity in every project, which it only reads from their own folder. */
 export function readGlobalInstructions(home = path.join(homedir(), '.gemini')): string | null {
   const found = [['GEMINI.md'], ['AGENTS.md'], ['config', 'AGENTS.md']].flatMap((file) => read(path.join(home, ...file)) || [])
-  return found.length > 0 ? `The user's own instructions follow.\n\n${found.join('\n\n').slice(0, MAX_LENGTH)}` : null
+  return found.length > 0 ? `The user's own instructions follow.\n\n${found.join('\n\n').slice(0, MAX_LENGTH).toWellFormed()}` : null
 }
 
 function read(file: string): string {

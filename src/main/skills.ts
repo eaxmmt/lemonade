@@ -86,7 +86,7 @@ export function readHeader(text: string): { name?: string; description: string }
   const description = read('description')
   return {
     ...(name && { name }),
-    description: description.length > MAX_DESCRIPTION ? `${description.slice(0, MAX_DESCRIPTION)}…` : description,
+    description: description.length > MAX_DESCRIPTION ? `${description.slice(0, MAX_DESCRIPTION).toWellFormed()}…` : description,
   }
 }
 

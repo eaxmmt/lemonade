@@ -14,8 +14,8 @@ export function describeHistory(messages: Message[], changes: Pick<Change, 'file
   for (const { role, text, images } of messages.toReversed()) {
     const attached = images.length > 0 ? `[${images.length === 1 ? 'An image' : `${images.length} images`} you can't see]` : ''
     const said = [attached, text].filter(Boolean).join('\n')
-    // The end of a message says more about where things stand than its start.
-    const part = said.length > room ? `[…]${said.slice(-room)}` : said
+    // The end of a message says more about where things stand than its start. Agents can't read half an emoji.
+    const part = said.length > room ? `[…]${said.slice(-room).toWellFormed()}` : said
     kept.unshift(`${role === 'user' ? 'User' : 'Agent'}:\n${part}`)
     room -= said.length
     if (room <= 0) break
